@@ -296,7 +296,7 @@ struct RunDetailSections: View {
                             RuleMark(xStart: .value("Start active seconds", span.startActiveSeconds),
                                      xEnd: .value("End active seconds", span.endActiveSeconds), y: .value("BPM", span.bpm))
                                 .lineStyle(StrokeStyle(lineWidth: 3))
-                                .foregroundStyle(span.provenance == .bluetoothPhoneReceipt ? RunStyle.accent : Color.pink)
+                                .foregroundStyle(span.provenance == .bluetoothPhoneReceipt ? RunStyle.accent : Color.teal)
                         }
                     }
                     .chartXScale(domain: 0...max(1, metrics.heartRate.activeSeconds))

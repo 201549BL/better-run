@@ -3,10 +3,10 @@ import SwiftUI
 enum RunStyle {
     static let accent = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
-            ? UIColor(red: 1, green: 0.60, blue: 0.44, alpha: 1)
-            : UIColor(red: 0.71, green: 0.23, blue: 0.12, alpha: 1)
+            ? UIColor(red: 1, green: 0.55, blue: 0.72, alpha: 1)
+            : UIColor(red: 0.72, green: 0.13, blue: 0.37, alpha: 1)
     })
-    static let action = Color(red: 0.71, green: 0.23, blue: 0.12)
+    static let action = Color(red: 0.72, green: 0.13, blue: 0.37)
     static let background = Color(.systemBackground)
     static let surface = Color(.secondarySystemGroupedBackground)
     static let wash = Color(.secondarySystemBackground)

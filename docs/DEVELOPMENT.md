@@ -1,0 +1,123 @@
+# Develop Better Run
+
+This page covers how the iPhone app is built, how to test it, and how to run a recording trial on a phone. The Worker has its own guide in the [backend README](../backend/README.md). The recording format and the recorder's limits are in [Recording data and limits](RECORDING.md).
+
+## How the app fits together
+
+```mermaid
+flowchart LR
+  subgraph phone["iPhone app (ios/)"]
+    gps["Core Location"] --> capture["AppleCapture"]
+    belt["HeartRateLink<br/>(Bluetooth belt)"] --> capture
+    capture --> core["RecorderCore"]
+    core <--> store[("SQLiteRecordingStore")]
+    core --> sync["RunSync"]
+  end
+  subgraph worker["Cloudflare Worker (backend/)"]
+    accounts["accounts"]
+    runs["runs"] --> d1[("D1")]
+    runs --> r2[("R2")]
+    coaching["coaching"] --> ai["AI Gateway"]
+  end
+  sync -- HTTPS --> accounts
+  sync -- HTTPS --> runs
+  sync -- HTTPS --> coaching
+```
+
+| Component | Responsibility |
+|---|---|
+| `HeartRateLink` | Bluetooth discovery, the connection to the selected belt, and reconnect attempts |
+| `AppleCapture` | Binds GPS and Bluetooth capture to the current run and delivers readings durably |
+| `RecorderCore` | Run lifecycle, monotonic timing, checkpoints, and recovery |
+| `SQLiteRecordingStore` | Synchronous WAL transactions with `FULL` sync |
+| `RunSync` | The backend client: the pending-save queue, uploads, recording downloads, and coaching requests |
+| `backend/` | An [Effect](https://effect.website) API on Cloudflare Workers. D1 holds accounts, sessions, and run metadata. Private R2 holds recording files. |
+
+History reads from the recorder's existing store. A pure, versioned calculator derives the metrics from committed recordings and never changes the raw data.
+
+## Repository layout
+
+- `ios/` is the iPhone app:
+  - `App/` holds the SwiftUI app and native capture.
+  - `Recorder/` is a Swift package with the recorder core, SQLite store, sync client, and the `recorder-probe` and `run-import` tools.
+  - `UITests/` holds the UI journeys.
+  - `formal/` holds the TLA+ recording-durability model.
+  - `scripts/` holds the verification scripts.
+  - `project.yml` is the XcodeGen spec. `BetterRun.xcodeproj` is generated from it and committed.
+- `backend/` is the Cloudflare Worker.
+- `docs/` holds the product spec, these guides, and research notes.
+
+The former Cloud prototype is kept at the `archive/cloud-prototype` tag.
+
+## Build and test
+
+You need Xcode 27.2 with the Swift 6.4.2 toolchain, and XcodeGen. The app targets iOS 26 or later. The Swift package has no remote dependencies.
+
+Run these from `ios/`:
+
+```sh
+mkdir -p /private/tmp/better-run-module-cache
+CLANG_MODULE_CACHE_PATH=/private/tmp/better-run-module-cache \
+SWIFTPM_MODULECACHE_OVERRIDE=/private/tmp/better-run-module-cache \
+swift test --package-path Recorder --scratch-path .build/host --disable-sandbox
+./scripts/verify-persistence.sh
+./scripts/verify-bluetooth-replay.sh
+xcodegen generate
+xcodebuild -project BetterRun.xcodeproj -scheme BetterRun \
+  -destination 'generic/platform=iOS' -derivedDataPath .build/device \
+  CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project BetterRun.xcodeproj -scheme BetterRun \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/simulator \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+After you change `project.yml`, regenerate and commit the Xcode project.
+
+`verify-bluetooth-replay.sh` runs the production Bluetooth policy against scripted events. It doesn't use a radio, and it doesn't prove delivery while the phone is locked.
+
+Run the BetterRun scheme's UI tests on a dedicated test simulator. For the local Worker and signed-device configuration, see [Local development](../backend/README.md#local-development) in the backend README.
+
+### Check recording durability
+
+From `ios/`:
+
+```sh
+python3 scripts/check-recording-durability.py
+```
+
+A bounded TLA+ model checks that the app can't show a run as saved before its data is durable. Controlled schedules then run the real Swift recorder, delivery queue, and SQLite store through the same cases. The [recording-durability skill](../.agents/skills/recording-durability/SKILL.md) explains the guarantee, the bounds, the exit codes, and how to keep the model in sync with the source. This check doesn't replace a trial on the phone.
+
+### Probe recovery on the host
+
+`recorder-probe` checks recovery across separate processes without sensor data. Run these from the repository root:
+
+```sh
+swift run --package-path ios/Recorder recorder-probe start /private/tmp/trial.sqlite
+swift run --package-path ios/Recorder recorder-probe inspect /private/tmp/trial.sqlite
+swift run --package-path ios/Recorder recorder-probe save /private/tmp/trial.sqlite
+```
+
+## Record a trial on the phone
+
+To install on a phone, select the BetterRun scheme and your development team in Xcode. Keep the `location` and `bluetooth-central` background modes. The project keeps the HealthKit entitlement for an optional workout.
+
+1. Put the HRM 200 in open mode and wear it.
+2. In **Record**, drag up the bottom drawer and tap **Find heart-rate belts**. Allow Bluetooth and Precise Location when asked.
+3. Select your belt. Record looks for GPS on its own. Wait for a GPS fix within 50 metres and 10 seconds, and for a live BPM value if you use a belt.
+4. Tap **Start**. If the selected belt has no live reading yet, wait or confirm that you want to start with GPS only. Check that **Recording** appears and the timer counts up.
+5. Lock the screen for the rest of the trial. Recording doesn't change automatic locking.
+6. During the run, drag up the drawer to check GPS and heart rate. If the belt's signal drops, GPS continues and the app reconnects to the same belt. **Pause** keeps capturing raw data but leaves the paused interval out of active duration.
+7. Tap **Finish**. The review sheet shows the route, splits, and run stats. To keep running, swipe it down or tap **Back to run**, then tap **Resume**.
+8. Tap **Save** or **Discard**. Record returns to **Start**. Once the backend confirms the save, the run appears in **History**, where you can download its JSON.
+
+If the run is interrupted, reopen the app and choose to resume, save the recorded portion, or discard. The interrupted interval ends at its last durable checkpoint. Reconnecting a belt doesn't restore readings that were never recorded.
+
+Some behaviour to expect:
+
+- Belt discovery and preview stop when the app goes to the background. A recording keeps going.
+- The recording screen tells apart readiness, an active run, a saved run, and an interruption. The text beside **Start** names whatever is missing.
+- You can browse **History** during a recording without affecting it. **Diagnostics** is on the recording screen.
+- The optional HealthKit workout can fail without stopping recording or saving. The app never reads heart rate from HealthKit.
+- Older HealthKit recordings can still be inspected and saved. Bluetooth capture needs a new run.
+
+Background reading: Garmin's [HRM 200 connection modes and pairing](https://www8.garmin.com/manuals/webhelp/GUID-0051374C-9A59-48A9-9E6F-ED99E5B0EF39/EN-US/GUID-F3038D0B-4C93-4D16-A964-4247C2338F4D.html) and Apple's [background Bluetooth processing](https://developer.apple.com/library/archive/documentation/NetworkingInternetWeb/Conceptual/CoreBluetooth_concepts/CoreBluetoothBackgroundProcessingForIOSApps/PerformingTasksWhileYourAppIsInTheBackground.html).
