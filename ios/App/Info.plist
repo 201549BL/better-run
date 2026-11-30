@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleDisplayName</key><string>Better Run</string>
+<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>BetterRunBackendURL</key><string>$(BETTER_RUN_BACKEND_URL)</string>
+<key>NSAppTransportSecurity</key><dict><key>NSExceptionDomains</key><dict>
+<key>127.0.0.1</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+<key>localhost</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+</dict></dict>
+<key>UILaunchScreen</key><dict/>
+<key>NSLocationWhenInUseUsageDescription</key><string>Record your outdoor run route, including while the screen is locked.</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Connect to your selected heart-rate belt and record its raw notifications during a run, including while the screen is locked.</string>
+<key>NSHealthShareUsageDescription</key><string>Recover an optional HealthKit workout created by Better Run. Heart rate is recorded directly from your Bluetooth belt.</string>
+<key>NSHealthUpdateUsageDescription</key><string>Keep a HealthKit workout session active during your local recording and save its workout.</string>
+<key>UIBackgroundModes</key><array><string>location</string><string>bluetooth-central</string></array>
+<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+</dict></plist>

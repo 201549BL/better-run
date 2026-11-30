@@ -1,0 +1,62 @@
+import Foundation
+import RecorderCore
+
+nonisolated enum RunFormatting {
+    static func gpsStatus(_ observation: GPSObservation?, at date: Date) -> String {
+        guard let observation else { return "Waiting" }
+        let sourceAge = date.timeIntervalSince(observation.observedAt)
+        let receiptAge = date.timeIntervalSince(observation.delivered.utc)
+        if sourceAge < -2 || receiptAge < -2 { return "Clock ambiguous" }
+        return sourceAge <= 10 && receiptAge <= 10 ? "Fresh" : "Missing"
+    }
+    static func duration(_ seconds: Double?) -> String {
+        guard let seconds, seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return "Unavailable" }
+        let total = Int(seconds.rounded())
+        return String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+    }
+    static func distance(_ metres: Double?) -> String {
+        guard let metres, metres.isFinite else { return "Unavailable" }
+        return String(format: "%.2f km", metres / 1_000)
+    }
+    static func elevation(_ metres: Double) -> String {
+        metres.formatted(.number.precision(.fractionLength(0))) + " m"
+    }
+    static func pace(_ seconds: Double?, includeUnit: Bool = true) -> String {
+        guard let seconds, seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return "Unavailable" }
+        let total = Int(seconds.rounded())
+        return String(format: "%d:%02d", total / 60, total % 60) + (includeUnit ? " /km" : "")
+    }
+    static func bpm(_ value: Double?) -> String {
+        value.map { String(format: "%.0f bpm", $0) } ?? "Unavailable"
+    }
+    static func benchmark(_ value: RunBenchmark) -> String {
+        switch value {
+        case .metres400: "400 m"
+        case .metres800: "800 m"
+        case .kilometre: "1 km"
+        case .mile: "1 mile"
+        case .fiveKilometres: "5 km"
+        case .tenKilometres: "10 km"
+        case .halfMarathon: "Half marathon"
+        case .marathon: "Marathon"
+        }
+    }
+    static func date(_ run: RunRecord) -> String {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium; formatter.timeStyle = .short
+        formatter.timeZone = TimeZone(secondsFromGMT: run.localOffsetSeconds)
+        return formatter.string(from: run.startedAt)
+    }
+    static func issue(_ issue: RunMetricsIssue) -> String {
+        switch issue {
+        case .ambiguousClock: "Some sensor timestamps are ambiguous. Affected intervals have no coverage."
+        case .invalidTiming: "Timing evidence is inconsistent. Time-dependent results are unavailable."
+        case .invalidEvidence: "Some raw observations could not support results."
+        case .rejectedGPS: "Some GPS fixes were excluded from the route and distance."
+        case .locationGap: "GPS has gaps. Missing distance is not estimated."
+        case .insufficientDistance: "Pace needs at least 100 metres of supported distance."
+        case .heartRateGap: "Heart rate has gaps. The average uses covered active time."
+        case .noHeartRate: "No supported heart-rate duration is available."
+        }
+    }
+}

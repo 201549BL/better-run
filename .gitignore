@@ -1,0 +1,11 @@
+.audit/
+.build/
+DerivedData/
+.DS_Store
+*.xcuserstate
+xcuserdata/
+.cloudflare/
+node_modules/
+.dev.vars
+.env
+.env.*

@@ -1,0 +1,150 @@
+{
+  "syncCommit": "c22d8e2ff38867c7e9fe46aaec7a6c20e224808c",
+  "sourceMappingReview": "The cloud-confirmed retirement methods are outside the modeled save boundary. The mapped methods match the source sync commit.",
+  "property": "Visible saved implies durable saved state and all eligible observations accepted before the stop fence are durable.",
+  "invariant": "SavedMeansDurable",
+  "sources": [
+    {
+      "path": "Recorder/Sources/RecorderCore/Recorder.swift",
+      "functions": [
+        "finish",
+        "retry",
+        "checkpoint",
+        "ingest",
+        "transition",
+        "persist"
+      ],
+      "sha256": "b01c7837f31e7d5fccbb1f46b115c75fee4120e0f24c98e9a807719f285f9f8d"
+    },
+    {
+      "path": "Recorder/Sources/RecorderCore/CaptureDeliveryQueue.swift",
+      "functions": [
+        "enqueue",
+        "drain"
+      ],
+      "sha256": "0b3084cd5d0074f21d83ec39d206ab95ca8ca3cb37bb0fe9d0d20cad015c7313"
+    },
+    {
+      "path": "Recorder/Sources/RecorderCore/Models.swift",
+      "functions": [
+        "RecordingStore.commit",
+        "CaptureDriver.stop",
+        "CaptureDriver.drain",
+        "GPSObservation",
+        "HRObservation"
+      ],
+      "sha256": "f9fe9493cbbb1f35f57699b4cc5489404eeef3aac6eca4850447476b49549d53"
+    },
+    {
+      "path": "Recorder/Sources/SQLiteRecordingStore/SQLiteStore.swift",
+      "functions": [
+        "commit",
+        "inspect"
+      ],
+      "sha256": "f749b822f5ad887647ccd8f06721bfd9cf0db1a1ec42e21aee11abd040a24acc"
+    },
+    {
+      "path": "App/AppleCapture.swift",
+      "functions": [
+        "stop",
+        "fenceCapture",
+        "drain",
+        "enqueue",
+        "receive"
+      ],
+      "sha256": "73954bd27b8ab295e5d8d5e9baeb49df6fb4bce891bfe7bfcde71615068dbe5b"
+    }
+  ],
+  "model": {
+    "file": "formal/recording-durability/RecorderSave.tla",
+    "configuration": "formal/recording-durability/RecorderSave.cfg",
+    "bounds": {
+      "uniqueEligibleObservationIDs": 3,
+      "pendingArrayCapacity": 2,
+      "callbackBatches": 2,
+      "maximumObservationsPerCallback": 2,
+      "normalDrainInvocations": 2,
+      "failedCommits": 1,
+      "finishAttempts": 2
+    },
+    "ownership": "Queue entries, copied in-flight batch, pending array including retry duplicates, and durable identity set are distinct. Normal retirement may leave only pending ownership. Final saved commit flushes pending.",
+    "taskChain": "Only the head of the invocation sequence executes. Later normal or durable tasks wait even when the previous worker fails.",
+    "atomicity": {
+      "AcceptCallback": "Synchronous MainActor enqueue of a complete eligible callback.",
+      "InstallNormalDrain / InstallFinishDrain": "Install task after the prior delivery task; one modeled worker runs at a time.",
+      "CopyHead": "Copy current head before hopping to Recorder.",
+      "Ingest": "Recorder.ingest has no internal await in the scoped saving/recording states; append the complete eligible batch or reject it for capacity.",
+      "BacklogFull": "Ordinary delivery fails; durable delivery schedules a recovery checkpoint before re-ingest.",
+      "WorkerCheckpoint / TimerCheckpoint": "Recorder.persist and synchronous SQLiteStore.commit succeed atomically or roll back; queue retirement is a later MainActor action.",
+      "RetireHead": "Retire after successful ingest, and for durable mode after successful checkpoint.",
+      "BeginFinish": "Recorder.finish commits saving and closes the interval before its first await. Failed initial commit leaves recording.",
+      "StopFence": "Source-reviewed synchronous AppleCapture fence; callbacks before this point remain eligible if inside the frozen window.",
+      "FinishDrainReturns / Save": "Finish resumes only after its own durable worker completes. Saved commit uses current pending payload, never the accepted set."
+    },
+    "abstractions": [
+      "One started generation, current source, valid coordinates and timestamps, and no wall-clock discontinuity. All modeled identities are eligible.",
+      "Identifiers are distinct across callbacks; retries can duplicate pending entries and SQLite durable identities are deduplicated.",
+      "Each callback fits the bounded pending capacity; oversized prefix splitting is excluded.",
+      "Timer checkpoints can occur arbitrarily often, with no fairness or eventual-success assertion.",
+      "Earlier fences caused by backlog or ordinary-drain errors are omitted, allowing extra acceptance until the Finish fence. This overapproximates acceptance for this safety property.",
+      "Cursor bytes, timestamps and frozen cutoff are checked in Swift, not represented in the TLA+ invariant.",
+      "No checkpoint revision, diagnostics, native platform delivery, process crash, or independent active worker is modeled.",
+      "Saved history, explicit-ID inspection and current inspection/status reads are synchronous observations only; they stutter with respect to modeled state. Their ordering/coherence is tested separately, not formally proved here."
+    ],
+    "reachabilityChecks": [
+      "NoNonemptySave must fail with a nonempty successful save witness.",
+      "NoRetriedNonemptySave must fail with one fault, two finish attempts, and a nonempty successful save witness."
+    ],
+    "negativeControls": [
+      "SkipDrain bypasses only the awaited finish drain; SavedMeansDurable must fail.",
+      "PublishBeforeCommit publishes saved after a failed final transaction; SavedMeansDurable must fail."
+    ],
+    "chartConfiguration": "formal/recording-durability/RecorderSave.chart.cfg",
+    "chartScope": "One eligible ID, one callback, capacity one, no normal drains, no failures, one finish attempt. The chart is illustrative and does not replace the full bounded check."
+  },
+  "implementationChecks": {
+    "file": "Recorder/Tests/RecorderTests/SaveDurabilitySchedules.swift",
+    "suite": "SaveDurabilitySchedules",
+    "generatedSchedules": 38,
+    "additionalCases": [
+      "queuedEvidenceBeforeFinish",
+      "savedStateRequiresCommit",
+      "ordinaryAndDurableTasksOverlap"
+    ],
+    "actualComponents": [
+      "Recorder",
+      "CaptureDeliveryQueue",
+      "SQLiteStore"
+    ],
+    "controlledBoundaries": [
+      "Two GPS plus two Bluetooth HR observations in two small batches, including timestamps equal to the frozen cutoff.",
+      "Second callback queued before finish or while stop is gated.",
+      "Ordinary drain absent, completed before finish, or completed while stop is gated.",
+      "Optional timer checkpoint while stop is gated.",
+      "One failure at saving, first durable batch, second durable batch, or final saved transaction, then recovery and reopen.",
+      "An ordinary task and durable finish task overlap; their internal executor order is not controlled."
+    ],
+    "assertions": [
+      "Visible and reopened durable state are saved after success.",
+      "Exact accepted GPS and HR IDs, original encoded observations including packet bytes and receipt times, final cursor, and frozen cutoff survive reopen.",
+      "Failed saving/drain/saved transactions roll back and retry uses the appropriate boundary.",
+      "At public stop/drain gates, saving remains visible and competing lifecycle controls are rejected."
+    ],
+    "qualification": "Controlled implementation checks, not exhaustive Swift scheduler enumeration or a proved refinement of the model.",
+    "negativeControls": [
+      "Remove the awaited driver.drain call from actual Recorder.finish in a fresh scratch copy. queuedEvidenceBeforeFinish must fail SAVE_DURABILITY_EVIDENCE assertions.",
+      "Move actual Recorder.persist run publication before store.commit in a fresh scratch copy. savedStateRequiresCommit must fail SAVE_DURABILITY_STATE assertions.",
+      "Compile unchanged actual sources again after both mutant runs and require the complete suite to pass."
+    ]
+  },
+  "exclusions": [
+    "iOS native stop-fence correctness and callback executor behavior",
+    "CoreLocation, CoreBluetooth, HealthKit, locked-phone delivery and radio reliability",
+    "Power loss or process termination before saved, filesystem behavior below the SQLite commit contract",
+    "Five-second deadlines, battery, route quality, unbounded queues and memory exhaustion",
+    "Production 10000-observation capacity and oversized prefix splitting; existing OversizedDeliveryTests cover selected actual-capacity cases separately",
+    "Cursor-only callbacks, which the native adapter rejects",
+    "Any fairness or liveness guarantee"
+  ],
+  "updateRule": "Run semantic checks even on source drift. Review this mapping against all changed covered functions, update model or controlled schedules when intended behavior changes, and only then advance source hashes and syncCommit. A hash mismatch alone is not a counterexample."
+}

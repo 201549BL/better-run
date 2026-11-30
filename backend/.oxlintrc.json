@@ -1,0 +1,170 @@
+{
+  "ignorePatterns": [
+    ".agent/**",
+    ".agents/**",
+    ".claude/**",
+    ".codex/**",
+    ".continue/**",
+    ".cursor/**",
+    ".gemini/**",
+    ".opencode/**",
+    ".pi/**",
+    ".roo/**",
+    ".windsurf/**",
+    ".cloudflare/**",
+    ".local-state/**",
+    "dist/**",
+    "tools/oxlint/anti-slop/**"
+  ],
+  "jsPlugins": [
+    {
+      "name": "anti-slop",
+      "specifier": "./tools/oxlint/anti-slop/index.ts"
+    },
+    {
+      "name": "anti-slop-effect",
+      "specifier": "./tools/oxlint/anti-slop/effect/index.ts"
+    }
+  ],
+  "rules": {
+    "oxc/no-accumulating-spread": "error",
+    "anti-slop/no-array-filter-map": "error",
+    "anti-slop/no-reduce-accumulator-copy": "error",
+    "anti-slop/no-chained-type-assertions": "error",
+    "anti-slop/no-conditional-empty-object-spread": "error",
+    "anti-slop/no-known-value-widening": "error",
+    "anti-slop/no-module-mocking": "error",
+    "anti-slop/no-object-parameters": "error",
+    "anti-slop/no-reflect-apply": "error",
+    "anti-slop/no-reflect-get": "error",
+    "anti-slop/no-runtime-typeof": "error",
+    "anti-slop/no-shape-in-symbol-names": "error",
+    "anti-slop/no-unknown-parameters": "error",
+    "anti-slop/no-unknown-returns": "error",
+    "anti-slop/no-unknown-type-aliases": "error",
+    "anti-slop/no-unsafe-dictionary-type": "error",
+    "anti-slop/no-widen-then-assert": "error",
+    "anti-slop/require-readable-spacing": "error",
+    "anti-slop/require-safety-comment-for-type-assertion": "error",
+    "anti-slop-effect/no-manual-effect-error-tag": "error",
+    "anti-slop-effect/no-manual-tag-comparison": "error",
+    "anti-slop-effect/no-manual-tagged-construction": "error",
+    "anti-slop-effect/no-service-constructor-imports": "error",
+    "anti-slop-effect/prefer-effect-match": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/app/**"
+                ],
+                "message": "Only main.ts imports app/. Features never depend on the composition root."
+              },
+              {
+                "group": [
+                  "**/*Http.ts"
+                ],
+                "message": "Handlers are wired only in src/app/HttpApp.ts."
+              },
+              {
+                "group": [
+                  "**/accounts/AccountDeletion.ts",
+                  "**/accounts/Apple.ts",
+                  "**/accounts/AppleClient.ts",
+                  "**/coaching/CoachModel.ts",
+                  "**/coaching/GuidanceBudget.ts",
+                  "**/runs/Recordings.ts"
+                ],
+                "message": "This service is private to its feature. From another feature, import only its schemas (X.ts), its main service (Xs.ts) or its contract (XApi.ts)."
+              },
+              {
+                "group": [
+                  "effect/http",
+                  "effect/http-api",
+                  "**/*Api.ts"
+                ],
+                "message": "Only Api.ts, the XApi.ts contracts, the XHttp.ts handlers and shared/Session.ts know about HTTP."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/Api.ts",
+        "src/*/*Api.ts",
+        "src/*/*Http.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/app/**"
+                ],
+                "message": "Only main.ts imports app/. Features never depend on the composition root."
+              },
+              {
+                "group": [
+                  "**/*Http.ts"
+                ],
+                "message": "Handlers are wired only in src/app/HttpApp.ts."
+              },
+              {
+                "group": [
+                  "**/accounts/AccountDeletion.ts",
+                  "**/accounts/Apple.ts",
+                  "**/accounts/AppleClient.ts",
+                  "**/coaching/CoachModel.ts",
+                  "**/coaching/GuidanceBudget.ts",
+                  "**/runs/Recordings.ts"
+                ],
+                "message": "This service is private to its feature. From another feature, import only its schemas (X.ts), its main service (Xs.ts) or its contract (XApi.ts)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/shared/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "../**"
+                ],
+                "message": "shared/ must not depend on any feature."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "src/main.ts",
+        "src/app/**/*.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
+}

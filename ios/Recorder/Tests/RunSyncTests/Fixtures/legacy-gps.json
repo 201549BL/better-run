@@ -1,0 +1,95 @@
+{
+  "checkpoints" : [
+    {
+      "activeSeconds" : 20,
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1020,
+        "utc" : 1700000020.25
+      },
+      "state" : "saved"
+    }
+  ],
+  "events" : [
+
+  ],
+  "heartRates" : [
+
+  ],
+  "locations" : [
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1000.625,
+        "utc" : 1700000000.875
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "fix\/first",
+      "latitude" : 0,
+      "longitude" : 0,
+      "observedAt" : 1700000000.75,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1010.625,
+        "utc" : 1700000010.875
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "fix\/middle",
+      "latitude" : 0,
+      "longitude" : 0,
+      "observedAt" : 1700000010.75,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1019.625,
+        "utc" : 1700000019.875
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "fix\/last",
+      "latitude" : 0,
+      "longitude" : 0,
+      "observedAt" : 1700000019.75,
+      "source" : "synthetic"
+    }
+  ],
+  "run" : {
+    "activeSeconds" : 20,
+    "appVersion" : "sync-fixture",
+    "checkpoint" : {
+      "epoch" : "00000000-0000-4000-8000-000000000200",
+      "uptime" : 1020,
+      "utc" : 1700000020.25
+    },
+    "endedAt" : 1700000020.25,
+    "formatVersion" : 1,
+    "generation" : "00000000-0000-4000-8000-000000000101",
+    "heartRate" : {
+      "gpsOnly" : {
+
+      }
+    },
+    "id" : {
+      "value" : "00000000-0000-4000-8000-000000000001"
+    },
+    "intervals" : [
+      {
+        "clockAmbiguous" : false,
+        "end" : 1700000020.25,
+        "seconds" : 20,
+        "start" : 1700000000.25
+      }
+    ],
+    "localOffsetSeconds" : 3600,
+    "revision" : 10,
+    "startedAt" : 1700000000.25,
+    "state" : "saved"
+  }
+}

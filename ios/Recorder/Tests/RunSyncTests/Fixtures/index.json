@@ -1,0 +1,136 @@
+[
+  {
+    "byteCount" : 2096,
+    "calculationVersion" : 1,
+    "file" : "legacy-gps.json",
+    "formatVersion" : 1,
+    "generation" : "00000000-0000-4000-8000-000000000101",
+    "heartRate" : {
+      "averageBPM" : null,
+      "coveredActiveSeconds" : 0,
+      "maximumBPM" : null
+    },
+    "issues" : [
+      "insufficientDistance",
+      "locationGap",
+      "noHeartRate"
+    ],
+    "revision" : 10,
+    "runID" : "00000000-0000-4000-8000-000000000001",
+    "sha256" : "e666f7d034b760ff464d262a1745655f00545a339f0779c2f8e8cce579e3b35e",
+    "summary" : {
+      "activeSeconds" : 20,
+      "distanceMetres" : 0,
+      "elapsedSeconds" : 20,
+      "secondsPerKilometre" : null
+    }
+  },
+  {
+    "byteCount" : 2774,
+    "calculationVersion" : 1,
+    "file" : "legacy-healthkit.json",
+    "formatVersion" : 1,
+    "generation" : "00000000-0000-4000-8000-000000000102",
+    "heartRate" : {
+      "averageBPM" : 100,
+      "coveredActiveSeconds" : 5,
+      "maximumBPM" : 100
+    },
+    "issues" : [
+      "heartRateGap",
+      "insufficientDistance",
+      "locationGap"
+    ],
+    "revision" : 10,
+    "runID" : "00000000-0000-4000-8000-000000000002",
+    "sha256" : "8d9e97da69789301db045399d4b144368bdaed6ba9244261d83a34e65c6b5f36",
+    "summary" : {
+      "activeSeconds" : 20,
+      "distanceMetres" : 0,
+      "elapsedSeconds" : 20,
+      "secondsPerKilometre" : null
+    }
+  },
+  {
+    "byteCount" : 8139,
+    "calculationVersion" : 1,
+    "file" : "bluetooth-r10.json",
+    "formatVersion" : 2,
+    "generation" : "00000000-0000-4000-8000-000000000103",
+    "heartRate" : {
+      "averageBPM" : 108.57142857142856,
+      "coveredActiveSeconds" : 10.5,
+      "maximumBPM" : 120
+    },
+    "issues" : [
+      "heartRateGap",
+      "insufficientDistance",
+      "invalidEvidence",
+      "locationGap",
+      "rejectedGPS"
+    ],
+    "revision" : 10,
+    "runID" : "00000000-0000-4000-8000-000000000003",
+    "sha256" : "30f0dd2260b43222311de4a1f84d55f2034679e3d25b358d3b2140a8baa448c1",
+    "summary" : {
+      "activeSeconds" : 15,
+      "distanceMetres" : 22.239016046706578,
+      "elapsedSeconds" : 20,
+      "secondsPerKilometre" : null
+    }
+  },
+  {
+    "byteCount" : 8734,
+    "calculationVersion" : 1,
+    "file" : "bluetooth-r11.json",
+    "formatVersion" : 2,
+    "generation" : "00000000-0000-4000-8000-000000000103",
+    "heartRate" : {
+      "averageBPM" : 108.57142857142856,
+      "coveredActiveSeconds" : 10.5,
+      "maximumBPM" : 120
+    },
+    "issues" : [
+      "heartRateGap",
+      "insufficientDistance",
+      "invalidEvidence",
+      "locationGap",
+      "rejectedGPS"
+    ],
+    "revision" : 11,
+    "runID" : "00000000-0000-4000-8000-000000000003",
+    "sha256" : "b8f4df965e39d186f3a4f9ab14757e31ffb7c3a8eb0e29574ef4351a89006503",
+    "summary" : {
+      "activeSeconds" : 15,
+      "distanceMetres" : 22.239016046706578,
+      "elapsedSeconds" : 20,
+      "secondsPerKilometre" : null
+    }
+  },
+  {
+    "byteCount" : 1030,
+    "calculationVersion" : 1,
+    "file" : "empty.json",
+    "formatVersion" : 2,
+    "generation" : "00000000-0000-4000-8000-000000000104",
+    "heartRate" : {
+      "averageBPM" : null,
+      "coveredActiveSeconds" : 0,
+      "maximumBPM" : null
+    },
+    "issues" : [
+      "insufficientDistance",
+      "locationGap",
+      "noHeartRate"
+    ],
+    "revision" : 10,
+    "runID" : "00000000-0000-4000-8000-000000000004",
+    "sha256" : "346a3ee0b27cd5f48ce40562fe4da324af27ebddf8264e25dffdc1ea96bb5c1f",
+    "summary" : {
+      "activeSeconds" : 20,
+      "distanceMetres" : null,
+      "elapsedSeconds" : 20,
+      "secondsPerKilometre" : null
+    }
+  }
+]

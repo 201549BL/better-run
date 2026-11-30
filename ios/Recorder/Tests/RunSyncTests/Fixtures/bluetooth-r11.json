@@ -1,0 +1,341 @@
+{
+  "checkpoints" : [
+    {
+      "activeSeconds" : 10,
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1010,
+        "utc" : 1700000010.25
+      },
+      "state" : "paused"
+    },
+    {
+      "activeSeconds" : 10,
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1015,
+        "utc" : 1700000015.25
+      },
+      "state" : "recording"
+    },
+    {
+      "activeSeconds" : 15,
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1020,
+        "utc" : 1700000020.25
+      },
+      "state" : "saved"
+    }
+  ],
+  "events" : [
+    {
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1010,
+        "utc" : 1700000010.25
+      },
+      "detail" : "Synthetic pause\nRaw evidence stays intact.",
+      "id" : "00000000-0000-4000-8000-000000000500",
+      "kind" : "pause"
+    },
+    {
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1015,
+        "utc" : 1700000015.25
+      },
+      "detail" : "",
+      "id" : "00000000-0000-4000-8000-000000000501",
+      "kind" : "resume"
+    },
+    {
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1021,
+        "utc" : 1700000021.25
+      },
+      "detail" : "Synthetic late GPS before the frozen finish.",
+      "id" : "00000000-0000-4000-8000-000000000502",
+      "kind" : "lateArrival"
+    }
+  ],
+  "heartRates" : [
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1001,
+        "utc" : 1700000001.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "EGQABA=="
+      },
+      "id" : "hr\/a",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1005.5,
+        "utc" : 1700000005.75
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "EGQABA=="
+      },
+      "id" : "hr\/repeated",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1007,
+        "utc" : 1700000007.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AAA="
+      },
+      "id" : "hr\/zero",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1008,
+        "utc" : 1700000008.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : ""
+      },
+      "id" : "hr\/empty",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1009,
+        "utc" : 1700000009.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "ATQ="
+      },
+      "id" : "hr\/truncated",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1011,
+        "utc" : 1700000011.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "ASwB"
+      },
+      "id" : "hr\/paused",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1013,
+        "utc" : 1700000013.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "BGQ="
+      },
+      "id" : "hr\/contact",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1015.5,
+        "utc" : 1700000015.75
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "GHgDAAAE"
+      },
+      "id" : "hr\/resumed",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    }
+  ],
+  "locations" : [
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1000.625,
+        "utc" : 1700000000.875
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/a",
+      "latitude" : 0,
+      "longitude" : 0,
+      "observedAt" : 1700000000.75,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1005.625,
+        "utc" : 1700000005.875
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/b",
+      "latitude" : 0.0001,
+      "longitude" : 0,
+      "observedAt" : 1700000005.75,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1007.625,
+        "utc" : 1700000007.875
+      },
+      "horizontalAccuracy" : 80,
+      "id" : "gps\/poor",
+      "latitude" : 0.00015,
+      "longitude" : 0,
+      "observedAt" : 1700000007.75,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1011.125,
+        "utc" : 1700000011.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/paused",
+      "latitude" : 0.5,
+      "longitude" : 0,
+      "observedAt" : 1700000011.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1015.625,
+        "utc" : 1700000015.875
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/c",
+      "latitude" : 0.0002,
+      "longitude" : 0,
+      "observedAt" : 1700000015.75,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1019.625,
+        "utc" : 1700000019.875
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/d",
+      "latitude" : 0.0003,
+      "longitude" : 0,
+      "observedAt" : 1700000019.75,
+      "source" : "synthetic"
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1021,
+        "utc" : 1700000021.25
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/late",
+      "latitude" : 0.00019,
+      "longitude" : 0,
+      "observedAt" : 1700000010
+    }
+  ],
+  "run" : {
+    "activeSeconds" : 15,
+    "appVersion" : "sync-fixture",
+    "checkpoint" : {
+      "epoch" : "00000000-0000-4000-8000-000000000200",
+      "uptime" : 1020,
+      "utc" : 1700000020.25
+    },
+    "endedAt" : 1700000020.25,
+    "formatVersion" : 2,
+    "generation" : "00000000-0000-4000-8000-000000000103",
+    "heartRate" : {
+      "source" : {
+        "_0" : {
+          "device" : "00000000-0000-4000-8000-000000000400",
+          "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+          "name" : "Synthetic HRM"
+        }
+      }
+    },
+    "id" : {
+      "value" : "00000000-0000-4000-8000-000000000003"
+    },
+    "intervals" : [
+      {
+        "clockAmbiguous" : false,
+        "end" : 1700000010.25,
+        "seconds" : 10,
+        "start" : 1700000000.25
+      },
+      {
+        "clockAmbiguous" : false,
+        "end" : 1700000020.25,
+        "seconds" : 5,
+        "start" : 1700000015.25
+      }
+    ],
+    "localOffsetSeconds" : 3600,
+    "revision" : 11,
+    "startedAt" : 1700000000.25,
+    "state" : "saved"
+  }
+}

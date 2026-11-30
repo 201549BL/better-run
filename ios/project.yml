@@ -1,0 +1,55 @@
+name: BetterRun
+options:
+  bundleIdPrefix: no.eirikbjorndal
+  deploymentTarget:
+    iOS: '26.0'
+packages:
+  BetterRunRecorder:
+    path: Recorder
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    TARGETED_DEVICE_FAMILY: '1'
+    SUPPORTS_MACCATALYST: NO
+    DEVELOPMENT_TEAM: ''
+targets:
+  BetterRun:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: BetterRunRecorder
+        product: RecorderCore
+      - package: BetterRunRecorder
+        product: SQLiteRecordingStore
+      - package: BetterRunRecorder
+        product: RunSync
+      - sdk: HealthKit.framework
+      - sdk: CoreLocation.framework
+      - sdk: CoreBluetooth.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.eirikbjorndal.BetterRun
+        PRODUCT_NAME: BetterRun
+        MARKETING_VERSION: '0.1.0'
+        CURRENT_PROJECT_VERSION: '1'
+        CODE_SIGN_ENTITLEMENTS: App/BetterRun.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: App/Info.plist
+        BETTER_RUN_BACKEND_URL: ""
+    scheme:
+      gatherCoverageData: false
+      testTargets:
+        - name: BetterRunUITests
+          parallelizable: false
+  BetterRunUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: BetterRun
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.eirikbjorndal.BetterRunUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: BetterRun
