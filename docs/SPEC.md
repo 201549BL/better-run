@@ -45,6 +45,8 @@ Finishing saves the run locally before showing success. Repeated finish actions 
 
 History lists saved runs by date with distance, active duration, and average pace. Run details include a route trace, summary, kilometre splits, and a heart-rate chart when data exists. The final partial kilometre appears separately. Missing map tiles do not block access to recorded data.
 
+After confirmation, removing a saved run from the account takes it out of History and schedules the recording for removal from cloud storage.
+
 Each run shows whether its cloud copy is pending, complete, or needs a retry. The local run remains available after upload.
 
 ## Recording states and recovery

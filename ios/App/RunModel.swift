@@ -50,6 +50,7 @@ final class RunModel {
     private var retiredGenerations: Set<UUID> = []
     private var desiredCurrent: RunRevision?
     private var historyRequest = 0
+    private let runActivity = RunLiveActivity()
     @ObservationIgnored private var metricsTask: Task<Void, Never>?
 
     init() {
@@ -89,7 +90,11 @@ final class RunModel {
     }
 
     func boot() async {
-        guard !started, let recorder else { return }
+        guard !started else { return }
+        guard let recorder else {
+            refreshRunActivity()
+            return
+        }
         started = true; busy = true
         do {
             try await recorder.open()
@@ -141,6 +146,7 @@ final class RunModel {
             }
         }
         snapshot = value
+        refreshRunActivity()
         let revision = value.run.map(RunRevision.init)
         guard desiredCurrent != revision else { return }
         desiredCurrent = revision
@@ -155,12 +161,17 @@ final class RunModel {
                 }.value
                 guard !Task.isCancelled, let self, self.desiredCurrent == revision, revision.matches(metrics.source) else { return }
                 self.currentMetrics = metrics
+                self.refreshRunActivity()
             } catch {
                 guard !Task.isCancelled, let self, self.desiredCurrent == revision else { return }
                 self.currentReadIssue = error.localizedDescription
             }
         }
         backend.captureChanged(value.run)
+    }
+
+    private func refreshRunActivity() {
+        runActivity.refresh(snapshot: snapshot, summary: liveSummary)
     }
 
     func action(_ operation: @escaping @MainActor (Recorder) async throws -> Void) {
@@ -265,6 +276,7 @@ final class RunModel {
     }
 
     func foreground() {
+        if started { refreshRunActivity() }
         backend.kick()
         Task { await backend.reloadHistory() }
         if currentReadIssue != nil { retryResults() }

@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             RunTabs(model: model)
                 .task { await model.boot() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .background { model.capture.stopPreviewInBackground() }
+                    if phase == .background { model.capture.stopPreviews() }
                     if phase == .active { model.foreground() }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryLevelDidChangeNotification)) { _ in model.batteryObservation() }
@@ -56,7 +56,7 @@ struct RunTabs: View {
                 .tag(RunTab.account)
         }
         .onChange(of: selectedTab) { _, tab in
-            if tab != .record { model.capture.stopLocationPreview() }
+            if tab != .record { model.capture.stopPreviews() }
         }
         .tint(RunStyle.accent)
     }

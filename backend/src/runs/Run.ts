@@ -111,6 +111,8 @@ export class RunSizeLimit extends Schema.TaggedError<RunSizeLimit>()("RunSizeLim
 
 export class RunNotFound extends Schema.TaggedError<RunNotFound>()("RunNotFound", {}) {}
 
+export class RunDeleted extends Schema.TaggedError<RunDeleted>()("RunDeleted", {}) {}
+
 export class RunConflict extends Schema.TaggedError<RunConflict>()("RunConflict", {}) {}
 
 export class RecordingAlreadyExists extends Schema.TaggedError<RecordingAlreadyExists>()("RecordingAlreadyExists", {}) {}

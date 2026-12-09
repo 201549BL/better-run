@@ -46,6 +46,7 @@ final class BackendModel {
     private var rerunTransfer = false
     private var finishedRunIDs: Set<RunID> = []
     private var historyRefreshPending = false
+    private var historyRevision = 0
 
     init() {
         let configured = Bundle.main.object(forInfoDictionaryKey: "BetterRunBackendURL") as? String
@@ -273,6 +274,7 @@ final class BackendModel {
     }
 
     private func loadHistory(_ client: BackendClient, session current: BackendSession, cursor: String?) async {
+        let revision = historyRevision
         loadingHistory = true
         historyIssue = nil
         defer {
@@ -286,7 +288,7 @@ final class BackendModel {
         }
         do {
             let page = try await client.history(current, cursor: cursor)
-            guard session == current else { return }
+            guard session == current, historyRevision == revision else { return }
             if cursor == nil { history = page.items }
             else {
                 let seen = Set(history.map(\.id))
@@ -295,10 +297,25 @@ final class BackendModel {
             historyCursor = page.nextCursor
             historyLoaded = true
         } catch {
-            guard session == current else { return }
+            guard session == current, historyRevision == revision else { return }
             historyIssue = Self.message(for: error)
             expireSessionIfNeeded(error, token: current.token)
         }
+    }
+
+    func discardRun(_ id: String, session requested: BackendSession) async throws {
+        guard let client, session == requested else { throw CancellationError() }
+        do {
+            try await client.discardRun(id, session: requested)
+        } catch {
+            expireSessionIfNeeded(error, token: requested.token)
+            throw error
+        }
+        guard session == requested else { throw CancellationError() }
+        // A page requested before the discard can still contain this run.
+        historyRevision += 1
+        history.removeAll { $0.id == id }
+        if loadingHistory { historyRefreshPending = true }
     }
 
     func historyRoute(_ id: String, session requested: BackendSession) async throws -> [BackendRunDetail.Point] {

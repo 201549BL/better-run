@@ -39,7 +39,7 @@ src/
 │   ├── AccountDeletion.ts The cron job and its D1 job store
 │   ├── AccountsApi.ts     Contract
 │   └── AccountsHttp.ts    Handlers, RequireSession, and the Apple rate limit
-├── runs/                  Save, retries, history, recording export
+├── runs/                  Save, retries, history, recording export and discard
 │   ├── Run.ts             Schemas, errors, history cursor, declaration fingerprint
 │   ├── Runs.ts            Service: save, retry, history, export. Owns the runs SQL
 │   ├── Recordings.ts      Service: recording bytes in R2
@@ -59,6 +59,8 @@ To add a feature, copy the shape of `coaching/`, add its group to `Api.ts`, buil
 A feature that stores per-account data needs an `eraseAccount` on its main service, called from `eraseContent` in [AccountDeletion.ts](src/accounts/AccountDeletion.ts). That erase runs while Apple revocation is still retrying and the account row has to stay. Once Apple is revoked, the purge deletes the account and `ON DELETE CASCADE` removes the rest. A test in [accounts-runtime.test.mjs](test/accounts-runtime.test.mjs) fails until every table with an `account_id` column is listed as erased during cleanup or kept until the purge. When code turns an unexpected failure into a generic error, pass the cause through `loggedAs` from `shared/Failure.ts`. Responses never carry the cause, so that log is the only trace of it.
 
 The two save endpoints are declared in [RunsApi.ts](src/runs/RunsApi.ts). [RunsHttp.ts](src/runs/RunsHttp.ts) decodes the declaration or extracts the byte stream, then calls [Runs.ts](src/runs/Runs.ts). That service decides when a run becomes visible and what to return on a retry, and owns the D1 metadata and write leases. [Recordings.ts](src/runs/Recordings.ts) owns R2 streaming, checksum verification, and sweeping a deleted account's recordings.
+
+`DELETE /v1/runs/:runId` removes a saved run from the owner's History and records its deletion in one D1 transaction. The deletion record prevents an upload retry from recreating the run. The scheduled job removes its R2 recording after open writes have drained.
 
 ## Local development
 

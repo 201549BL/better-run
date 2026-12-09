@@ -28,6 +28,9 @@ struct RecordView: View {
     private var backlog: Bool { model.snapshot?.captureStoppedForBacklog == true && !model.ready }
     private var unavailable: Bool { model.busy || model.recorder == nil }
     private var showsPreparation: Bool { model.ready }
+    private var shouldRestoreBelt: Bool {
+        isSelected && scenePhase == .active && model.snapshot != nil && showsPreparation
+    }
     private var shouldFindGPS: Bool {
         isSelected && scenePhase == .active && model.snapshot != nil
             && !model.capture.needsLocationSettings
@@ -87,6 +90,9 @@ struct RecordView: View {
         }
         .onChange(of: shouldFindGPS, initial: true) { _, shouldFind in
             if shouldFind { findGPS() }
+        }
+        .onChange(of: shouldRestoreBelt, initial: true) { _, shouldRestore in
+            if shouldRestore { model.capture.restoreHeartRatePreview() }
         }
         .onChange(of: isSelected && state == .reviewing, initial: true) { _, reviewing in
             reviewPresented = reviewing
@@ -178,6 +184,7 @@ struct RecordView: View {
                         .padding(.horizontal, statsExpanded ? 0 : 16)
                         .padding(.bottom, statsExpanded ? 0 : 10)
                         .opacity(statsExpanded ? 1 : compactStatsOpacity)
+                        .accessibilityElement(children: .contain)
                         .accessibilityHidden(drawerExpanded && !statsExpanded)
                         .allowsHitTesting(statsExpanded || (!drawerExpanded && drawerDrag == 0))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -207,24 +214,40 @@ struct RecordView: View {
 
     private var liveStats: some View {
         VStack(spacing: 0) {
-            Group {
+            HStack(spacing: 6) {
+                Group {
+                    if statsExpanded {
+                        Text(RunFormatting.duration(activeSeconds))
+                            .font(.title.weight(.semibold).monospacedDigit())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .accessibilityLabel("Active time, \(RunFormatting.duration(activeSeconds))")
+                            .accessibilityIdentifier("record.duration")
+                    } else {
+                        Text(recordingPaused ? "Paused" : "Run")
+                            .font(.headline)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                }
+                .contentTransition(.identity)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .padding(.leading, 54)
+                .contentShape(Rectangle())
+                .simultaneousGesture(statsSwipe(expanding: false), isEnabled: statsExpanded)
                 if statsExpanded {
-                    Text(RunFormatting.duration(activeSeconds))
-                        .font(.title.weight(.semibold).monospacedDigit())
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .accessibilityLabel("Active time, \(RunFormatting.duration(activeSeconds))")
-                        .accessibilityIdentifier("record.duration")
+                    Button {
+                        setStatsExpanded(false)
+                    } label: {
+                        statsSizeIcon.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Minimize run stats")
+                    .accessibilityIdentifier("record.stats.minimize")
                 } else {
-                    Text(recordingPaused ? "Paused" : "Run")
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
+                    statsSizeIcon.accessibilityHidden(true)
                 }
             }
-            .contentTransition(.identity)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .padding(.horizontal, 54)
-            .overlay(alignment: .trailing) { statsSizeButton }
+            .padding(.horizontal, statsExpanded ? 10 : 0)
             .foregroundStyle(recordingPaused ? .black : .white)
             .background {
                 if recordingPaused {
@@ -233,9 +256,6 @@ struct RecordView: View {
                         .fill(Color(red: 1, green: 0.78, blue: 0.16))
                 }
             }
-            .contentShape(Rectangle())
-            .simultaneousGesture(statsSwipe(expanding: false), isEnabled: statsExpanded)
-
             if statsExpanded {
                 expandedStats.transition(.opacity)
             } else {
@@ -249,28 +269,30 @@ struct RecordView: View {
                 .fill(RunStyle.instrument)
                 .ignoresSafeArea(edges: statsExpanded ? .top : [])
         }
-        .contentShape(Rectangle())
-        .simultaneousGesture(statsSwipe(expanding: true), isEnabled: !statsExpanded)
+        .overlay {
+            if !statsExpanded {
+                // Keep the compact metrics separate from the card's expand action for accessibility.
+                Button {
+                    setStatsExpanded(true)
+                } label: {
+                    Color.clear.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Expand run stats")
+                .accessibilityIdentifier("record.stats.expand")
+                .simultaneousGesture(statsSwipe(expanding: true))
+            }
+        }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             if !statsExpanded { compactStatsHeight = height }
         }
     }
 
-    private var statsSizeButton: some View {
-        Button {
-            setStatsExpanded(!statsExpanded)
-        } label: {
-            Label(statsExpanded ? "Minimize run stats" : "Expand run stats",
-                  systemImage: statsExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                .labelStyle(.iconOnly)
-                .font(.body.weight(.semibold))
-                .frame(width: 48, height: 48)
-                .contentShape(Rectangle())
-                .contentTransition(.identity)
-        }
-        .buttonStyle(.plain)
-        .padding(.trailing, statsExpanded ? 10 : 0)
-        .accessibilityIdentifier(statsExpanded ? "record.stats.minimize" : "record.stats.expand")
+    private var statsSizeIcon: some View {
+        Image(systemName: statsExpanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+            .font(.body.weight(.semibold))
+            .frame(width: 48, height: 48)
+            .contentTransition(.identity)
     }
 
     private func setStatsExpanded(_ expanded: Bool) {
@@ -567,7 +589,7 @@ struct RecordView: View {
     private var recordingMap: some View {
         let location = model.capture.usableFix ? model.capture.latestFix?.coordinate : nil
         let route = canShowRecordingMap ? latestMetrics?.routeSegments ?? [] : []
-        return RunRouteMap(segments: route, location: location, recordingCanvas: true, showsControls: !statsExpanded)
+        return RunRouteMap(segments: route, location: location, presentation: .recording, showsControls: !statsExpanded)
             .overlay(alignment: .top) {
                 if route.isEmpty && location == nil {
                     Text(gpsReadinessText)
@@ -645,7 +667,11 @@ struct RecordView: View {
 
     private var primaryRecordingButton: some View {
         let starting = !canShowRecordingMap
-        let title = starting ? "Start" : recordingPaused ? "Resume" : "Pause"
+        let title = if starting {
+            model.capture.heartRateSnapshot.source == nil ? "Start without heart rate" : "Start"
+        } else {
+            recordingPaused ? "Resume" : "Pause"
+        }
         return Button {
             if starting {
                 if model.capture.heartRateSnapshot.source == nil {
@@ -771,8 +797,8 @@ struct RecordView: View {
                 }
                 .runCard()
                 findBelts(title: "Choose a different belt")
-                Button("Use GPS only") {
-                    model.action { _ in try model.capture.clearHeartRatePreview() }
+                Button("Forget belt") {
+                    model.action { _ in try model.capture.forgetHeartRateBelt() }
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -782,6 +808,8 @@ struct RecordView: View {
                     ProgressView("Looking for nearby belts…")
                     Text("Wear your belt and switch it to open connection mode.")
                         .font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    Text("Nearby belts").font(.headline).accessibilityAddTraits(.isHeader)
                 }
                 ForEach(snapshot.candidates) { candidate in
                     Button {
@@ -794,7 +822,9 @@ struct RecordView: View {
                             if snapshot.candidates.filter({ $0.source.name == candidate.source.name }).count > 1 {
                                 Text(candidate.source.id.suffix(8)).font(.caption).foregroundStyle(.secondary)
                             }
-                            Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
+                            Text("Connect")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(RunStyle.accent)
                         }
                         .frame(minHeight: 44)
                         .runCard()

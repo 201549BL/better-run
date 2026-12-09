@@ -39,7 +39,8 @@ export function CoachModelAiGateway(ai: () => Ai, gatewayID: () => string) {
         const result = yield* Effect.tryPromise({
           try: () => ai().run("openai/gpt-6-luna", {
             instructions,
-            input,
+            // JSON mode requires the input message itself to mention JSON.
+            input: `Return your answer as a JSON object.\n\n${input}`,
             max_output_tokens: 400,
             reasoning: { effort: "low" },
             store: false,

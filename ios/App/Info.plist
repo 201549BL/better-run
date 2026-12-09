@@ -9,6 +9,7 @@
 <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
 <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 <key>LSRequiresIPhoneOS</key><true/>
+<key>NSSupportsLiveActivities</key><true/>
 <key>BetterRunBackendURL</key><string>$(BETTER_RUN_BACKEND_URL)</string>
 <key>NSAppTransportSecurity</key><dict><key>NSExceptionDomains</key><dict>
 <key>127.0.0.1</key><dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>

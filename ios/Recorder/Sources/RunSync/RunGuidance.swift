@@ -1,6 +1,17 @@
 import Foundation
 import RecorderCore
 
+public enum RunGuidanceIssue: Error, Sendable, LocalizedError {
+    case limitReached, unavailable
+
+    public var errorDescription: String? {
+        switch self {
+        case .limitReached: "Too many coaching requests. Try again later."
+        case .unavailable: "Coaching is temporarily unavailable. Try again in a moment."
+        }
+    }
+}
+
 public struct RunGuidance: Decodable, Sendable {
     public let feedback: String
     public let nextRunSuggestion: String

@@ -102,10 +102,10 @@ swift run --package-path ios/Recorder recorder-probe save /private/tmp/trial.sql
 To install on a phone, select the BetterRun scheme and your development team in Xcode. Keep the `location` and `bluetooth-central` background modes. The project keeps the HealthKit entitlement for an optional workout.
 
 1. Put the HRM 200 in open mode and wear it.
-2. In **Record**, drag up the bottom drawer and tap **Find heart-rate belts**. Allow Bluetooth and Precise Location when asked.
-3. Select your belt. Record looks for GPS on its own. Wait for a GPS fix within 50 metres and 10 seconds, and for a live BPM value if you use a belt.
-4. Tap **Start**. If the selected belt has no live reading yet, wait or confirm that you want to start with GPS only. Check that **Recording** appears and the timer counts up.
-5. Lock the screen for the rest of the trial. Recording doesn't change automatic locking.
+2. In **Record**, drag up the grip to open **Sensors**, then tap **Find heart-rate belts**. Allow Bluetooth and Precise Location when asked.
+3. Tap **Connect** next to your belt the first time you use it. Record looks for GPS on its own. Wait for a GPS fix within 50 metres and 10 seconds, and for **Belt ready** if you use a belt.
+4. Tap **Start** with a ready belt, or **Start without heart rate** for a GPS-only run. If the selected belt has no live reading yet, wait or confirm that you want to start without heart rate. Check that **Recording** appears and the timer counts up.
+5. Lock the screen for the rest of the trial. With Live Activities enabled, Better Run shows active time, distance, and average pace when available. Recording doesn't change automatic locking.
 6. During the run, drag up the drawer to check GPS and heart rate. If the belt's signal drops, GPS continues and the app reconnects to the same belt. **Pause** keeps capturing raw data but leaves the paused interval out of active duration.
 7. Tap **Finish**. The review sheet shows the route, splits, and run stats. To keep running, swipe it down or tap **Back to run**, then tap **Resume**.
 8. Tap **Save** or **Discard**. Record returns to **Start**. Once the backend confirms the save, the run appears in **History**, where you can download its JSON.
@@ -114,7 +114,7 @@ If the run is interrupted, reopen the app and choose to resume, save the recorde
 
 Some behaviour to expect:
 
-- Belt discovery and preview stop when the app goes to the background. A recording keeps going.
+- The app remembers the selected belt and reconnects for a fresh preview when you return to **Record**. Use **Choose a different belt** or **Forget belt** to change the saved selection. Discovery and preview stop when you leave **Record** or the app goes to the background. A recording keeps going.
 - The recording screen tells apart readiness, an active run, a saved run, and an interruption. The text beside **Start** names whatever is missing.
 - You can browse **History** during a recording without affecting it. **Diagnostics** is on the recording screen.
 - The optional HealthKit workout can fail without stopping recording or saving. The app never reads heart rate from HealthKit.

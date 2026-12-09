@@ -3,21 +3,52 @@ import RecorderCore
 import MapKit
 
 struct RunRouteMap: View {
-    let segments: [RouteSegment]
-    var location: CLLocationCoordinate2D?
-    var recordingCanvas = false
-    var showsControls = true
+    enum Presentation { case preview, explore, recording }
+
+    private let coordinates: [[CLLocationCoordinate2D]]
+    private let location: CLLocationCoordinate2D?
+    private let presentation: Presentation
+    private let showsControls: Bool
     @State private var camera: MapCameraPosition = .automatic
     @Namespace private var scope
 
+    init(segments: [RouteSegment], location: CLLocationCoordinate2D? = nil,
+         presentation: Presentation = .explore, showsControls: Bool = true) {
+        self.init(coordinates: segments.map { segment in
+            segment.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
+        }, location: location, presentation: presentation, showsControls: showsControls)
+    }
+
+    init(coordinates: [[CLLocationCoordinate2D]], location: CLLocationCoordinate2D? = nil,
+         presentation: Presentation, showsControls: Bool = true) {
+        self.coordinates = coordinates
+        self.location = location
+        self.presentation = presentation
+        self.showsControls = showsControls
+    }
+
+    private var interactionModes: MapInteractionModes {
+        switch presentation {
+        case .preview: []
+        case .explore: .all
+        case .recording: [.pan, .zoom]
+        }
+    }
+
     var body: some View {
+        if presentation == .preview {
+            map.allowsHitTesting(false).accessibilityHidden(true)
+        } else {
+            map
+        }
+    }
+
+    private var map: some View {
         Map(position: $camera, bounds: MapCameraBounds(minimumDistance: 230),
-            interactionModes: recordingCanvas ? [.pan, .zoom] : .all, scope: scope) {
-            ForEach(segments.indices, id: \.self) { index in
-                MapPolyline(coordinates: segments[index].points.map {
-                    CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
-                })
-                .stroke(RunStyle.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            interactionModes: interactionModes, scope: scope) {
+            ForEach(coordinates.indices, id: \.self) { index in
+                MapPolyline(coordinates: coordinates[index])
+                    .stroke(RunStyle.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
             }
             if let location {
                 Annotation("Latest GPS fix", coordinate: location) {
@@ -32,14 +63,14 @@ struct RunRouteMap: View {
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
         .mapControls {
-            if !recordingCanvas { MapCompass() }
-            MapScaleView()
+            if presentation == .explore { MapCompass() }
+            if presentation != .preview { MapScaleView() }
         }
-        .ignoresSafeArea(edges: recordingCanvas ? .top : [])
-        .overlay(alignment: recordingCanvas ? .topTrailing : .topLeading) {
-            if showsControls {
+        .ignoresSafeArea(edges: presentation == .recording ? .top : [])
+        .overlay(alignment: presentation == .recording ? .topTrailing : .topLeading) {
+            if presentation != .preview && showsControls {
                 VStack(spacing: 10) {
-                    if recordingCanvas {
+                    if presentation == .recording {
                         MapCompass(scope: scope)
                             .mapControlVisibility(.visible)
                             .accessibilityIdentifier("record.compass")
@@ -58,7 +89,7 @@ struct RunRouteMap: View {
                             .background(.regularMaterial, in: Circle())
                     }
                 }
-                .padding(recordingCanvas ? 14 : 10)
+                .padding(presentation == .recording ? 14 : 10)
             }
         }
         .mapScope(scope)

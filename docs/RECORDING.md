@@ -30,4 +30,4 @@ The store is `Library/Application Support/Recordings/recordings.sqlite`, with it
 - **Queue bounds.** The native queue stops capture at 1,000 queued readings or 1 MiB of packet bytes, and keeps the whole callback that crosses the limit. The recorder caps pending readings at 10,000. Oversized callbacks are split into bounded chunks, and the cursor moves only after all of their readings are committed. A failed batch stays available for retry, and the save stays incomplete until the batch commits.
 - **Heart-rate freshness.** Freshness uses receipt uptime within one clock epoch. A reading older than ten seconds no longer shows as live. That threshold is provisional. A disconnect or an unusable packet clears the live BPM at once.
 - **Gaps.** When sensor timing is ambiguous, the affected coverage is withheld. Results leave out pauses and keep gaps. Missing evidence shows as unavailable.
-- **Maps.** The default route trace works offline with no map tiles. Optional MapKit imagery may need a connection.
+- **Maps.** Better Run draws GPS routes on MapKit maps. Map imagery may need a connection. Recorded GPS data remains available if map tiles fail to load.

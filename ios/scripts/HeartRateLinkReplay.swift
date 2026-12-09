@@ -36,6 +36,7 @@ struct HeartRateLinkReplay {
         let link = driver.link
         let source = CaptureSource.bluetooth(peripheral: UUID(), name: "Selected HRM 200")
         let other = CaptureSource.bluetooth(peripheral: UUID(), name: "Other belt")
+        try checkBeltPreference(clock: clock, source: source, replacement: other)
         func packet(_ context: HeartRateAttemptContext, id: String, bytes: [UInt8] = [0, 143], source override: CaptureSource? = nil, generation: UUID? = nil) -> HeartRateEnvelope {
             HeartRateEnvelope(id: id, packet: Data(bytes), source: override ?? source, received: clock.now(),
                               generation: generation ?? context.intent.generation, attempt: context.id)
@@ -52,6 +53,8 @@ struct HeartRateLinkReplay {
         link.receive(.candidate(.init(source: source, discovery: "Replay discovery")), context: browse)
         link.receive(.candidate(.init(source: other, discovery: "Replay discovery")), context: browse)
         precondition(link.snapshot.candidates.count == 2, "Discovery must keep peers distinct.")
+        precondition(link.intent == .browse && link.snapshot.source == nil, "Discovery alone must leave the belt unselected.")
+        precondition(!link.previewIsFresh(source: source), "A discovered belt still needs to be selected and deliver a valid reading.")
         link.setIntent(.preview(source))
         let preview = link.currentContext!
         link.receive(.phase(.listening), context: preview)
@@ -147,7 +150,47 @@ struct HeartRateLinkReplay {
         let recovered = try await recovery.inspect()!
         precondition(recovered.locations.map(\.id) == [gps.id] && recovered.heartRates.isEmpty, "An absent belt must not prevent GPS recovery or import an old notification.")
         precondition(recovered.run.activeSeconds == 3 && recovered.run.intervals.count == 2, "Recovery must keep the interruption as a gap.")
-        print("PASS: production HeartRateLink replay preserves preview isolation, peer/generation/attempt fences, synchronous delivery, invalid-contact clearing, same-peer reconnect, radio renewal, pause, stop/drain, SQLite reopen, and explicit GPS recovery with an absent belt.")
+        print("PASS: production HeartRateLink replay preserves remembered-belt selection with a fresh preview, preview isolation, peer/generation/attempt fences, synchronous delivery, invalid-contact clearing, same-peer reconnect, radio renewal, pause, stop/drain, SQLite reopen, and explicit GPS recovery with an absent belt.")
         print("This replay does not exercise CoreBluetooth object callbacks, radio hardware, or locked delivery.")
+    }
+
+    @MainActor private static func checkBeltPreference(clock: ReplayClock, source: CaptureSource, replacement: CaptureSource) throws {
+        let suiteName = "HeartRateLinkReplay.\(UUID())"
+        let preferences = UserDefaults(suiteName: suiteName)!
+        defer { preferences.removePersistentDomain(forName: suiteName) }
+        let original = HeartRateLink(clock: clock, nativeEnabled: false, preferences: preferences)
+        try original.selectForPreview(source)
+        let originalContext = original.currentContext!
+        let oldPacket = HeartRateEnvelope(id: "old-preview", packet: Data([0, 143]), source: source,
+                                          received: clock.now(), generation: nil, attempt: originalContext.id)
+        original.receive(.phase(.listening), context: originalContext)
+        original.receive(.packet(oldPacket), context: originalContext)
+        precondition(original.previewIsFresh(source: source), "A live packet authorizes use of the selected belt.")
+
+        original.setIntent(.off)
+        original.restorePreview()
+        precondition(original.intent == .preview(source), "Returning to Record must preview the previously selected belt.")
+        let restoredContext = original.currentContext!
+        original.receive(.phase(.listening), context: restoredContext)
+        original.receive(.packet(oldPacket), context: originalContext)
+        precondition(!original.previewIsFresh(source: source), "Restoring a belt must wait for a fresh packet from the new attempt.")
+        let newPacket = HeartRateEnvelope(id: "restored-preview", packet: Data([0, 144]), source: source,
+                                          received: clock.now(), generation: nil, attempt: restoredContext.id)
+        original.receive(.packet(newPacket), context: restoredContext)
+        precondition(original.previewIsFresh(source: source), "A new reading must authorize recording from the remembered belt.")
+
+        let reopened = HeartRateLink(clock: clock, nativeEnabled: false, preferences: UserDefaults(suiteName: suiteName)!)
+        reopened.restorePreview()
+        precondition(reopened.intent == .preview(source), "Relaunching must remember the same belt.")
+        reopened.setIntent(.browse)
+        reopened.restorePreview()
+        precondition(reopened.intent == .browse, "Restoring a preference must never interrupt a belt search.")
+        try reopened.selectForPreview(replacement)
+        reopened.setIntent(.off)
+        reopened.restorePreview()
+        precondition(reopened.intent == .preview(replacement), "Selecting another belt must replace the preference.")
+        reopened.forgetBelt()
+        reopened.restorePreview()
+        precondition(reopened.intent == .off, "Forgetting a belt must prevent automatic preview.")
     }
 }

@@ -151,6 +151,9 @@ test("account cleanup erases application content while Apple revocation retries"
         object_key, started_at_ms, summary_json, detail_json, saved_at
       ) VALUES (?1, ?2, ?3, ?3, 1, 1, ?4, 1, '{}', '{}', unixepoch())
     `).bind(account, run, secret, `recordings/${account}/${run}`),
+    db.prepare(`
+      INSERT INTO run_deletions (account_id, run_id, next_attempt_at) VALUES (?1, ?2, unixepoch())
+    `).bind(account, crypto.randomUUID()),
   ]);
 
   const fetcher = await worker.getWorker();
@@ -161,6 +164,7 @@ test("account cleanup erases application content while Apple revocation retries"
   const remaining = await db.prepare(`
     SELECT
       (SELECT count(*) FROM runs) AS runs,
+      (SELECT count(*) FROM run_deletions) AS discarded_runs,
       (SELECT count(*) FROM guidance_budget) AS guidance,
       (SELECT count(*) FROM device_sessions) AS sessions,
       (SELECT state FROM accounts WHERE id = ?1) AS state,
@@ -169,14 +173,14 @@ test("account cleanup erases application content while Apple revocation retries"
   `).bind(account).first();
 
   assert.deepEqual(remaining, {
-    runs: 0, guidance: 0, sessions: 0, state: "deleting", credential: encryptedCredential, revoked: null,
+    runs: 0, discarded_runs: 0, guidance: 0, sessions: 0, state: "deleting", credential: encryptedCredential, revoked: null,
   });
 });
 
 // Each table with an `account_id` column must be erased by its feature's `eraseAccount` while
 // Apple revocation retries, or be kept until the purge on purpose. A new migration fails here
 // until its table is placed in one list.
-const erasedWhileRevocationRetries = ["device_sessions", "guidance_budget", "runs"];
+const erasedWhileRevocationRetries = ["device_sessions", "guidance_budget", "run_deletions", "runs"];
 const keptUntilPurge = ["account_deletion_jobs", "apple_identities", "recording_writes"];
 
 test("every per-account table is either erased during cleanup or kept until the purge", async (context) => {

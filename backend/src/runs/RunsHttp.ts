@@ -110,6 +110,11 @@ export const RunsHttp = HttpApiBuilder.group(BetterRunApi, "runs", Effect.fn(fun
 
       return yield* runs.getSavedRun(session, params.runId);
     }))
+    .handle("deleteRun", ({ params }) => Effect.gen(function* () {
+      const session = yield* CurrentSession;
+
+      yield* runs.deleteRun(session, params.runId);
+    }))
     .handleRaw("exportRecording", ({ params }) => Effect.gen(function* () {
       const session = yield* CurrentSession;
       const recording = yield* runs.exportRecording(session, params.runId);

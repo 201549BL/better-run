@@ -1,5 +1,4 @@
 import SwiftUI
-import MapKit
 import Charts
 import RecorderCore
 
@@ -82,7 +81,6 @@ struct RunReviewView: View {
 struct RunDetailSections: View {
     let detail: RunDetail
     var savedRecording: SavedRunDetail?
-    @State private var showMap = false
     @State private var showExpandedRoute = false
 
     var body: some View {
@@ -158,24 +156,25 @@ struct RunDetailSections: View {
     private func route(_ metrics: RunMetrics) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             if metrics.routeSegments.isEmpty {
-                ContentUnavailableView("No supported route", systemImage: "location.slash", description: Text("No connected GPS evidence supports a trace. Raw fixes remain available below."))
+                ContentUnavailableView("No supported route", systemImage: "location.slash", description: Text("There aren’t enough connected GPS fixes to draw a route. Raw fixes remain available below."))
             } else {
                 Button {
                     showExpandedRoute = true
                 } label: {
-                    RouteTraceView(segments: metrics.routeSegments)
+                    Label("Explore route", systemImage: "arrow.up.left.and.arrow.down.right")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(10)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                         .frame(height: 220)
-                        .overlay(alignment: .bottomTrailing) {
-                            Label("Explore route", systemImage: "arrow.up.left.and.arrow.down.right")
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .frame(minHeight: 44)
-                                .background(.regularMaterial, in: Capsule())
-                                .padding(10)
-                                .accessibilityHidden(true)
-                        }
                         .contentShape(Rectangle())
-                    }
+                        .background {
+                            RunRouteMap(segments: metrics.routeSegments, presentation: .preview)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Explore recorded route")
                 .accessibilityIdentifier("detail.expandRoute")
@@ -187,28 +186,15 @@ struct RunDetailSections: View {
 
     private var expandedRoute: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Picker("Route display", selection: $showMap) {
-                    Text("Offline trace").tag(false)
-                    Text("Map").tag(true)
+            RunRouteMap(segments: detail.metrics.routeSegments)
+                .frame(maxHeight: .infinity)
+                .navigationTitle("Route")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showExpandedRoute = false }
+                    }
                 }
-                .pickerStyle(.segmented)
-                .padding()
-                if showMap {
-                    RunRouteMap(segments: detail.metrics.routeSegments)
-                } else {
-                    RouteTraceView(segments: detail.metrics.routeSegments)
-                        .padding()
-                }
-            }
-            .frame(maxHeight: .infinity)
-            .navigationTitle("Route")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showExpandedRoute = false }
-                }
-            }
         }
     }
 
@@ -464,65 +450,5 @@ struct RunDetailSections: View {
         case .partial: "Final partial kilometre"
         case .timeOnly: "Time without measured distance"
         }
-    }
-}
-
-struct RouteTraceView: View {
-    let coordinates: [[CLLocationCoordinate2D]]
-
-    init(segments: [RouteSegment]) {
-        coordinates = segments.map { segment in
-            segment.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
-        }
-    }
-
-    init(coordinates: [[CLLocationCoordinate2D]]) {
-        self.coordinates = coordinates
-    }
-
-    var body: some View {
-        Canvas { context, size in
-            let points = coordinates.flatMap { $0 }
-            guard let first = points.first else { return }
-            let latitudeScale = cos(first.latitude * .pi / 180)
-            func projected(_ point: CLLocationCoordinate2D) -> CGPoint {
-                var longitude = (point.longitude - first.longitude).truncatingRemainder(dividingBy: 360)
-                if longitude > 180 { longitude -= 360 }
-                if longitude < -180 { longitude += 360 }
-                return CGPoint(x: longitude * latitudeScale, y: -(point.latitude - first.latitude))
-            }
-            let positions = points.map(projected)
-            let minX = positions.map(\.x).min() ?? 0
-            let maxX = positions.map(\.x).max() ?? 0
-            let minY = positions.map(\.y).min() ?? 0
-            let maxY = positions.map(\.y).max() ?? 0
-            let width = maxX - minX
-            let height = maxY - minY
-            let scale = min((size.width - 40) / max(width, 0.000001), (size.height - 40) / max(height, 0.000001))
-            func fitted(_ point: CLLocationCoordinate2D) -> CGPoint {
-                let position = projected(point)
-                return CGPoint(x: (position.x - (minX + maxX) / 2) * scale + size.width / 2,
-                               y: (position.y - (minY + maxY) / 2) * scale + size.height / 2)
-            }
-            for segment in coordinates {
-                var path = Path()
-                for (index, point) in segment.enumerated() {
-                    let position = fitted(point)
-                    if index == 0 { path.move(to: position) } else { path.addLine(to: position) }
-                }
-                context.stroke(path, with: .color(RunStyle.accent), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-            }
-            let start = fitted(first)
-            let finish = fitted(points[points.count - 1])
-            let startMarker = Path(ellipseIn: CGRect(x: start.x - 5, y: start.y - 5, width: 10, height: 10))
-            context.fill(startMarker, with: .color(RunStyle.routeSurface))
-            context.stroke(startMarker, with: .color(RunStyle.accent), lineWidth: 2)
-            if hypot(finish.x - start.x, finish.y - start.y) > 12 {
-                let finishMarker = Path(roundedRect: CGRect(x: finish.x - 4, y: finish.y - 4, width: 8, height: 8), cornerRadius: 2)
-                context.fill(finishMarker, with: .color(RunStyle.accent))
-            }
-        }
-        .background(RunStyle.routeSurface, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityLabel("Offline recorded route with \(coordinates.count) disconnected segments")
     }
 }

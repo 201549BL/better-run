@@ -70,6 +70,8 @@ enum HeartRateLinkEvent {
 
 @MainActor @Observable
 final class HeartRateLink {
+    private static let preferredBeltKey = "preferredHeartRateBelt"
+
     private(set) var snapshot = HeartRateLinkSnapshot()
     private(set) var intent = HeartRateIntent.off
     private(set) var currentContext: HeartRateAttemptContext?
@@ -77,12 +79,30 @@ final class HeartRateLink {
     var onAvailability: ((String, UUID?) -> Void)?
     private let clock: any RecordingClock
     private let nativeEnabled: Bool
+    private let preferences: UserDefaults
     private var native: HeartRateNativeAttempt?
     private var retry: Task<Void, Never>?
     private var retryID: UUID?
 
-    init(clock: any RecordingClock, nativeEnabled: Bool = true) {
-        self.clock = clock; self.nativeEnabled = nativeEnabled
+    init(clock: any RecordingClock, nativeEnabled: Bool = true, preferences: UserDefaults = .standard) {
+        self.clock = clock; self.nativeEnabled = nativeEnabled; self.preferences = preferences
+    }
+
+    func selectForPreview(_ source: CaptureSource) throws {
+        preferences.set(try JSONEncoder().encode(source), forKey: Self.preferredBeltKey)
+        setIntent(.preview(source))
+    }
+
+    func restorePreview() {
+        guard intent == .off, let data = preferences.data(forKey: Self.preferredBeltKey),
+              let source = try? JSONDecoder().decode(CaptureSource.self, from: data),
+              source.bluetoothPeripheralID != nil else { return }
+        setIntent(.preview(source))
+    }
+
+    func forgetBelt() {
+        preferences.removeObject(forKey: Self.preferredBeltKey)
+        setIntent(.off)
     }
 
     func setIntent(_ intent: HeartRateIntent) {

@@ -220,6 +220,101 @@ test("concurrent files share one object and a stable receipt", async (context) =
   assert.equal((await r2.list({ prefix: `recordings/${owner.id}/` })).objects.length, 1);
 });
 
+test("an owner can discard a saved run without allowing replay or changing another account", async (context) => {
+  const { worker, db, r2 } = await setup(context);
+  const owner = await account(db);
+  const stranger = await account(db);
+  const id = randomUUID();
+  const path = `/v1/runs/${id}`;
+  const discard = (identity) => fetchAs(worker, identity, path, { method: "DELETE" });
+
+  assert.equal((await worker.dispatchFetch(`${origins}${path}`, { method: "DELETE" })).status, 401);
+  assert.equal((await discard(owner)).status, 404);
+
+  await json(await prepare(worker, owner, path), 202);
+  assert.equal((await discard(owner)).status, 404);
+  await json(await upload(worker, owner, path), 201);
+  assert.equal((await discard(stranger)).status, 404);
+
+  await json(await prepare(worker, stranger, path), 202);
+  await json(await upload(worker, stranger, path), 201);
+
+  const attempts = await Promise.all([discard(owner), discard(owner)]);
+
+  for (const response of attempts) {
+    assert.equal(response.status, 202, await response.clone().text());
+    assert.equal(await response.text(), "");
+  }
+
+  assert.deepEqual(await json(await fetchAs(worker, owner, "/v1/runs"), 200), { items: [], nextCursor: null });
+  assert.equal((await fetchAs(worker, owner, path)).status, 404);
+  assert.equal((await fetchAs(worker, owner, `${path}/recording`)).status, 404);
+  assert.equal((await fetchAs(worker, owner, `${path}/guidance`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+  })).status, 404);
+  assert.equal((await prepare(worker, owner, path)).status, 410);
+  assert.equal((await upload(worker, owner, path)).status, 410);
+  assert.equal((await fetchAs(worker, stranger, path)).status, 200);
+  assert.ok(await r2.head(`recordings/${stranger.id}/${id}`));
+
+  const rows = await db.prepare("SELECT account_id FROM runs WHERE run_id = ?").bind(id).all();
+
+  assert.deepEqual(rows.results, [{ account_id: stranger.id }]);
+});
+
+test("scheduled run deletion drains existing writes and removes late bytes on its resweep", async (context) => {
+  const { worker, db, r2 } = await setup(context);
+  const owner = await account(db);
+  const id = randomUUID();
+  const path = `/v1/runs/${id}`;
+  const key = `recordings/${owner.id}/${id}`;
+  const lease = randomUUID();
+  const fetcher = await worker.getWorker();
+
+  async function schedule() {
+    assert.equal((await fetcher.scheduled({ cron: "*/5 * * * *" })).outcome, "ok");
+  }
+
+  async function makeDeletionDue() {
+    await db.prepare("UPDATE run_deletions SET next_attempt_at = unixepoch() - 1 WHERE account_id = ? AND run_id = ?")
+      .bind(owner.id, id).run();
+  }
+
+  await json(await prepare(worker, owner, path), 202);
+  await json(await upload(worker, owner, path), 201);
+  assert.equal((await fetchAs(worker, owner, path, { method: "DELETE" })).status, 202);
+
+  const drain = await db.prepare("SELECT next_attempt_at - unixepoch() AS seconds FROM run_deletions WHERE run_id = ?")
+    .bind(id).first("seconds");
+
+  assert.ok(drain > 240 && drain <= 300);
+  await schedule();
+  assert.ok(await r2.head(key));
+
+  await db.prepare("INSERT INTO recording_writes (id, account_id, expires_at) VALUES (?, ?, unixepoch() + 300)")
+    .bind(lease, owner.id).run();
+  await makeDeletionDue();
+  await schedule();
+  assert.ok(await r2.head(key));
+
+  await db.prepare("DELETE FROM recording_writes WHERE id = ?").bind(lease).run();
+  await schedule();
+  assert.equal(await r2.head(key), null);
+
+  await r2.put(key, fixture, { sha256: hash(fixture) });
+  await makeDeletionDue();
+  await schedule();
+  assert.equal(await r2.head(key), null);
+
+  // Retrying after the object is already absent is also safe.
+  await makeDeletionDue();
+  await schedule();
+  assert.equal(await db.prepare("SELECT next_attempt_at FROM run_deletions WHERE run_id = ?")
+    .bind(id).first("next_attempt_at"), null);
+  assert.equal((await fetchAs(worker, owner, path, { method: "DELETE" })).status, 202);
+  assert.equal((await prepare(worker, owner, path)).status, 410);
+});
+
 test("guidance accepts only an owned, saved run and surfaces unavailable inference", async (context) => {
   const { worker, db } = await setup(context);
   const owner = await account(db);

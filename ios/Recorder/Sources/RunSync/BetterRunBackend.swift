@@ -191,10 +191,21 @@ public struct BackendClient: Sendable {
         return run
     }
 
+    public func discardRun(_ runID: String, session: BackendSession) async throws {
+        let id = try canonicalID(runID)
+        try accepted(await send("/v1/runs/\(id)", method: "DELETE", session: session), statuses: [202])
+    }
+
     public func guidance(_ runID: String, session: BackendSession, context: RunGuidanceContext) async throws -> RunGuidanceTurn {
         let id = try canonicalID(runID)
         let body = try JSONEncoder().encode(context)
-        let turn = try decode(RunGuidanceTurn.self, from: await send("/v1/runs/\(id)/guidance", method: "POST", session: session, body: body))
+        let response = try await send("/v1/runs/\(id)/guidance", method: "POST", session: session, body: body)
+        switch response.status {
+        case 429: throw RunGuidanceIssue.limitReached
+        case 503: throw RunGuidanceIssue.unavailable
+        default: break
+        }
+        let turn = try decode(RunGuidanceTurn.self, from: response)
         if case .question(let question) = turn, context.hasAnswered(question) { throw BackendIssue.integrity }
         return turn
     }

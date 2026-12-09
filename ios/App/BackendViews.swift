@@ -92,7 +92,7 @@ private struct HistoryActivity: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let session, loadedSession == session, !route.isEmpty {
-                RouteTraceView(coordinates: route)
+                RunRouteMap(coordinates: route, presentation: .preview)
                     .frame(height: 190)
                     .accessibilityIdentifier("history.route")
             } else {
@@ -246,10 +246,14 @@ struct BackendRunView: View {
     let model: BackendModel
     let summary: BackendRunSummary
     let accountID: String?
+    @Environment(\.dismiss) private var dismiss
     @State private var loaded: SavedRunDetail?
     @State private var detailSession: BackendSession?
     @State private var issue: String?
     @State private var attempt = 0
+    @State private var discardSession: BackendSession?
+    @State private var discarding = false
+    @State private var discardIssue: String?
 
     private struct DetailRequest: Equatable {
         let session: BackendSession?
@@ -265,6 +269,16 @@ struct BackendRunView: View {
         let request = DetailRequest(session: currentSession, attempt: attempt)
         List {
             if let session = request.session {
+                if discarding || discardIssue != nil {
+                    Section {
+                        if discarding {
+                            ProgressView("Discarding run…")
+                        } else if let discardIssue {
+                            Text(discardIssue).foregroundStyle(.secondary)
+                            Button("Try discarding again", role: .destructive) { discardSession = session }
+                        }
+                    }
+                }
                 if detailSession == session, let loaded {
                     RunDetailSections(detail: loaded.detail, savedRecording: loaded)
                 } else {
@@ -290,6 +304,32 @@ struct BackendRunView: View {
         .listSectionSpacing(18)
         .navigationTitle("Activity")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let session = request.session {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Discard run", systemImage: "trash", role: .destructive) { discardSession = session }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("Run actions")
+                    .disabled(discarding)
+                }
+            }
+        }
+        .confirmationDialog("Discard this saved run?", isPresented: Binding(
+            get: { discardSession != nil },
+            set: { if !$0 { discardSession = nil } }
+        ), titleVisibility: .visible, presenting: discardSession) { session in
+            Button("Discard run", role: .destructive) { Task { await discard(session) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This permanently removes the run and its recording from your Better Run account.")
+        }
+        .onChange(of: currentSession) { _, _ in
+            discardSession = nil
+            discardIssue = nil
+        }
         .task(id: request) { await load(request) }
     }
 
@@ -327,6 +367,23 @@ struct BackendRunView: View {
     private func matches(_ request: DetailRequest) -> Bool {
         !Task.isCancelled && request.session == currentSession && request.attempt == attempt
     }
+
+    private func discard(_ session: BackendSession) async {
+        guard !discarding, session == currentSession else { return }
+        discarding = true
+        discardIssue = nil
+        defer { discarding = false }
+        do {
+            try await model.discardRun(summary.id, session: session)
+            dismiss()
+        } catch is CancellationError {
+        } catch {
+            guard session == currentSession else { return }
+            let failure = (error as? BackendIssue) ?? BackendClient.issue(for: error)
+            discardIssue = failure == .network ? "Couldn’t reach the server. The discard couldn’t be confirmed."
+                : "Better Run couldn’t discard this run."
+        }
+    }
 }
 
 private struct BackendGuidanceSection: View {
@@ -345,16 +402,15 @@ private struct BackendGuidanceSection: View {
                 LabeledContent("Next run", value: review.nextRunSuggestion)
             } else if let question {
                 answers(for: question)
+            } else if let error {
+                Text(error).foregroundStyle(.secondary)
+                Button("Try again") { Task { await requestGuidance() } }
             } else {
-                Button("Get guidance") { Task { await requestGuidance() } }.disabled(busy)
+                Button("Get guidance") { Task { await requestGuidance() } }
                 Text("Uses the saved run’s metrics and any answers you choose to share.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if busy { ProgressView() }
-            if let error {
-                Text(error).foregroundStyle(.secondary)
-                if question == nil { Button("Try again") { Task { await requestGuidance() } }.disabled(busy) }
-            }
         }
         .disabled(busy)
     }
@@ -397,7 +453,12 @@ private struct BackendGuidanceSection: View {
             case .question(let prompt): question = prompt
             case .review(let coaching): review = coaching
             }
-        } catch is CancellationError {}
-        catch { self.error = BackendModel.message(for: error) }
+        } catch is CancellationError {
+        } catch let issue as RunGuidanceIssue {
+            self.error = issue.errorDescription
+        } catch {
+            let issue = (error as? BackendIssue) ?? BackendClient.issue(for: error)
+            self.error = issue == .authentication ? BackendModel.message(for: error) : "Better Run couldn’t load coaching."
+        }
     }
 }

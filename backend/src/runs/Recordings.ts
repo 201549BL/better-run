@@ -38,6 +38,7 @@ export class Recordings extends Context.Service<Recordings, {
     signal: AbortSignal,
   ) => Effect.Effect<void, InvalidRecording | RecordingAlreadyExists | RunSizeLimit | RunsUnavailable>;
   readonly download: (recording: RecordingTarget) => Effect.Effect<DownloadedRecording, RunsUnavailable>;
+  readonly remove: (accountID: string, runId: RunID) => Effect.Effect<void, RunsUnavailable>;
   /** Deletes up to one page of an account's recordings. Resolves `true` while more may remain. */
   readonly sweepAccount: (accountID: string) => Effect.Effect<boolean, RunsUnavailable>;
 }>()("better-run/Recordings") {}
@@ -152,6 +153,10 @@ export function RecordingsR2(bucket: () => R2Bucket) {
         byteCount: object.size,
         sha256: recording.sha256,
       };
+    }),
+    remove: (accountID, runId) => Effect.tryPromise({
+      try: () => bucket().delete(recordingObjectKey(accountID, runId)),
+      catch: unavailable,
     }),
     sweepAccount: (accountID) => Effect.tryPromise({
       try: async () => {

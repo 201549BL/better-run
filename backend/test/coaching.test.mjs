@@ -3,12 +3,12 @@ import test from "node:test";
 
 import { Effect, Layer } from "effect";
 
-import { CoachModel } from "../src/coaching/CoachModel.ts";
+import { CoachModel, CoachModelAiGateway } from "../src/coaching/CoachModel.ts";
 import { GuidanceBudget } from "../src/coaching/GuidanceBudget.ts";
 import { Coaching, CoachingLive } from "../src/coaching/Coaching.ts";
 import { Runs } from "../src/runs/Runs.ts";
 
-// Unit tests for the coaching service. Every dependency is a fake, so no D1, R2 or AI Gateway is involved.
+// Tests use fake dependencies and never call D1, R2 or AI Gateway.
 
 const session = { accountID: "account", sessionID: "session" };
 
@@ -67,4 +67,28 @@ test("coaching rejects a model that asks a question the runner already answered"
   const error = await Effect.runPromise(Effect.flip(result));
 
   assert.equal(error._tag, "GuidanceUnavailable");
+});
+
+test("the model adapter requests JSON in the input message for JSON mode", async () => {
+  const answer = { feedback: "Steady.", nextRunSuggestion: "Add strides." };
+
+  const adapter = CoachModelAiGateway(() => ({
+    async run(_model, request) {
+      assert.equal(request.text.format.type, "json_object");
+      assert.match(request.input, /\bjson\b/i);
+
+      return {
+        status: "completed",
+        output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(answer) }] }],
+      };
+    },
+  }), () => "test-gateway");
+
+  const result = Effect.gen(function* () {
+    const model = yield* CoachModel;
+
+    return yield* model.generate("Return a JSON object.", JSON.stringify(detail));
+  }).pipe(Effect.provide(adapter));
+
+  assert.deepEqual(await Effect.runPromise(result), answer);
 });

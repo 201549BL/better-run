@@ -10,6 +10,8 @@ final class RecordingJourneyTests: XCTestCase {
 
         let handle = element("record.drawer", in: app)
         XCTAssertTrue(handle.waitForExistence(timeout: 10))
+        XCTAssertEqual(element("record.start", in: app).label, "Start without heart rate")
+        XCTAssertEqual(handle.label, "Expand recording controls")
         attach("Map before opening drawer", app: app)
         let grip = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         grip.press(forDuration: 0.02, thenDragTo: grip.withOffset(CGVector(dx: 0, dy: -29)),
@@ -69,6 +71,40 @@ final class RecordingJourneyTests: XCTestCase {
         tap("record.discard", in: app)
         app.alerts["Discard this run?"].buttons["Discard run"].tap()
         XCTAssertTrue(start.waitForExistence(timeout: 10))
+    }
+
+    func testRunStatsExpandAfterClosingSensors() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = ""
+        app.launch()
+        startGPSRun(in: app)
+
+        dragDrawer(in: app, offset: -220)
+        let sensors = app.staticTexts["Sensors"]
+        XCTAssertTrue(sensors.waitForExistence(timeout: 5))
+        dragDrawer(in: app, offset: 220)
+
+        let expand = app.buttons["record.stats.expand"]
+        XCTAssertTrue(expand.waitForExistence(timeout: 5))
+        XCTAssertFalse(sensors.exists)
+        XCTAssertTrue(element("record.duration", in: app).label.hasPrefix("Active time"))
+        for title in ["Avg. pace", "Distance"] {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "\(title), ")).firstMatch.exists)
+        }
+        expand.tap()
+
+        let minimize = app.buttons["record.stats.minimize"]
+        XCTAssertTrue(minimize.waitForExistence(timeout: 5))
+        XCTAssertTrue(element("record.stats.distance", in: app).exists)
+        minimize.tap()
+        XCTAssertTrue(expand.waitForExistence(timeout: 5))
+        XCTAssertFalse(element("record.stats.distance", in: app).exists)
+
+        tap("record.finish", in: app)
+        tap("record.discard", in: app)
+        app.alerts["Discard this run?"].buttons["Discard run"].tap()
+        XCTAssertTrue(element("record.start", in: app).waitForExistence(timeout: 10))
     }
 
     func testNorthUpMapAndStatsSwipes() {
@@ -195,11 +231,15 @@ final class RecordingJourneyTests: XCTestCase {
         if expandRoute.exists {
             tap("detail.expandRoute", in: app)
             XCTAssertTrue(app.navigationBars["Route"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.buttons["Offline trace"].isSelected)
-            attach("Expanded offline route", app: app)
-            app.buttons["Map"].tap()
-            XCTAssertTrue(app.buttons["Fit map"].waitForExistence(timeout: 5))
+            let fitMapButtons = app.buttons.matching(NSPredicate(format: "label == %@", "Fit map"))
+            XCTAssertTrue(fitMapButtons.firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(fitMapButtons.allElementsBoundByIndex.contains(where: \.isHittable))
+            XCTAssertFalse(app.segmentedControls["Route display"].exists)
+            XCTAssertFalse(app.buttons["Offline trace"].exists)
+            attach("Expanded route map", app: app)
             app.buttons["Done"].tap()
+        } else {
+            XCTAssertTrue(app.staticTexts["No supported route"].exists)
         }
         tap("detail.raw", in: app)
         let raw = element("raw.content", in: app)
@@ -269,7 +309,7 @@ final class RecordingJourneyTests: XCTestCase {
         }
         let start = element("record.start", in: app)
         XCTAssertTrue(start.waitForExistence(timeout: 20), "Record should find GPS without tapping Retry GPS")
-        XCTAssertEqual(start.label, "Start")
+        XCTAssertEqual(start.label, "Start without heart rate")
         let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: start)
         wait(for: [enabled], timeout: 20)
         start.tap()

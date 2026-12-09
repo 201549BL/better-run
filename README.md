@@ -9,7 +9,7 @@ The iPhone app records each run with the phone's GPS and a Bluetooth heart-rate 
 - **Record.** Pick your heart-rate belt, wait for GPS, and tap **Start**. If the belt isn't working, you can run with GPS only. Losing GPS doesn't stop the clock.
 - **Recover.** If the app is interrupted mid-run, you can resume, keep what was recorded, or discard it.
 - **Save.** A finished run waits on the phone until the backup is confirmed. If you're offline, it tries again later.
-- **Review.** **History** shows each run's route, kilometre splits, pace, and heart rate. You can download the full recording of any run.
+- **Review.** **History** shows each run's route, kilometre splits, pace, and heart rate. Open a saved run to download its recording or remove it from your account.
 - **Coach.** Ask for feedback on a saved run and get one observation and one suggestion for next time. Your location isn't sent.
 - **Account.** Sign in with Apple. Deleting your account erases your runs from the cloud.
 

@@ -16,8 +16,9 @@ targets:
   BetterRun:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [App, RunActivity]
     dependencies:
+      - target: RunActivityWidget
       - package: BetterRunRecorder
         product: RecorderCore
       - package: BetterRunRecorder
@@ -42,6 +43,20 @@ targets:
       testTargets:
         - name: BetterRunUITests
           parallelizable: false
+  RunActivityWidget:
+    type: app-extension
+    platform: iOS
+    sources: [RunActivityWidget, RunActivity]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.eirikbjorndal.BetterRun.RunActivityWidget
+        PRODUCT_NAME: RunActivityWidget
+        MARKETING_VERSION: '0.1.0'
+        CURRENT_PROJECT_VERSION: '1'
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: RunActivityWidget/Info.plist
   BetterRunUITests:
     type: bundle.ui-testing
     platform: iOS

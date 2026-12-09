@@ -8,6 +8,7 @@ import {
   RecordingAlreadyExists,
   RunConflict,
   RunDeclaration,
+  RunDeleted,
   RunHistory,
   RunID,
   RunNotFound,
@@ -19,6 +20,7 @@ import {
 } from "./Run.ts";
 
 const RunNotFoundResponse = RunNotFound.pipe(HttpApiSchema.status(404));
+const RunDeletedResponse = RunDeleted.pipe(HttpApiSchema.status(410));
 const RunsUnavailableResponse = RunsUnavailable.pipe(HttpApiSchema.status(503));
 
 const BadRequest = InvalidRunRequest.pipe(HttpApiSchema.status(400));
@@ -30,7 +32,7 @@ export const RunsApi = HttpApiGroup.make("runs").add(
     params: Params,
     payload: RunDeclaration,
     success: [SavedReceipt, UploadRequired.pipe(HttpApiSchema.status(202))],
-    error: [BadRequest, SizeLimit, RunConflict.pipe(HttpApiSchema.status(409)), RunsUnavailableResponse],
+    error: [BadRequest, SizeLimit, RunConflict.pipe(HttpApiSchema.status(409)), RunDeletedResponse, RunsUnavailableResponse],
   }),
   HttpApiEndpoint.put("uploadRecording", "/v1/runs/:runId/recording", {
     params: Params,
@@ -40,6 +42,7 @@ export const RunsApi = HttpApiGroup.make("runs").add(
     error: [
       BadRequest,
       RunNotFoundResponse,
+      RunDeletedResponse,
       SizeLimit,
       RecordingAlreadyExists.pipe(HttpApiSchema.status(412)),
       InvalidRecording.pipe(HttpApiSchema.status(422)),
@@ -54,6 +57,11 @@ export const RunsApi = HttpApiGroup.make("runs").add(
   HttpApiEndpoint.get("getRun", "/v1/runs/:runId", {
     params: Params,
     success: SavedRun,
+    error: [RunNotFoundResponse, RunsUnavailableResponse],
+  }),
+  HttpApiEndpoint.delete("deleteRun", "/v1/runs/:runId", {
+    params: Params,
+    success: HttpApiSchema.Empty(202),
     error: [RunNotFoundResponse, RunsUnavailableResponse],
   }),
   HttpApiEndpoint.get("exportRecording", "/v1/runs/:runId/recording", {

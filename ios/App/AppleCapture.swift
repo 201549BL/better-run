@@ -75,15 +75,20 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         heartRate.setIntent(.browse)
     }
 
+    func restoreHeartRatePreview() {
+        guard captureRun == nil, reservedSource == nil else { return }
+        heartRate.restorePreview()
+    }
+
     func previewHeartRate(_ source: CaptureSource) throws {
         guard captureRun == nil, reservedSource == nil,
               heartRate.snapshot.candidates.contains(where: { $0.source == source }) else { throw RecorderError.invalidState }
-        heartRate.setIntent(.preview(source))
+        try heartRate.selectForPreview(source)
     }
 
-    func clearHeartRatePreview() throws {
+    func forgetHeartRateBelt() throws {
         guard captureRun == nil, reservedSource == nil else { throw RecorderError.invalidState }
-        heartRate.setIntent(.off)
+        heartRate.forgetBelt()
     }
 
     func reserveSelectedSource() throws -> CaptureSource {
@@ -96,14 +101,9 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
 
     func releaseSelectedSource() { reservedSource = nil }
 
-    func stopPreviewInBackground() {
+    func stopPreviews() {
         guard captureRun == nil else { return }
         heartRate.setIntent(.off)
-        stopLocationPreview()
-    }
-
-    func stopLocationPreview() {
-        guard captureRun == nil else { return }
         location.stopUpdatingLocation()
     }
 

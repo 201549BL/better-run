@@ -16,6 +16,7 @@ import {
   RecordingAlreadyExists,
   recordingWriteLeaseSeconds,
   RunConflict,
+  RunDeleted,
   RunDetail,
   RunHistory,
   RunNotFound,
@@ -47,7 +48,15 @@ interface RunRow {
   readonly saved_at: number | null;
 }
 
+interface RunDeletion {
+  readonly accountID: string;
+  readonly runId: RunID;
+  readonly claimedUntil: number;
+}
+
 const pageSize = 40;
+const deletionsPerPass = 8;
+const deletionRetrySeconds = 2 * recordingWriteLeaseSeconds;
 
 const decodeDetail = Schema.decodeUnknownEffect(Schema.fromJsonString(RunDetail));
 const decodeSummary = Schema.decodeUnknownEffect(Schema.fromJsonString(RunSummary));
@@ -102,8 +111,22 @@ function makeRuns(database: () => D1Database) {
       });
     }
 
+    function writeReservation(session: Session, runId: RunID) {
+      return reservation(session, runId).pipe(Effect.catchTag("RunNotFound", (error) =>
+        Effect.gen(function* () {
+          const deleted = yield* query(() => database().prepare(`
+            SELECT 1 FROM run_deletions WHERE account_id = ?1 AND run_id = ?3 AND ${activeSessionSql}
+          `).bind(session.accountID, session.sessionID, runId).first());
+
+          if (deleted !== null) return yield* new RunDeleted();
+
+          return yield* error;
+        }),
+      ));
+    }
+
     function reservationAfterWrite(session: Session, runId: RunID) {
-      return reservation(session, runId).pipe(
+      return writeReservation(session, runId).pipe(
         Effect.catchTag("RunNotFound", () => Effect.fail(new RunsUnavailable())),
       );
     }
@@ -124,6 +147,7 @@ function makeRuns(database: () => D1Database) {
           INSERT INTO runs (account_id, run_id, declaration_sha256, recording_sha256, recording_bytes,
             recording_format, object_key, started_at_ms, summary_json, detail_json)
           SELECT ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11 WHERE ${activeSessionSql}
+            AND NOT EXISTS (SELECT 1 FROM run_deletions WHERE account_id = ?1 AND run_id = ?3)
           ON CONFLICT (account_id, run_id) DO NOTHING
         `).bind(
           session.accountID,
@@ -171,26 +195,87 @@ function makeRuns(database: () => D1Database) {
       });
     }
 
-    /** Account deletion waits for open write leases before it sweeps R2. */
-    function beginRecordingWrite(session: Session) {
+    /** Deletion and finalization both fence a request that previously read a pending reservation. */
+    function beginRecordingWrite(session: Session, runId: RunID) {
       return Effect.gen(function* () {
         const leaseID = crypto.randomUUID();
 
         const lease = yield* query(() => database().prepare(`
           INSERT INTO recording_writes (id, account_id, expires_at)
           SELECT ?3, ?1, unixepoch() + ?4 WHERE ${activeSessionSql}
+            AND EXISTS (SELECT 1 FROM runs WHERE account_id = ?1 AND run_id = ?5 AND saved_at IS NULL)
           RETURNING id
-        `).bind(session.accountID, session.sessionID, leaseID, recordingWriteLeaseSeconds).first<string>("id"));
+        `).bind(session.accountID, session.sessionID, leaseID, recordingWriteLeaseSeconds, runId).first<string>("id"));
 
-        if (!lease) return yield* new SessionExpired();
+        if (lease !== null) return lease;
 
-        return lease;
+        const latest = yield* writeReservation(session, runId);
+
+        if (latest.savedAt !== null) return yield* new RecordingAlreadyExists();
+
+        return yield* new RunsUnavailable();
       });
     }
 
     function endRecordingWrite(leaseID: string) {
       return query(() => database().prepare("DELETE FROM recording_writes WHERE id = ?").bind(leaseID).run())
         .pipe(Effect.asVoid);
+    }
+
+    function queueDeletion(session: Session, runId: RunID) {
+      return query(async () => {
+        const db = database();
+        const { accountID, sessionID } = session;
+
+        const [, , receipt] = await db.batch([
+          db.prepare(`
+            INSERT INTO run_deletions (account_id, run_id, next_attempt_at)
+            SELECT account_id, run_id, unixepoch() + ?4 FROM runs
+            WHERE account_id = ?1 AND run_id = ?3 AND saved_at IS NOT NULL AND ${activeSessionSql}
+            ON CONFLICT (account_id, run_id) DO NOTHING
+          `).bind(accountID, sessionID, runId, recordingWriteLeaseSeconds),
+          // The tombstone authorizes removal even if the session expires between batch statements.
+          db.prepare(`
+            DELETE FROM runs WHERE account_id = ?1 AND run_id = ?2 AND saved_at IS NOT NULL
+              AND EXISTS (SELECT 1 FROM run_deletions WHERE account_id = ?1 AND run_id = ?2)
+          `).bind(accountID, runId),
+          db.prepare(`
+            SELECT 1 FROM run_deletions WHERE account_id = ?1 AND run_id = ?3 AND ${activeSessionSql}
+          `).bind(accountID, sessionID, runId),
+        ]);
+
+        return receipt?.results[0] !== undefined;
+      });
+    }
+
+    function sweepDeletedRecordings() {
+      return Effect.gen(function* () {
+        const due = yield* query(() => database().prepare(`
+          UPDATE run_deletions SET next_attempt_at = unixepoch() + ?1
+          WHERE (account_id, run_id) IN (
+            SELECT deletion.account_id, deletion.run_id FROM run_deletions deletion
+            JOIN accounts ON accounts.id = deletion.account_id
+            WHERE accounts.state = 'active' AND deletion.next_attempt_at <= unixepoch()
+              AND NOT EXISTS (
+                SELECT 1 FROM recording_writes w
+                WHERE w.account_id = deletion.account_id AND w.expires_at > unixepoch()
+              )
+            ORDER BY deletion.next_attempt_at LIMIT ?2
+          )
+          RETURNING account_id AS accountID, run_id AS runId, next_attempt_at AS claimedUntil
+        `).bind(deletionRetrySeconds, deletionsPerPass).all<RunDeletion>());
+
+        yield* Effect.forEach(due.results, ({ accountID, runId, claimedUntil }) => recordings.remove(accountID, runId).pipe(
+          // Sweep once more in case an upload whose response was lost completed near the drain boundary.
+          Effect.andThen(query(() => database().prepare(`
+            UPDATE run_deletions
+            SET next_attempt_at = CASE WHEN recording_removed_at IS NULL THEN unixepoch() + ?4 ELSE NULL END,
+              recording_removed_at = coalesce(recording_removed_at, unixepoch())
+            WHERE account_id = ?1 AND run_id = ?2 AND next_attempt_at = ?3
+          `).bind(accountID, runId, claimedUntil, recordingWriteLeaseSeconds).run())),
+          Effect.ignore,
+        ), { discard: true });
+      });
     }
 
     function listPage(session: Session, cursor: HistoryCursor | null) {
@@ -252,12 +337,12 @@ function makeRuns(database: () => D1Database) {
         runId: RunID,
         input: Effect.Effect<RecordingUpload, InvalidRunRequest>,
       ) {
-        const reserved = yield* reservation(session, runId);
+        const reserved = yield* writeReservation(session, runId);
 
         if (reserved.savedAt !== null) return yield* new RecordingAlreadyExists();
 
         yield* Effect.acquireUseRelease(
-          beginRecordingWrite(session),
+          beginRecordingWrite(session, runId),
           () => Effect.gen(function* () {
             const upload = yield* input;
 
@@ -292,6 +377,13 @@ function makeRuns(database: () => D1Database) {
 
         return { runId, detail };
       }),
+      deleteRun: Effect.fn("Runs.deleteRun")(function* (session: Session, runId: RunID) {
+        if (yield* queueDeletion(session, runId)) return;
+
+        yield* requireSession(session);
+
+        return yield* new RunNotFound();
+      }),
       listRuns: Effect.fn("Runs.listRuns")(function* (session: Session, cursor: string | undefined) {
         const starting = cursor === undefined ? null : yield* parseCursor(cursor);
         const { items, hasMore } = yield* listPage(session, starting);
@@ -309,6 +401,7 @@ function makeRuns(database: () => D1Database) {
 
         return yield* recordings.download(reserved.recording);
       }),
+      sweepDeletedRecordings,
       // Account deletion. The job sweeps recordings only once no write lease is open.
 
       /** Resolves `true` while more recordings may remain. */
@@ -316,9 +409,14 @@ function makeRuns(database: () => D1Database) {
       hasOpenWrites: (accountID: string) => query(() => database().prepare(`
         SELECT 1 FROM recording_writes WHERE account_id = ?1 AND expires_at > unixepoch() LIMIT 1
       `).bind(accountID).first()).pipe(Effect.map((lease) => lease !== null)),
-      eraseAccount: (accountID: string) =>
-        query(() => database().prepare("DELETE FROM runs WHERE account_id = ?1").bind(accountID).run())
-          .pipe(Effect.asVoid),
+      eraseAccount: (accountID: string) => query(async () => {
+        const db = database();
+
+        await db.batch([
+          db.prepare("DELETE FROM runs WHERE account_id = ?1").bind(accountID),
+          db.prepare("DELETE FROM run_deletions WHERE account_id = ?1").bind(accountID),
+        ]);
+      }),
       /** Removes a bounded batch of expired write leases. */
       cleanExpiredWrites: () => query(() => database().prepare(`
         DELETE FROM recording_writes WHERE id IN (
