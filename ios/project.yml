@@ -1,8 +1,14 @@
 name: BetterRun
 options:
   bundleIdPrefix: no.eirikbjorndal
+  defaultConfig: DebugRune
   deploymentTarget:
     iOS: '26.0'
+configs:
+  Debug: debug
+  Release: release
+  DebugRune: debug
+  ReleaseRune: release
 packages:
   BetterRunRecorder:
     path: Recorder
@@ -17,6 +23,15 @@ targets:
     type: application
     platform: iOS
     sources: [App, RunActivity]
+    preBuildScripts:
+      - name: Build Rune for iOS
+        shell: /bin/bash
+        script: |
+          if [[ ${BETTER_RUN_RUNE:-NO} == YES ]]; then
+            "$SRCROOT/scripts/build-rune-ios.sh"
+          fi
+        showEnvVars: false
+        basedOnDependencyAnalysis: false
     dependencies:
       - target: RunActivityWidget
       - package: BetterRunRecorder
@@ -38,11 +53,38 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: App/Info.plist
         BETTER_RUN_BACKEND_URL: ""
-    scheme:
-      gatherCoverageData: false
-      testTargets:
-        - name: BetterRunUITests
-          parallelizable: false
+      configs:
+        Rune:
+          BETTER_RUN_RUNE: YES
+          ENABLE_USER_SCRIPT_SANDBOXING: NO
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) BETTER_RUN_RUNE
+          SWIFT_OBJC_BRIDGING_HEADER: App/RuneBridge.h
+          OTHER_LDFLAGS:
+            - $(inherited)
+            - '"$(DERIVED_FILE_DIR)/libbetter_run_rune.a"'
+            - -liconv
+            - -framework
+            - AudioToolbox
+            - -framework
+            - AVFoundation
+            - -framework
+            - CoreFoundation
+            - -framework
+            - CoreGraphics
+            - -framework
+            - CoreText
+            - -framework
+            - Metal
+            - -framework
+            - QuartzCore
+            - -framework
+            - Security
+            - -framework
+            - UIKit
+            - -framework
+            - UniformTypeIdentifiers
+            - -framework
+            - PhotosUI
   RunActivityWidget:
     type: app-extension
     platform: iOS
@@ -68,3 +110,49 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: no.eirikbjorndal.BetterRunUITests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: BetterRun
+  BetterRunRuneUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [RuneUITests]
+    dependencies:
+      - target: BetterRun
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: no.eirikbjorndal.BetterRunRuneUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: BetterRun
+schemes:
+  BetterRun:
+    build:
+      targets:
+        BetterRun: all
+    run:
+      config: DebugRune
+    test:
+      config: DebugRune
+      targets:
+        - name: BetterRunRuneUITests
+          parallelizable: false
+    analyze:
+      config: DebugRune
+    profile:
+      config: ReleaseRune
+    archive:
+      config: ReleaseRune
+  BetterRunSwiftUI:
+    build:
+      targets:
+        BetterRun: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - name: BetterRunUITests
+          parallelizable: false
+    analyze:
+      config: Debug
+    profile:
+      config: Release
+    archive:
+      config: Release

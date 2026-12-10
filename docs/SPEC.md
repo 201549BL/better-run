@@ -106,13 +106,12 @@ The following rules define calculated results:
 
 Use UTC timestamps for storage and preserve the run's local date offset for display. Use a monotonic clock for live duration so a wall-clock adjustment does not change the displayed run time. Recovery records preserve the active intervals needed to recalculate duration.
 
-## Proposed implementation
-
-These technical choices are defaults for implementation, rather than additional product requirements.
+## Implementation defaults
 
 | Part | Proposed choice | Responsibility |
 | --- | --- | --- |
-| iPhone interface | Swift and SwiftUI. | Recording controls, history, and run details. |
+| iPhone interface | SwiftUI with embedded Rune views. | SwiftUI provides native navigation, recording controls, history, and account workflows. Rune draws the compact recording metrics, expanded splits, and unconfigured account status. |
+| Android interface | Rune with an Android host. | Rune draws recording controls and stats, history, and run review. Android provides navigation, the map, permissions, and file export. |
 | Platform workout integration | Optional HealthKit workout sessions. | Apple Health workout and supported recovery; local recording remains authoritative. |
 | Route capture | Core Location. | Timestamped location observations during the workout. |
 | Heart-rate capture | Direct Core Bluetooth, service `180D` and characteristic `2A37`. | Raw packets from one selected HRM 200, with explicit phone-receipt timing. |

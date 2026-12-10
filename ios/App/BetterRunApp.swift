@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     var body: some Scene {
         WindowGroup {
-            RunTabs(model: model)
+            rootView
                 .task { await model.boot() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { model.capture.stopPreviews() }
@@ -27,12 +27,25 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in model.batteryObservation() }
         }
     }
+
+    @ViewBuilder private var rootView: some View {
+        #if BETTER_RUN_RUNE
+        RuneAppView(model: model)
+        #else
+        RunTabs(model: model)
+        #endif
+    }
 }
 
 private enum RunTab: Hashable { case history, record, account }
 
 struct RunTabs: View {
     @Bindable var model: RunModel
+    #if BETTER_RUN_RUNE
+    var runeStats: ((RuneRecordStats) -> AnyView)? = nil
+    var runeSplits: (([RuneSplit]) -> AnyView)? = nil
+    var runeAccountStatus: (() -> AnyView)? = nil
+    #endif
     @State private var selectedTab: RunTab = .record
 
     var body: some View {
@@ -46,12 +59,11 @@ struct RunTabs: View {
                 .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
                 .tag(RunTab.history)
             NavigationStack {
-                RecordView(model: model, isSelected: selectedTab == .record,
-                           showHistory: { selectedTab = .history })
+                recordScreen
             }
                 .tabItem { Label("Record", systemImage: "record.circle") }
                 .tag(RunTab.record)
-            NavigationStack { BackendAccountView(model: model.backend) }
+            NavigationStack { accountScreen }
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
                 .tag(RunTab.account)
         }
@@ -59,5 +71,26 @@ struct RunTabs: View {
             if tab != .record { model.capture.stopPreviews() }
         }
         .tint(RunStyle.accent)
+    }
+
+    private var recordScreen: some View {
+        #if BETTER_RUN_RUNE
+        RecordView(model: model, isSelected: selectedTab == .record,
+                   showHistory: { selectedTab = .history },
+                   runeStats: selectedTab == .record ? runeStats : nil,
+                   runeSplits: selectedTab == .record ? runeSplits : nil)
+        #else
+        RecordView(model: model, isSelected: selectedTab == .record,
+                   showHistory: { selectedTab = .history })
+        #endif
+    }
+
+    @ViewBuilder private var accountScreen: some View {
+        #if BETTER_RUN_RUNE
+        if selectedTab == .account, let runeAccountStatus { runeAccountStatus() }
+        else { BackendAccountView(model: model.backend) }
+        #else
+        BackendAccountView(model: model.backend)
+        #endif
     }
 }

@@ -1,0 +1,47 @@
+[package]
+name = "better-run-rune"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+hot = ["rune/hot"]
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21.1"
+
+[dev-dependencies]
+time = "0.3"
+
+# Cargo only applies patches from the root manifest. Match the Rune revision above.
+[patch.crates-io]
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f8d14243879a495ba23579ce3c38906" }
+
+[profile.dev]
+debug = 0
+
+[profile.rune-hot]
+inherits = "dev"
+incremental = true
+
+[profile.rune-hot.package.png]
+opt-level = 3
+
+[profile.rune-hot.package.fdeflate]
+opt-level = 3

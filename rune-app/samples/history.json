@@ -1,0 +1,92 @@
+[
+  {
+    "runID": "00000000-0000-4000-8000-000000000001",
+    "revision": 10,
+    "date": "November 14, 2023 · 23:13",
+    "source": "GPS only",
+    "summary": {
+      "activeSeconds": 20.0,
+      "elapsedSeconds": 20.0,
+      "distanceMetres": 0.0,
+      "secondsPerKilometre": null
+    },
+    "heartRate": {
+      "averageBPM": null,
+      "maximumBPM": null,
+      "coveredActiveSeconds": 0.0
+    },
+    "issues": [
+      "insufficientDistance",
+      "locationGap",
+      "noHeartRate"
+    ]
+  },
+  {
+    "runID": "00000000-0000-4000-8000-000000000002",
+    "revision": 10,
+    "date": "November 14, 2023 · 23:13",
+    "source": "Fixture \"belt\" · ø",
+    "summary": {
+      "activeSeconds": 20.0,
+      "elapsedSeconds": 20.0,
+      "distanceMetres": 0.0,
+      "secondsPerKilometre": null
+    },
+    "heartRate": {
+      "averageBPM": 100.0,
+      "maximumBPM": 100.0,
+      "coveredActiveSeconds": 5.0
+    },
+    "issues": [
+      "heartRateGap",
+      "insufficientDistance",
+      "locationGap"
+    ]
+  },
+  {
+    "runID": "00000000-0000-4000-8000-000000000003",
+    "revision": 11,
+    "date": "November 14, 2023 · 23:13",
+    "source": "Synthetic HRM",
+    "summary": {
+      "activeSeconds": 15.0,
+      "elapsedSeconds": 20.0,
+      "distanceMetres": 22.239016046706578,
+      "secondsPerKilometre": null
+    },
+    "heartRate": {
+      "averageBPM": 108.57142857142856,
+      "maximumBPM": 120.0,
+      "coveredActiveSeconds": 10.5
+    },
+    "issues": [
+      "heartRateGap",
+      "insufficientDistance",
+      "invalidEvidence",
+      "locationGap",
+      "rejectedGPS"
+    ]
+  },
+  {
+    "runID": "00000000-0000-4000-8000-000000000004",
+    "revision": 10,
+    "date": "November 14, 2023 · 23:13",
+    "source": "GPS only",
+    "summary": {
+      "activeSeconds": 20.0,
+      "elapsedSeconds": 20.0,
+      "distanceMetres": null,
+      "secondsPerKilometre": null
+    },
+    "heartRate": {
+      "averageBPM": null,
+      "maximumBPM": null,
+      "coveredActiveSeconds": 0.0
+    },
+    "issues": [
+      "insufficientDistance",
+      "locationGap",
+      "noHeartRate"
+    ]
+  }
+]

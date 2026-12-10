@@ -38,20 +38,25 @@ History reads from the recorder's existing store. A pure, versioned calculator d
 ## Repository layout
 
 - `ios/` is the iPhone app:
-  - `App/` holds the SwiftUI app and native capture.
+  - `App/` holds the iOS host, native workflows, and native capture.
   - `Recorder/` is a Swift package with the recorder core, SQLite store, sync client, and the `recorder-probe` and `run-import` tools.
-  - `UITests/` holds the UI journeys.
+  - `RuneUITests/` holds the default app's UI journeys. `UITests/` covers the SwiftUI reference.
   - `formal/` holds the TLA+ recording-durability model.
   - `scripts/` holds the verification scripts.
   - `project.yml` is the XcodeGen spec. `BetterRun.xcodeproj` is generated from it and committed.
 - `backend/` is the Cloudflare Worker.
+- `rune-app/` holds the Rune views, desktop preview, and Android host.
 - `docs/` holds the product spec, these guides, and research notes.
 
 The former Cloud prototype is kept at the `archive/cloud-prototype` tag.
 
+## Mobile UI
+
+Use Rune for new interface components intended for both phones. The iPhone and Android hosts provide platform controls and workflows such as navigation, maps, permission prompts, and system pickers. Swift on iPhone and Kotlin on Android own capture, recording rules, and local storage. The hosts pass display data to Rune and handle the actions it sends back.
+
 ## Build and test
 
-You need Xcode 27.2 with the Swift 6.4.2 toolchain, and XcodeGen. The app targets iOS 26 or later. The Swift package has no remote dependencies.
+You need Xcode 27.2 with the Swift 6.4.2 toolchain, XcodeGen, and the [pinned Rune and Rust setup](../rune-app/README.md). The app targets iOS 26 or later. The Swift recorder package has no remote dependencies. The default **BetterRun** scheme uses `DebugRune` for run and test and `ReleaseRune` for archive. Use **BetterRunSwiftUI** for comparison and its reference UI tests.
 
 Run these from `ios/`:
 
@@ -67,7 +72,7 @@ xcodebuild -project BetterRun.xcodeproj -scheme BetterRun \
   -destination 'generic/platform=iOS' -derivedDataPath .build/device \
   CODE_SIGNING_ALLOWED=NO build
 xcodebuild -project BetterRun.xcodeproj -scheme BetterRun \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath .build/simulator \
+  -destination 'generic/platform=iOS Simulator' -arch arm64 -derivedDataPath .build/simulator \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
@@ -75,7 +80,7 @@ After you change `project.yml`, regenerate and commit the Xcode project.
 
 `verify-bluetooth-replay.sh` runs the production Bluetooth policy against scripted events. It doesn't use a radio, and it doesn't prove delivery while the phone is locked.
 
-Run the BetterRun scheme's UI tests on a dedicated test simulator. For the local Worker and signed-device configuration, see [Local development](../backend/README.md#local-development) in the backend README.
+Run the BetterRun scheme's UI tests on a dedicated test simulator. Grant location access and start a simulated GPS route for the recording journey. Set `BETTER_RUN_UI_BACKEND_URL` to the loopback Worker URL to include the Apple challenge test. For the local Worker and signed-device configuration, see [Local development](../backend/README.md#local-development) in the backend README.
 
 ### Check recording durability
 
