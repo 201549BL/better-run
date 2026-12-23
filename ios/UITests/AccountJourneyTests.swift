@@ -20,22 +20,19 @@ final class AccountJourneyTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["The Better Run server is not configured for this build."].exists)
     }
 
-    func testAccountOffersAppleSignInAfterChallenge() throws {
-        guard let origin = ProcessInfo.processInfo.environment["BETTER_RUN_UI_BACKEND_URL"] else {
-            throw XCTSkip("Provide a local Worker URL in the UI test runner to exercise Apple challenge setup.")
-        }
+    func testAccountAsksForAHandle() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = origin
+        // Opening Account sends nothing, so this needs no server.
+        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = "https://better-run.app"
         app.launch()
         closeRecordCanvas(in: app)
 
         let account = app.tabBars.buttons["Account"]
         XCTAssertTrue(account.waitForExistence(timeout: 15))
         account.tap()
-        let signIn = app.descendants(matching: .any).matching(identifier: "account.signIn").firstMatch
-        XCTAssertTrue(signIn.waitForExistence(timeout: 15))
-        XCTAssertTrue(signIn.isHittable)
+        XCTAssertTrue(app.textFields["account.handle"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["account.signIn"].exists)
     }
 
     private func closeRecordCanvas(in app: XCUIApplication) {

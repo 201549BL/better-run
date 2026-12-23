@@ -11,17 +11,12 @@ flowchart LR
     belt["HeartRateLink<br/>(Bluetooth belt)"] --> capture
     capture --> core["RecorderCore"]
     core <--> store[("SQLiteRecordingStore")]
-    core --> sync["RunSync"]
+    core --> space["RunSpace"] --> atproto["Atproto"]
   end
-  subgraph worker["Cloudflare Worker (backend/)"]
-    accounts["accounts"]
-    runs["runs"] --> d1[("D1")]
-    runs --> r2[("R2")]
-    coaching["coaching"] --> ai["AI Gateway"]
-  end
-  sync -- HTTPS --> accounts
-  sync -- HTTPS --> runs
-  sync -- HTTPS --> coaching
+  worker["Sign-in Worker<br/>(sign-in/)"]
+  pds[("Runner's PDS<br/>private ring")]
+  atproto -- "client assertions" --> worker
+  atproto -- "sign-in and runs" --> pds
 ```
 
 | Component | Responsibility |
@@ -30,8 +25,11 @@ flowchart LR
 | `AppleCapture` | Binds GPS and Bluetooth capture to the current run and delivers readings durably |
 | `RecorderCore` | Run lifecycle, monotonic timing, checkpoints, and recovery |
 | `SQLiteRecordingStore` | Synchronous WAL transactions with `FULL` sync |
-| `RunSync` | The backend client: the pending-save queue, uploads, recording downloads, and coaching requests |
-| `backend/` | An [Effect](https://effect.website) API on Cloudflare Workers. D1 holds accounts, sessions, and run metadata. Private R2 holds recording files. |
+| `Atproto` | Sign-in with an AT Protocol account. Holds the device's DPoP key and tokens, and refreshes them |
+| `RunSpace` | The private ring in the runner's account: the upload queue, saves, history, downloads and deletes |
+| `RunSync` | The client for the earlier backend. Only `run-import` uses it |
+| `backend/` | The earlier [Effect](https://effect.website) API on Cloudflare Workers, with Apple sign-in, runs and coaching. The app no longer calls it |
+| `sign-in/` | The Worker at `better-run.app`. Signs client assertions for the app |
 
 History reads from the recorder's existing store. A pure, versioned calculator derives the metrics from committed recordings and never changes the raw data.
 
@@ -39,12 +37,12 @@ History reads from the recorder's existing store. A pure, versioned calculator d
 
 - `ios/` is the iPhone app:
   - `App/` holds the iOS host, native workflows, and native capture.
-  - `Recorder/` is a Swift package with the recorder core, SQLite store, sync client, and the `recorder-probe` and `run-import` tools.
+  - `Recorder/` is a Swift package with the recorder core, SQLite store, AT Protocol client, and the `recorder-probe`, `run-space-probe` and `run-import` tools.
   - `RuneUITests/` holds the default app's UI journeys. `UITests/` covers the SwiftUI reference.
   - `formal/` holds the TLA+ recording-durability model.
   - `scripts/` holds the verification scripts.
   - `project.yml` is the XcodeGen spec. `BetterRun.xcodeproj` is generated from it and committed.
-- `backend/` is the Cloudflare Worker.
+- `sign-in/` is the sign-in Worker. `backend/` is the earlier one.
 - `rune-app/` holds the Rune views, desktop preview, and Android host.
 - `docs/` holds the product spec, these guides, and research notes.
 
@@ -80,7 +78,7 @@ After you change `project.yml`, regenerate and commit the Xcode project.
 
 `verify-bluetooth-replay.sh` runs the production Bluetooth policy against scripted events. It doesn't use a radio, and it doesn't prove delivery while the phone is locked.
 
-Run the BetterRun scheme's UI tests on a dedicated test simulator. Grant location access and start a simulated GPS route for the recording journey. Set `BETTER_RUN_UI_BACKEND_URL` to the loopback Worker URL to include the Apple challenge test. For the local Worker and signed-device configuration, see [Local development](../backend/README.md#local-development) in the backend README.
+Run the BetterRun scheme's UI tests on a dedicated test simulator. Grant location access and start a simulated GPS route for the recording journey. They don't sign in. AT Protocol sign-in needs a Worker on a public HTTPS address, and the app's associated domain has to match it. See the [sign-in README](../sign-in/README.md).
 
 ### Check recording durability
 
@@ -113,7 +111,7 @@ To install on a phone, select the BetterRun scheme and your development team in 
 5. Lock the screen for the rest of the trial. With Live Activities enabled, Better Run shows active time, distance, and average pace when available. Recording doesn't change automatic locking.
 6. During the run, drag up the drawer to check GPS and heart rate. If the belt's signal drops, GPS continues and the app reconnects to the same belt. **Pause** keeps capturing raw data but leaves the paused interval out of active duration.
 7. Tap **Finish**. The review sheet shows the route, splits, and run stats. To keep running, swipe it down or tap **Back to run**, then tap **Resume**.
-8. Tap **Save** or **Discard**. Record returns to **Start**. Once the backend confirms the save, the run appears in **History**, where you can download its JSON.
+8. Tap **Save** or **Discard**. Record returns to **Start**. Once your account confirms the save, the run appears in **History**, where you can download its JSON.
 
 If the run is interrupted, reopen the app and choose to resume, save the recorded portion, or discard. The interrupted interval ends at its last durable checkpoint. Reconnecting a belt doesn't restore readings that were never recorded.
 

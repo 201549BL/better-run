@@ -12,7 +12,7 @@ struct RuneAppView: View {
     }
 
     private var accountStatusRenderer: (() -> AnyView)? {
-        guard !model.backend.isConfigured, model.backend.unassigned.isEmpty, dynamicTypeSize == .large else { return nil }
+        guard !model.account.isConfigured, model.account.unassigned.isEmpty, dynamicTypeSize == .large else { return nil }
         return accountStatus
     }
 

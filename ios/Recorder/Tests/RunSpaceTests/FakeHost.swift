@@ -1,0 +1,203 @@
+import CryptoKit
+import Foundation
+@testable import Atproto
+@testable import RunSpace
+
+/// Better Run's server, the runner's authorization server and their PDS, in memory.
+actor FakeHost: AtprotoTransport {
+    static let did = "did:plc:abcdefghijklmnopqrstuvwx"
+    static let origin = URL(string: "https://better-run.test")!
+    static let issuer = "https://auth.host.test"
+
+    var claimedHandle = "runner.host.test"
+    var subject = FakeHost.did
+    var tokenError: String?
+    var assertionStatus = 200
+    var expiresIn = 3600
+    /// Performs the call, then loses its reply.
+    var loseReply: String?
+    var corruptUploads = false
+    var hasSpaces = true
+    private(set) var refreshes = 0
+    private(set) var spaces: Set<String> = []
+    private(set) var records: [String: JSONValue] = [:]
+    private(set) var calls: [String] = []
+    private var files: [String: Data] = [:]
+    private var refreshToken = "refresh-0"
+    private(set) var accessToken = "access-0"
+    private(set) var pushed: [String: String] = [:]
+    private var proofs: Set<String> = []
+
+    func configure(_ change: @Sendable (isolated FakeHost) -> Void) { change(self) }
+    func expireAccessToken() { accessToken = "replaced-by-host" }
+    func overwrite(_ collection: String, _ key: String, _ value: JSONValue) { records["\(collection)/\(key)"] = value }
+
+    func send(_ request: URLRequest, upload: URL?, maximumBytes: Int) async throws -> AtprotoResponse {
+        await Task.yield()
+        let url = request.url!
+        let path = url.path()
+        let response: AtprotoResponse
+        switch (url.host()!, path) {
+        case ("better-run.test", "/oauth-client-metadata.json"):
+            response = json(["client_id": .string(url.absoluteString), "scope": .string("atproto space:test"),
+                             "redirect_uris": .array([.string("https://better-run.test/oauth/callback")])])
+        case ("better-run.test", "/oauth/client-assertion"):
+            response = assertionStatus == 200
+                ? json(["client_id": .string("https://better-run.test/oauth-client-metadata.json"), "client_assertion": .string("signed")])
+                : AtprotoResponse(status: assertionStatus)
+        case ("cloudflare-dns.com", _):
+            response = json(["Answer": .array([.object(["type": .integer(16), "data": .string("\"did=\(Self.did)\"")])])])
+        case ("plc.directory", _):
+            response = json(["id": .string(Self.did), "alsoKnownAs": .array([.string("at://\(claimedHandle)")]), "service": .array([.object([
+                "id": .string("#atproto_pds"), "type": .string("AtprotoPersonalDataServer"), "serviceEndpoint": .string("https://pds.host.test"),
+            ])])])
+        case ("pds.host.test", "/.well-known/oauth-protected-resource"):
+            response = json(["authorization_servers": .array([.string(Self.issuer)])])
+        case ("auth.host.test", "/.well-known/oauth-authorization-server"):
+            response = json(["issuer": .string(Self.issuer)].merging(
+                ["authorization_endpoint": "authorize", "token_endpoint": "token", "pushed_authorization_request_endpoint": "par", "revocation_endpoint": "revoke"]
+                    .mapValues { .string("\(Self.issuer)/\($0)") }) { first, _ in first })
+        case ("auth.host.test", _): response = authorize(path, request)
+        case ("pds.host.test", _): response = try pds(String(path.dropFirst("/xrpc/".count)), request, upload)
+        default: response = AtprotoResponse(status: 404)
+        }
+        if let loseReply, path.hasSuffix(loseReply) { self.loseReply = nil; throw AtprotoError.unavailable }
+        return response
+    }
+
+    private func json(_ value: [String: JSONValue], status: Int = 200) -> AtprotoResponse {
+        AtprotoResponse(status: status, body: try! JSONEncoder().encode(JSONValue.object(value)))
+    }
+
+    private func failure(_ name: String, status: Int = 400) -> AtprotoResponse { json(["error": .string(name)], status: status) }
+
+    /// Verifies the proof's signature and target, and that it is fresh. Returns the server nonce it used.
+    private func provenNonce(_ request: URLRequest, accessToken: String?) -> String? {
+        let parts = (request.value(forHTTPHeaderField: "DPoP") ?? "").split(separator: ".").map(String.init)
+        guard parts.count == 3, let header = object(parts[0]), let claims = object(parts[1]), case .object(let jwk)? = header["jwk"],
+              case .string(let x)? = jwk["x"], case .string(let y)? = jwk["y"], case .string(let id)? = claims["jti"],
+              let key = try? P256.Signing.PublicKey(rawRepresentation: bytes(x) + bytes(y)),
+              let signature = try? P256.Signing.ECDSASignature(rawRepresentation: bytes(parts[2])),
+              key.isValidSignature(signature, for: Data("\(parts[0]).\(parts[1])".utf8)), proofs.insert(id).inserted else { return nil }
+        var target = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
+        target.query = nil
+        guard claims["htu"] == .string(target.string!), claims["htm"] == .string(request.httpMethod ?? "GET") else { return nil }
+        if let accessToken, claims["ath"] != .string(Data(SHA256.hash(data: Data(accessToken.utf8))).base64URL) { return nil }
+        guard case .string(let nonce)? = claims["nonce"] else { return "" }
+        return nonce
+    }
+
+    private func object(_ part: String) -> [String: JSONValue]? { try? JSONDecoder().decode([String: JSONValue].self, from: bytes(part)) }
+
+    private func bytes(_ value: String) -> Data {
+        let base = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        return Data(base64Encoded: base + String(repeating: "=", count: (4 - base.count % 4) % 4)) ?? Data()
+    }
+
+    private func authorize(_ path: String, _ request: URLRequest) -> AtprotoResponse {
+        guard let nonce = provenNonce(request, accessToken: nil) else { return failure("invalid_dpop_proof") }
+        guard nonce == "auth-nonce" else {
+            return AtprotoResponse(status: 400, headers: ["DPoP-Nonce": "auth-nonce"], body: failure("use_dpop_nonce").body)
+        }
+        var parts = URLComponents()
+        parts.percentEncodedQuery = String(decoding: request.httpBody!, as: UTF8.self)
+        let form = Dictionary(uniqueKeysWithValues: parts.queryItems!.map { ($0.name, $0.value!) })
+        guard form["client_assertion"] == "signed" else { return failure("invalid_client", status: 401) }
+        if path == "/par" { pushed = form; return json(["request_uri": .string("urn:request")], status: 201) }
+        if path == "/revoke" { return AtprotoResponse(status: 200) }
+        if let tokenError { return failure(tokenError) }
+        if form["grant_type"] == "refresh_token" {
+            // Each refresh token works once.
+            guard form["refresh_token"] == refreshToken else { return failure("invalid_grant") }
+            refreshes += 1
+        } else {
+            let challenge = Data(SHA256.hash(data: Data((form["code_verifier"] ?? "").utf8))).base64URL
+            guard form["code"] == "code", challenge == pushed["code_challenge"] else { return failure("invalid_grant") }
+        }
+        refreshToken = "refresh-\(refreshes + 1)"
+        accessToken = "access-\(refreshes + 1)"
+        return json(["access_token": .string(accessToken), "refresh_token": .string(refreshToken), "token_type": .string("DPoP"),
+                     "expires_in": .integer(expiresIn), "scope": .string("atproto space:test"), "sub": .string(subject)])
+    }
+
+    private func pds(_ method: String, _ request: URLRequest, _ upload: URL?) throws -> AtprotoResponse {
+        let authorization = request.value(forHTTPHeaderField: "Authorization") ?? ""
+        guard authorization == "DPoP \(accessToken)" else {
+            return AtprotoResponse(status: 401, headers: ["WWW-Authenticate": "DPoP error=\"invalid_token\""])
+        }
+        guard provenNonce(request, accessToken: accessToken) == "pds-nonce" else {
+            return AtprotoResponse(status: 401, headers: ["WWW-Authenticate": "DPoP error=\"use_dpop_nonce\"", "DPoP-Nonce": "pds-nonce"])
+        }
+        calls.append(method)
+        guard hasSpaces else { return failure("MethodNotImplemented", status: 501) }
+        if let upload {
+            var data = try Data(contentsOf: upload)
+            if corruptUploads { data.append(0) }
+            let cid = PreparedRun.cid(data)
+            files[cid] = data
+            return json(["blob": .object(["$type": .string("blob"), "ref": .object(["$link": .string(cid)]),
+                                          "mimeType": .string(request.value(forHTTPHeaderField: "Content-Type")!), "size": .integer(data.count)])])
+        }
+        var input: [String: JSONValue] = [:]
+        if let body = request.httpBody { input = try JSONDecoder().decode([String: JSONValue].self, from: body) }
+        for item in URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? [] { input[item.name] = .string(item.value!) }
+        func text(_ name: String) -> String { if case .string(let value)? = input[name] { value } else { "" } }
+
+        if method == "com.atproto.space.createSpace" {
+            guard spaces.insert("at:space/\(Self.did)/\(text("spaceType"))/\(text("skey"))").inserted else { return failure("SpaceAlreadyExists") }
+            return json(["space": .string(spaces.first!)])
+        }
+        guard spaces.contains(text("space")) else { return failure("SpaceNotFound") }
+        let address = "\(text("collection"))/\(text("rkey"))"
+        func reply(_ record: JSONValue) throws -> [String: JSONValue] {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return ["uri": .string("\(text("space"))/\(Self.did)/\(address)"), "cid": .string(PreparedRun.cid(try encoder.encode(record))), "value": record]
+        }
+        switch method {
+        case "com.atproto.space.getSpace": return json(["space": input["space"]!])
+        case "com.atproto.space.putRecord":
+            records[address] = input["record"]!
+            return json(try reply(input["record"]!))
+        case "com.atproto.space.getRecord":
+            guard !records.isEmpty else { return failure("RepoNotFound") }
+            guard let record = records[address] else { return failure("RecordNotFound") }
+            return json(try reply(record))
+        case "com.atproto.space.deleteRecord":
+            records[address] = nil
+            return json([:])
+        case "com.atproto.space.listRecords":
+            let found = records.filter { $0.key.hasPrefix(text("collection") + "/") }.sorted { $0.key > $1.key }
+            return json(["records": .array(found.map { .object(["rkey": .string(String($0.key.split(separator: "/").last!)), "value": $0.value]) })])
+        case "com.atproto.space.getBlob":
+            guard let file = files[text("cid")] else { return failure("BlobNotFound") }
+            return AtprotoResponse(status: 200, body: file)
+        default: return failure("MethodNotImplemented", status: 501)
+        }
+    }
+}
+
+final class MemoryStore: AtprotoSessionStore, @unchecked Sendable {
+    private let lock = NSLock()
+    private var data: Data?
+    func read() -> Data? { lock.withLock { data } }
+    func write(_ data: Data?) { lock.withLock { self.data = data } }
+}
+
+extension FakeHost {
+    /// Approves the sign-in the way a host redirects back.
+    func approve(_ callback: URL, state: String? = nil, issuer: String = FakeHost.issuer) -> URL {
+        callback.appending(queryItems: [.init(name: "code", value: "code"), .init(name: "iss", value: issuer), .init(name: "state", value: state ?? pushed["state"])])
+    }
+}
+
+func makeSession(_ host: FakeHost, store: MemoryStore = MemoryStore()) -> AtprotoSession {
+    // Tests run at once, and the Mac's Secure Enclave can stall under that load.
+    AtprotoSession(origin: FakeHost.origin, store: store, transport: host) { .software(.init()) }
+}
+
+func signedIn(_ host: FakeHost, store: MemoryStore = MemoryStore()) async throws -> AtprotoSession {
+    let session = makeSession(host, store: store)
+    try await session.signIn(handle: "@Runner.host.test") { _, callback in await host.approve(callback) }
+    return session
+}

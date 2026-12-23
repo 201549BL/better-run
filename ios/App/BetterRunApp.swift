@@ -51,11 +51,11 @@ struct RunTabs: View {
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                BackendHistoryView(model: model.backend,
-                                   showAccount: { selectedTab = .account },
-                                   showRecording: { selectedTab = .record })
+                HistoryView(model: model.account,
+                            showAccount: { selectedTab = .account },
+                            showRecording: { selectedTab = .record })
             }
-                .id(model.backend.session?.accountID)
+                .id(model.account.account)
                 .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
                 .tag(RunTab.history)
             NavigationStack {
@@ -88,9 +88,9 @@ struct RunTabs: View {
     @ViewBuilder private var accountScreen: some View {
         #if BETTER_RUN_RUNE
         if selectedTab == .account, let runeAccountStatus { runeAccountStatus() }
-        else { BackendAccountView(model: model.backend) }
+        else { AccountView(model: model.account) }
         #else
-        BackendAccountView(model: model.backend)
+        AccountView(model: model.account)
         #endif
     }
 }
