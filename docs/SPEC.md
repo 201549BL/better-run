@@ -45,7 +45,7 @@ Finishing saves the run locally before showing success. Repeated finish actions 
 
 History lists saved runs by date with distance, active duration, and average pace. Run details include a route trace, summary, kilometre splits, and a heart-rate chart when data exists. The final partial kilometre appears separately. Missing map tiles do not block access to recorded data.
 
-After confirmation, removing a saved run from the account takes it out of History and schedules the recording for removal from cloud storage.
+After confirmation, deleting a saved run removes it and its recording from the runner's account, the phone and History.
 
 Each run shows whether its cloud copy is pending, complete, or needs a retry. The local run remains available after upload.
 
@@ -117,9 +117,9 @@ Use UTC timestamps for storage and preserve the run's local date offset for disp
 | Heart-rate capture | Direct Core Bluetooth, service `180D` and characteristic `2A37`. | Raw packets from one selected HRM 200, with explicit phone-receipt timing. |
 | Local persistence | SQLite with transactions. | Recoverable run state, samples, events, and upload records. |
 | Recorded route map | MapKit. | Display of an existing route. |
-| Backend API | Effect on Cloudflare Workers. | Sign in with Apple, sessions, uploads, downloads, and coaching. |
-| Cloud records | Cloudflare D1. | Accounts, sessions, run summaries, and references to raw recordings. |
-| Cloud recordings | Private Cloudflare R2 storage. | Versioned files containing the original recording data. |
+| Account | AT Protocol OAuth. | Sign-in with the runner's own account. Keys and tokens stay on the device. |
+| Cloud runs | A private ring in the runner's PDS. | A shared-format activity and the original recording for each run. |
+| Backend API | Effect on Cloudflare Workers. | Signs the client assertions that sign-in needs. It never receives tokens or runs. |
 
 The minimum is iOS 26, which provides the iPhone workout APIs presented at WWDC25. Apple's workout APIs include paired heart-rate sensor ingestion and workout crash recovery. [Apple iPhone workout APIs](https://developer.apple.com/videos/play/wwdc2025/322/).
 
@@ -127,21 +127,21 @@ The unlocked 60-second device experiment returned no live or stored HR through t
 
 The local database is the app's primary recording store. HealthKit integration and cloud upload cannot be the only place the run exists. Local storage must remain writable while the phone is locked during a workout.
 
-Workers, D1, and R2 provide the proposed API, structured records, and file storage. [Cloudflare storage guidance](https://developers.cloudflare.com/workers/platform/storage-options/). Use the `cf` CLI for this new project, following the working agreement.
+Use the `cf` CLI for the Worker, following the working agreement.
 
 ## Cloud storage behavior
 
 Cloud sync follows a successful local save. Each run retains its identifier across retries.
 
-An upload includes the raw recording, its format version, calculated summary, calculation version, and checksum. Validate the payload at the API boundary. Reject conflicting content for an already completed run instead of silently overwriting it.
+An upload includes the raw recording, its format version, calculated summary, calculation version, and checksum. Reject conflicting content for an already completed run instead of silently overwriting it.
 
 Upload the recording and publish its summary as a recoverable sequence. Mark the run synced only after both are complete and consistent. Retrying after a partial failure completes the same run without duplicates. A downloadable cloud copy must reproduce the saved samples and events.
 
 The app keeps pending uploads after restart. It retries when execution and connectivity permit, and offers a manual retry. iOS background scheduling is not a promise of immediate upload after the app closes.
 
-All cloud access requires a Better Run session issued after Sign in with Apple. Raw recordings remain private, and the app contains no Cloudflare account credentials. The session token is stored in iPhone Keychain. Recording and local history work while signed out.
+Runs go from the phone straight to the runner's PDS, authorized by tokens bound to a key on that phone. Both are stored in iPhone Keychain, and the key is in the Secure Enclave. The PDS operator can read private runs, because spaces are access-controlled and not end-to-end encrypted. Recording works while signed out.
 
-Each upload carries the exact recording bytes, capped at 64 MiB, and their SHA-256. A run becomes visible in History only after the server has stored and verified the recording. Downloading a run returns the original bytes, which the app verifies before review or export. Deleting an account removes its runs and recordings. The [backend README](../backend/README.md) describes the API and deployment.
+Each upload carries the compressed recording and the SHA-256 of the original bytes. The PDS sets the size limit, 5 MB by default. Downloading a run returns the original bytes, which the app verifies before review or export. Signing out leaves runs in the account. The [sign-in README](../sign-in/README.md) describes the Worker and its deployment.
 
 ## Future sharing and analysis
 

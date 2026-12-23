@@ -36,6 +36,11 @@ accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "91e2fb895f
 [profile.dev]
 debug = 0
 
+# naga validates shaders recursively on the main thread. Unoptimized, its frames overflow the
+# iPhone's main-thread stack while Rune builds its first pipelines.
+[profile.dev.package.naga]
+opt-level = 3
+
 [profile.rune-hot]
 inherits = "dev"
 incremental = true

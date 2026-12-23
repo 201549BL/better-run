@@ -14,18 +14,13 @@ final class BetterRunRuneJourneyTests: XCTestCase {
         XCTAssertTrue(element("record.start", in: app).waitForExistence(timeout: 10))
     }
 
-    func testAccountChallengeOpensNativeAppleSignIn() throws {
-        guard let origin = ProcessInfo.processInfo.environment["BETTER_RUN_UI_BACKEND_URL"],
-              let url = URL(string: origin), url.scheme == "http", url.host == "127.0.0.1" else {
-            throw XCTSkip("Set BETTER_RUN_UI_BACKEND_URL to a local Better Run Worker to exercise the Apple challenge.")
-        }
+    func testAccountAsksForAHandle() {
         continueAfterFailure = false
-        let app = launch(backend: origin)
+        // Opening Account sends nothing, so this needs no server.
+        let app = launch(backend: "https://better-run.app")
         tapTab("Account", in: app)
-        let signIn = element("account.signIn", in: app)
-        XCTAssertTrue(signIn.waitForExistence(timeout: 15))
-        XCTAssertTrue(signIn.isHittable)
-        // Exercise only the backend challenge and native presentation. No Apple credential is requested.
+        XCTAssertTrue(element("account.handle", in: app).waitForExistence(timeout: 15))
+        XCTAssertTrue(element("account.signIn", in: app).exists)
     }
 
     func testGPSRunPausesRecoversAndSavesLocally() {

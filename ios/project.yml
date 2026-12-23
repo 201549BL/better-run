@@ -39,7 +39,9 @@ targets:
       - package: BetterRunRecorder
         product: SQLiteRecordingStore
       - package: BetterRunRecorder
-        product: RunSync
+        product: RunSpace
+      - package: BetterRunRecorder
+        product: Atproto
       - sdk: HealthKit.framework
       - sdk: CoreLocation.framework
       - sdk: CoreBluetooth.framework
@@ -52,7 +54,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/BetterRun.entitlements
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: App/Info.plist
-        BETTER_RUN_BACKEND_URL: ""
+        BETTER_RUN_BACKEND_URL: https://better-run.app
       configs:
         Rune:
           BETTER_RUN_RUNE: YES

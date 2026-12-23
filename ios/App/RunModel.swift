@@ -33,7 +33,7 @@ struct RunDetail: Sendable {
 @MainActor @Observable
 final class RunModel {
     let capture: AppleCapture
-    let backend = BackendModel()
+    let account = AccountModel()
     let recorder: Recorder?
     var snapshot: RecorderSnapshot?
     var currentMetrics: RunMetrics?
@@ -98,7 +98,7 @@ final class RunModel {
         started = true; busy = true
         do {
             try await recorder.open()
-            await backend.boot(recorder)
+            await account.boot(recorder)
             if await recorder.snapshot().run?.state == .finishing {
                 try await recorder.prepareReview()
             }
@@ -167,7 +167,7 @@ final class RunModel {
                 self.currentReadIssue = error.localizedDescription
             }
         }
-        backend.captureChanged(value.run)
+        account.captureChanged(value.run)
     }
 
     private func refreshRunActivity() {
@@ -187,18 +187,18 @@ final class RunModel {
         action { recorder in
             let source = try self.capture.reserveSelectedSource()
             defer { self.capture.releaseSelectedSource() }
-            let owner = self.backend.captureOwner
+            let owner = self.account.owner
             try await recorder.start(heartRate: .source(source))
-            await self.backend.captureBegan(recorder.snapshot().run, owner: owner)
+            await self.account.captureBegan(recorder.snapshot().run, owner: owner)
             self.batteryObservation()
         }
     }
 
     func startGPS() {
         action { recorder in
-            let owner = self.backend.captureOwner
+            let owner = self.account.owner
             try await recorder.start(heartRate: .gpsOnly)
-            await self.backend.captureBegan(recorder.snapshot().run, owner: owner)
+            await self.account.captureBegan(recorder.snapshot().run, owner: owner)
             self.batteryObservation()
         }
     }
@@ -277,8 +277,7 @@ final class RunModel {
 
     func foreground() {
         if started { refreshRunActivity() }
-        backend.kick()
-        Task { await backend.reloadHistory() }
+        Task { await account.foreground() }
         if currentReadIssue != nil { retryResults() }
         Task { await refreshHistory() }
     }
