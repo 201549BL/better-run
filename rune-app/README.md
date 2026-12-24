@@ -42,7 +42,7 @@ xcrun simctl install "$SIM_UDID" ios/.build/rune/Build/Products/DebugRune-iphone
 xcrun simctl launch "$SIM_UDID" no.eirikbjorndal.BetterRun
 ```
 
-For a signed iPhone build, add `aarch64-apple-ios` to the same Rust toolchain and use the existing signing and backend configuration. See [iPhone development](../docs/DEVELOPMENT.md) and [backend setup](../backend/README.md).
+For a signed iPhone build, add `aarch64-apple-ios` to the same Rust toolchain and use the existing signing configuration. See [iPhone development](../docs/DEVELOPMENT.md) and [sign-in setup](../sign-in/README.md).
 
 ## Android
 
@@ -61,6 +61,6 @@ The default Vulkan driver crashed during renderer startup on the API 36 emulator
 
 The Android interface follows the iPhone layout with Android system bars, tab navigation, back controls, permission prompts, and the document picker. The recording screen uses an interactive OpenStreetMap view with pan, zoom, recentering, and visible attribution. Rune renders the recording metrics, sensor drawer, History, Account, and run details.
 
-The Android app provides local recording, recovery, a local history, and raw JSON export. Apple account authentication, cloud backup and coaching on Android require an Android-compatible account flow. The recording service and Bluetooth permissions are specific to Android, so use a physical phone and a belt for hardware acceptance testing.
+The Android app provides local recording, recovery, a local history, and raw JSON export. AT Protocol sign-in and cloud backup aren't built for Android yet. The recording service and Bluetooth permissions are specific to Android, so use a physical phone and a belt for hardware acceptance testing.
 
 Mobile development uses build, install, and launch. The [migration research](../docs/rune-migration-research.md) records the desktop hot-patch measurements.

@@ -15,7 +15,7 @@ Future sharing should provide richer run data for AI feedback than screenshots, 
 - The experience has no ads or social features.
 - Analysis is future work, rather than a prerequisite for the recorder.
 
-The first version excludes training plans, route planning, offline map downloads, matched runs, and watch support. Conversational coaching on a saved run is available on request; nothing is analysed automatically. A map of a recorded run remains useful for reviewing the recording.
+The first version excludes training plans, route planning, offline map downloads, matched runs, and watch support. Nothing is analysed automatically. A map of a recorded run remains useful for reviewing the recording.
 
 ## First version experience
 
@@ -33,7 +33,7 @@ The HRM 200 supports Bluetooth and has both secure and open connection modes. Us
 
 The recording screen shows active duration, distance, average pace, and the latest available heart rate. It provides manual pause, resume, and finish controls. Automatic pause and manual laps are deferred.
 
-Recording continues when the screen locks or another app moves to the foreground. Recording does not require internet access or a working Cloudflare backend.
+Recording continues when the screen locks or another app moves to the foreground. Recording does not require internet access or a working sign-in Worker.
 
 Location and heart-rate availability remain separate. A missing heart-rate feed does not stop GPS recording. A lost location fix does not stop the clock or discard heart-rate readings.
 
@@ -125,7 +125,7 @@ Use UTC timestamps for storage and preserve the run's local date offset for disp
 | Recorded route map | MapKit. | Display of an existing route. |
 | Account | AT Protocol OAuth. | Sign-in with the runner's own account. Keys and tokens stay on the device. |
 | Cloud runs | A private ring in the runner's PDS. | One shared-format activity with a `.fit` file for each run. |
-| Backend API | Effect on Cloudflare Workers. | Signs the client assertions that sign-in needs. It never receives tokens or runs. |
+| Sign-in Worker | Effect on Cloudflare Workers. | Signs the client assertions that sign-in needs. It never receives tokens or runs. |
 
 The minimum is iOS 26, which provides the iPhone workout APIs presented at WWDC25. Apple's workout APIs include paired heart-rate sensor ingestion and workout crash recovery. [Apple iPhone workout APIs](https://developer.apple.com/videos/play/wwdc2025/322/).
 
@@ -149,7 +149,7 @@ Each run is one [`space.for-my.activity`](https://www.for-my.space/docs/lexicon)
 
 A `.fit` file does not hold raw Bluetooth packets, rejected GPS fixes, vertical GPS accuracy, or phone receipt times. These exist only on the phone, until the upload is confirmed.
 
-The first builds stored a compressed recording in `app.better-run.recording` beside each activity. The app still reads and deletes these, and shows them like any other run. It no longer writes them. Uploading such a run again saves it as one record with a `.fit` file.
+The first builds stored a compressed recording in `app.better-run.recording` beside each activity. The app still reads and deletes these, and shows them like any other run. It no longer writes them. Uploading such a run again saves it as one record with a `.fit` file, and `run-space-probe convert` does the same for every such run in an account.
 
 The app keeps pending uploads after restart. It retries when execution and connectivity permit, and offers a manual retry. iOS background scheduling is not a promise of immediate upload after the app closes.
 

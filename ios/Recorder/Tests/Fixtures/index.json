@@ -1,7 +1,7 @@
 [
   {
     "byteCount" : 2096,
-    "calculationVersion" : 1,
+    "calculationVersion" : 2,
     "file" : "legacy-gps.json",
     "formatVersion" : 1,
     "generation" : "00000000-0000-4000-8000-000000000101",
@@ -27,7 +27,7 @@
   },
   {
     "byteCount" : 2774,
-    "calculationVersion" : 1,
+    "calculationVersion" : 2,
     "file" : "legacy-healthkit.json",
     "formatVersion" : 1,
     "generation" : "00000000-0000-4000-8000-000000000102",
@@ -53,7 +53,7 @@
   },
   {
     "byteCount" : 8139,
-    "calculationVersion" : 1,
+    "calculationVersion" : 2,
     "file" : "bluetooth-r10.json",
     "formatVersion" : 2,
     "generation" : "00000000-0000-4000-8000-000000000103",
@@ -81,7 +81,7 @@
   },
   {
     "byteCount" : 8734,
-    "calculationVersion" : 1,
+    "calculationVersion" : 2,
     "file" : "bluetooth-r11.json",
     "formatVersion" : 2,
     "generation" : "00000000-0000-4000-8000-000000000103",
@@ -109,7 +109,7 @@
   },
   {
     "byteCount" : 1030,
-    "calculationVersion" : 1,
+    "calculationVersion" : 2,
     "file" : "empty.json",
     "formatVersion" : 2,
     "generation" : "00000000-0000-4000-8000-000000000104",

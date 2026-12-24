@@ -56,7 +56,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/BetterRun.entitlements
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: App/Info.plist
-        BETTER_RUN_BACKEND_URL: https://better-run.app
+        BETTER_RUN_SIGN_IN_URL: https://better-run.app
       configs:
         Rune:
           BETTER_RUN_RUNE: YES

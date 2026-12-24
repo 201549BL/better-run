@@ -172,14 +172,14 @@ public struct RunSpace: Sendable {
         var cursor: String?
     }
 
-    private func ring(after cursor: String?, limit: Int) async throws -> Records {
+    private func ring(_ collection: String = ActivityRecord.collection, after cursor: String?, limit: Int) async throws -> Records {
         struct Page: Decodable {
             struct Item: Decodable { let rkey: String; let value: JSONValue? }
             let cursor: String?
             let records: [Item]
         }
         var query = try await repository(account())
-        query["collection"] = ActivityRecord.collection
+        query["collection"] = collection
         query["limit"] = String(limit)
         query["cursor"] = cursor
         do {
@@ -215,12 +215,17 @@ public struct RunSpace: Sendable {
         if let file = holder.activity.file {
             return try RunFile(await contents(of: file, isPublic: holder.isPublic, account: account))
         }
-        guard let stored = try await record(Self.recordingCollection, key: holder.key, account: account) else { return nil }
+        return try await earlyRecording(holder.key, account: account).map { try RunFile(recording: $0) }
+    }
+
+    /// The JSON an early build stored beside a run's activity.
+    private func earlyRecording(_ key: String, account: String) async throws -> Data? {
+        guard let stored = try await record(Self.recordingCollection, key: key, account: account) else { return nil }
         let recording = try stored.value.decoded(as: Recording.self)
         guard recording.bytes <= Self.maximumRecordingBytes else { throw RunSpaceError.damaged }
         let json = try Gzip.decompress(await contents(of: recording.file, isPublic: false, account: account))
         guard json.count == recording.bytes, PreparedRun.hex(SHA256.hash(data: json)) == recording.sha256 else { throw RunSpaceError.damaged }
-        return try RunFile(recording: json)
+        return json
     }
 
     private func contents(of file: ActivityRecord.Blob, isPublic: Bool, account: String) async throws -> Data {
@@ -243,12 +248,44 @@ public struct RunSpace: Sendable {
     public func delete(_ key: String) async throws {
         let account = try await account()
         for collection in [Self.recordingCollection, ActivityRecord.collection] {
-            let address = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }
-            do {
-                _ = try await session.call("com.atproto.space.deleteRecord", body: .json(.object(address.mapValues(JSONValue.string))))
-            } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
-            } catch let error as AtprotoError where Self.isMissing(error) {}
+            try await deleteRecord(collection, key: key, account: account)
         }
+    }
+
+    // ── Runs from the first builds ──
+
+    /// The keys of the runs whose recording an early build stored beside the activity.
+    public func earlyRuns() async throws -> [String] {
+        var keys: [String] = [], cursor: String?
+        repeat {
+            let page = try await ring(Self.recordingCollection, after: cursor, limit: 100)
+            keys += page.keys
+            cursor = page.cursor
+        } while cursor != nil
+        return keys
+    }
+
+    /// Saves an early build's run again as one record with a track file, and then deletes the recording beside it.
+    /// `keep` gets that recording first, because the file can't hold all of it, and nothing changes if it throws.
+    /// Safe to repeat until it succeeds.
+    public func convert(_ key: String, keep: (Data) throws -> Void) async throws {
+        let account = try await account()
+        guard let recording = try await earlyRecording(key, account: account) else { return }
+        try keep(recording)
+        let old = try await record(ActivityRecord.collection, key: key, account: account)?.value.decoded(as: ActivityRecord.self)
+        if let old, old.file != nil {
+            // An earlier attempt got this far.
+            guard try await file(for: Run(key: key, activity: old)) != nil else { throw RunSpaceError.damaged }
+        } else {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: file) }
+            var run = try PreparedRun(inspection: RunFile.inspection(recording), key: key, clientID: await session.clientID(),
+                                      device: old?.device ?? .init(manufacturer: "Apple", model: "iPhone"), file: file,
+                                      replacing: PreparedRun.hex(SHA256.hash(data: recording)))
+            if let old { run.activity.createdAt = old.createdAt }
+            _ = try await save(run, file: file, for: account)
+        }
+        try await deleteRecord(Self.recordingCollection, key: key, account: account)
     }
 
     // ── Records ──
@@ -273,6 +310,14 @@ public struct RunSpace: Sendable {
         var body = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }.mapValues(JSONValue.string)
         body["record"] = record
         _ = try await session.call("com.atproto.space.putRecord", body: .json(.object(body)))
+    }
+
+    private func deleteRecord(_ collection: String, key: String, account: String) async throws {
+        let address = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }
+        do {
+            _ = try await session.call("com.atproto.space.deleteRecord", body: .json(.object(address.mapValues(JSONValue.string))))
+        } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
+        } catch let error as AtprotoError where Self.isMissing(error) {}
     }
 
     /// A ring nobody has written to yet has no repo, which means the same as no record.

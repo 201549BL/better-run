@@ -17,7 +17,7 @@ final class BetterRunRuneJourneyTests: XCTestCase {
     func testSignInAsksForAHandle() {
         continueAfterFailure = false
         // Opening Account sends nothing, so this needs no server.
-        let app = launch(backend: "https://better-run.app")
+        let app = launch(signIn: "https://better-run.app")
         tapTab("Account", in: app)
         tap("account.signIn", in: app)
         XCTAssertTrue(element("account.handle", in: app).waitForExistence(timeout: 15))
@@ -52,9 +52,9 @@ final class BetterRunRuneJourneyTests: XCTestCase {
         XCTAssertTrue(element("detail.summary", in: app).waitForExistence(timeout: 15))
     }
 
-    private func launch(backend: String = "") -> XCUIApplication {
+    private func launch(signIn: String = "") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = backend
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = signIn
         app.launch()
         return app
     }

@@ -8,6 +8,9 @@ import RunSpace
 //
 // Or adds exported recordings to the account and keeps them. Recordings already there are skipped.
 // swift run run-space-probe import https://BETTER-RUN-SERVER handle.example recording.json...
+//
+// Or converts the runs that the first builds saved. Their original recordings go to FOLDER first.
+// swift run run-space-probe convert https://BETTER-RUN-SERVER handle.example FOLDER
 
 /// Keeps the session in memory, so nothing is left on this Mac.
 private final class MemoryStore: AtprotoSessionStore, @unchecked Sendable {
@@ -19,10 +22,12 @@ private final class MemoryStore: AtprotoSessionStore, @unchecked Sendable {
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 let importing = arguments.first == "import"
-if importing { arguments.removeFirst() }
+let converting = arguments.first == "convert"
+if importing || converting { arguments.removeFirst() }
 guard arguments.count == 3 || (importing && arguments.count > 3), let origin = URL(string: arguments[0]) else {
     print("Usage: run-space-probe https://SERVER HANDLE RECORDING.json")
     print("       run-space-probe import https://SERVER HANDLE RECORDING.json...")
+    print("       run-space-probe convert https://SERVER HANDLE FOLDER")
     exit(2)
 }
 
@@ -56,6 +61,22 @@ if importing {
             let key = try await space.save(run, file: file, for: account)
             print(key == run.key ? "✓ Saved and verified \(path)" : "– Already saved: \(path)")
         } catch { failed = true; print("✗ \(path): \(error)") }
+    }
+    try await session.signOut()
+    exit(failed ? 1 : 0)
+}
+
+if converting {
+    let folder = URL(fileURLWithPath: arguments[2], isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    var failed = false
+    let keys = try await space.earlyRuns()
+    if keys.isEmpty { print("✓ No runs need converting") }
+    for key in keys {
+        do {
+            try await space.convert(key) { try $0.write(to: folder.appendingPathComponent("\(key).json"), options: .atomic) }
+            print("✓ Converted \(key)")
+        } catch { failed = true; print("✗ \(key): \(error)") }
     }
     try await session.signOut()
     exit(failed ? 1 : 0)

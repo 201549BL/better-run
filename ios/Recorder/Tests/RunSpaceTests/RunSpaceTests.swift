@@ -7,7 +7,7 @@ import Testing
 @testable import RunSpace
 
 private func recording(_ name: String = "bluetooth-r10") throws -> RecordingInspection {
-    let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("RunSyncTests/Fixtures")
+    let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Fixtures")
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .secondsSince1970
     return try decoder.decode(RecordingInspection.self, from: Data(contentsOf: fixtures.appendingPathComponent("\(name).json")))
@@ -190,22 +190,62 @@ private func hillRun() -> RecordingInspection {
     #expect(run.elevationProfile.count == run.route.count)
 }
 
-@Test func aRunFromAnEarlyBuildOpensLikeAnyOther() async throws {
-    let host = FakeHost(), space = RunSpace(session: try await signedIn(host)), inspection = try recording()
-    try await space.prepare()
+/// Stores a run as the first builds did, and returns its key.
+private func saveEarly(_ inspection: RecordingInspection, on host: FakeHost, title: String? = nil) async throws -> String {
     let json = try inspection.json(), key = RecordKey.make()
     var activity = try RunDocument(inspection).activity
     activity.sources = [.init(service: "better_run", originalFileSha256: PreparedRun.hex(SHA256.hash(data: json)))]
+    activity.title = title
     await host.overwrite(ActivityRecord.collection, key, try JSONValue(encoding: activity))
     await host.overwrite("app.better-run.recording", key, .object([
         "$type": .string("app.better-run.recording"), "file": await host.attach(try Gzip.compress(json), type: "application/gzip"),
         "bytes": .integer(json.count), "sha256": .string(PreparedRun.hex(SHA256.hash(data: json))),
     ]))
+    return key
+}
+
+@Test func aRunFromAnEarlyBuildOpensLikeAnyOther() async throws {
+    let host = FakeHost(), space = RunSpace(session: try await signedIn(host)), inspection = try recording()
+    try await space.prepare()
+    let key = try await saveEarly(inspection, on: host)
     let run = try #require(try await space.list().runs.first)
     #expect(run.hasTrack)
     #expect(try await space.file(for: run)?.data == RunDocument(inspection).file)
     try await space.delete(key)
     #expect(await host.records.isEmpty)
+}
+
+@Test(arguments: [nil, "putRecord", "deleteRecord"])
+func convertingAnEarlyRunLeavesOneRecordWithAFile(_ lostReply: String?) async throws {
+    let host = FakeHost(), space = RunSpace(session: try await signedIn(host)), inspection = try recording()
+    try await space.prepare()
+    let key = try await saveEarly(inspection, on: host, title: "Morning run"), before = try #require(try await space.list().runs.first)
+    #expect(try await space.earlyRuns() == [key])
+    var kept: [Data] = []
+    if let lostReply {
+        await host.configure { $0.loseReply = lostReply }
+        await #expect(throws: AtprotoError.unavailable) { try await space.convert(key) { kept.append($0) } }
+    }
+    try await space.convert(key) { kept.append($0) }
+    let json = try inspection.json()
+    #expect(!kept.isEmpty && kept.allSatisfy { $0 == json })
+    #expect(try await space.earlyRuns().isEmpty)
+    #expect(await host.records.count == 1)
+    let run = try #require(try await space.list().runs.first)
+    #expect(run.key == key && run.activity.title == "Morning run" && run.activity.createdAt == before.activity.createdAt)
+    #expect(run.activity.file != nil)
+    #expect(try await space.file(for: run)?.data == RunDocument(inspection).file)
+}
+
+@Test func anEarlyRunStaysUntilItsRecordingIsKeptAndItsFileIsSaved() async throws {
+    let host = FakeHost(), space = RunSpace(session: try await signedIn(host))
+    try await space.prepare()
+    let key = try await saveEarly(recording(), on: host), before = await host.records
+    await #expect(throws: CocoaError.self) { try await space.convert(key) { _ in throw CocoaError(.fileWriteOutOfSpace) } }
+    #expect(await host.records == before)
+    await host.configure { $0.corruptUploads = true }
+    await #expect(throws: RunSpaceError.damaged) { try await space.convert(key) { _ in } }
+    #expect(await host.records == before)
 }
 
 private let gpx = Data("""

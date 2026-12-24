@@ -5,7 +5,7 @@ final class AccountJourneyTests: XCTestCase {
     func testHistoryAndAccountWithoutAServer() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = ""
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = ""
         app.launch()
         closeRecordCanvas(in: app)
         let history = app.tabBars.buttons["History"]
@@ -23,7 +23,7 @@ final class AccountJourneyTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         // An empty handle or an invalid one sends nothing, so this needs no server.
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = "https://better-run.app"
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = "https://better-run.app"
         app.launch()
         closeRecordCanvas(in: app)
 

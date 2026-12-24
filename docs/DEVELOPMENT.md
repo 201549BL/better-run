@@ -1,6 +1,6 @@
 # Develop Better Run
 
-This page covers how the iPhone app is built, how to test it, and how to run a recording trial on a phone. The Worker has its own guide in the [backend README](../backend/README.md). The recording format and the recorder's limits are in [Recording data and limits](RECORDING.md).
+This page covers how the iPhone app is built, how to test it, and how to run a recording trial on a phone. The Worker has its own guide in the [sign-in README](../sign-in/README.md). The recording format and the recorder's limits are in [Recording data and limits](RECORDING.md).
 
 ## How the app fits together
 
@@ -27,9 +27,7 @@ flowchart LR
 | `SQLiteRecordingStore` | Synchronous WAL transactions with `FULL` sync |
 | `Atproto` | Sign-in with an AT Protocol account. Holds the device's DPoP key and tokens, and refreshes them |
 | `RunSpace` | The private ring in the runner's account: the upload queue, saves, history, downloads and deletes |
-| `RunSync` | The client for the earlier backend. Only `run-import` uses it |
-| `backend/` | The earlier [Effect](https://effect.website) API on Cloudflare Workers, with Apple sign-in, runs and coaching. The app no longer calls it |
-| `sign-in/` | The Worker at `better-run.app`. Signs client assertions for the app |
+| `sign-in/` | The [Effect](https://effect.website) Worker at `better-run.app`. Signs client assertions for the app |
 
 History reads from the recorder's existing store. A pure, versioned calculator derives the metrics from committed recordings and never changes the raw data.
 
@@ -37,16 +35,16 @@ History reads from the recorder's existing store. A pure, versioned calculator d
 
 - `ios/` is the iPhone app:
   - `App/` holds the iOS host, native workflows, and native capture.
-  - `Recorder/` is a Swift package with the recorder core, SQLite store, AT Protocol client, and the `recorder-probe`, `run-space-probe` and `run-import` tools.
+  - `Recorder/` is a Swift package with the recorder core, SQLite store, AT Protocol client, and the `recorder-probe` and `run-space-probe` tools.
   - `RuneUITests/` holds the default app's UI journeys. `UITests/` covers the SwiftUI reference.
   - `formal/` holds the TLA+ recording-durability model.
   - `scripts/` holds the verification scripts.
   - `project.yml` is the XcodeGen spec. `BetterRun.xcodeproj` is generated from it and committed.
-- `sign-in/` is the sign-in Worker. `backend/` is the earlier one.
+- `sign-in/` is the sign-in Worker.
 - `rune-app/` holds the Rune views, desktop preview, and Android host.
 - `docs/` holds the product spec, these guides, and research notes.
 
-The former Cloud prototype is kept at the `archive/cloud-prototype` tag.
+The former Cloud prototype is kept at the `archive/cloud-prototype` tag. The earlier backend, with Apple sign-in, run storage and coaching, was last in the repository at commit `b1246a1`. Its Worker, `better-run-backend`, is still deployed. Before you remove it, export the recordings in its R2 bucket and add them with `run-space-probe import`.
 
 ## Mobile UI
 
@@ -54,7 +52,7 @@ Use Rune for new interface components intended for both phones. The iPhone and A
 
 ## Build and test
 
-You need Xcode 27.2 with the Swift 6.4.2 toolchain, XcodeGen, and the [pinned Rune and Rust setup](../rune-app/README.md). The app targets iOS 26 or later. The Swift recorder package has no remote dependencies. The default **BetterRun** scheme uses `DebugRune` for run and test and `ReleaseRune` for archive. Use **BetterRunSwiftUI** for comparison and its reference UI tests.
+You need Xcode 27.2 with the Swift 6.4.2 toolchain, XcodeGen, and the [pinned Rune and Rust setup](../rune-app/README.md). The app targets iOS 26 or later. The Swift recorder package's only remote dependency is Garmin's FIT library. The default **BetterRun** scheme uses `DebugRune` for run and test and `ReleaseRune` for archive. Use **BetterRunSwiftUI** for comparison and its reference UI tests.
 
 Run these from `ios/`:
 
@@ -65,6 +63,7 @@ SWIFTPM_MODULECACHE_OVERRIDE=/private/tmp/better-run-module-cache \
 swift test --package-path Recorder --scratch-path .build/host --disable-sandbox
 ./scripts/verify-persistence.sh
 ./scripts/verify-bluetooth-replay.sh
+./scripts/check-fixtures.sh
 xcodegen generate
 xcodebuild -project BetterRun.xcodeproj -scheme BetterRun \
   -destination 'generic/platform=iOS' -derivedDataPath .build/device \

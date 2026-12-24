@@ -82,9 +82,9 @@ final class AccountModel {
     private var historyRevision = 0
 
     init() {
-        var configured = Bundle.main.object(forInfoDictionaryKey: "BetterRunBackendURL") as? String
+        var configured = Bundle.main.object(forInfoDictionaryKey: "BetterRunSignInURL") as? String
         #if DEBUG
-        configured = ProcessInfo.processInfo.environment["BETTER_RUN_BACKEND_URL"] ?? configured
+        configured = ProcessInfo.processInfo.environment["BETTER_RUN_SIGN_IN_URL"] ?? configured
         #endif
         session = configured.flatMap(AtprotoSession.origin).map { AtprotoSession(origin: $0, store: KeychainSessionStore()) }
         space = session.map(RunSpace.init)
