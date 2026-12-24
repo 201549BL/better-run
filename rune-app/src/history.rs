@@ -103,7 +103,7 @@ mod tests {
     macro_rules! fixture {
         ($name:literal) => {
             include_str!(concat!(
-                "../../ios/Recorder/Tests/RunSyncTests/Fixtures/",
+                "../../ios/Recorder/Tests/Fixtures/",
                 $name
             ))
         };

@@ -1,15 +1,16 @@
 {
   "ignorePatterns": [
-    ".cloudflare/**"
+    ".cloudflare/**",
+    "tools/**"
   ],
   "jsPlugins": [
     {
       "name": "anti-slop",
-      "specifier": "../backend/tools/oxlint/anti-slop/index.ts"
+      "specifier": "./tools/oxlint/anti-slop/index.ts"
     },
     {
       "name": "anti-slop-effect",
-      "specifier": "../backend/tools/oxlint/anti-slop/effect/index.ts"
+      "specifier": "./tools/oxlint/anti-slop/effect/index.ts"
     }
   ],
   "rules": {

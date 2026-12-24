@@ -22,13 +22,14 @@ npm run deploy
 
 `CLIENT_PRIVATE_KEY` is a Worker secret: a P-256 private key as PKCS#8. Cloudflare can't show it again, and there is no other copy. Replacing the key or changing `CLIENT_ORIGIN` signs every runner out. Their runs are unaffected.
 
-This Worker is separate from `better-run-backend`, which has its own `ATPROTO_` secrets for a different client.
+The lint rules in `tools/oxlint/` are vendored. [UPSTREAM.md](tools/oxlint/anti-slop/UPSTREAM.md) says where they come from.
 
 ## Check it with a real account
 
-Run these from the repo root. Both open the browser for approval. The first saves one run in the private ring, reads it back and deletes it. The second adds exported recordings and keeps them, skipping any that are already there.
+Run these from the repo root. Each opens the browser for approval. The first saves one run in the private ring, reads it back and deletes it. The second adds exported recordings and keeps them, skipping any that are already there. The third converts the runs that the first builds saved to one record with a `.fit` file. It writes each original recording to `FOLDER` before deleting it from the account.
 
 ```sh
 swift run --package-path ios/Recorder run-space-probe https://better-run.app HANDLE recording.json
 swift run --package-path ios/Recorder run-space-probe import https://better-run.app HANDLE recording.json...
+swift run --package-path ios/Recorder run-space-probe convert https://better-run.app HANDLE FOLDER
 ```

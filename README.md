@@ -2,7 +2,7 @@
 
 Better Run is my personal replacement for Strava. I only need two things from a running app: record my runs, and keep them where an AI agent can read them for coaching.
 
-The iPhone app records each run with the phone's GPS and a Bluetooth heart-rate belt. It saves every reading on the phone as it comes in, so a locked screen, lost signal, dropped belt, or crash doesn't lose what has been recorded. Finished runs back up to a private space in my own AT Protocol account with every reading intact. I can download any run's full JSON recording and give it to an agent.
+The iPhone app records each run with the phone's GPS and a Bluetooth heart-rate belt. It saves every reading on the phone as it comes in, so a locked screen, lost signal, dropped belt, or crash doesn't lose what has been recorded. Finished runs back up to a private space in my own AT Protocol account, each as one record in a [shared format](https://www.for-my.space/docs/lexicon) with a `.fit` file attached. Any app I allow can read them, and I can export any run and give it to an agent.
 
 Rune is the default mobile build for Better Run. The iPhone app embeds Rune in its SwiftUI interface. The Android app uses Rune views with Android navigation and supports local recording, recovery, history, and JSON export.
 
@@ -16,7 +16,7 @@ Rune is the default mobile build for Better Run. The iPhone app embeds Rune in i
 
 ## Status
 
-Better Run is in personal testing. A 33-minute indoor trial with the phone locked and offline kept its GPS and heart-rate data, and backing up and downloading a run worked on a real phone with the earlier Apple sign-in. AT Protocol sign-in and backup have only been tested against a local server so far. Outdoor route quality, belt reconnection, and battery use haven't been tested yet.
+Better Run is in personal testing. A 33-minute indoor trial with the phone locked and offline kept its GPS and heart-rate data. AT Protocol sign-in and backup have only been tested against a local server so far. Outdoor route quality, belt reconnection, and battery use haven't been tested yet.
 
 ## How it works
 
@@ -29,7 +29,7 @@ flowchart LR
   app -- sign-in only --> worker["Sign-in Worker<br/>on Cloudflare"]
 ```
 
-The phone does all the recording and works without a connection. Runs go straight from the phone to the runner's account. The Worker on Cloudflare vouches for the app during sign-in and never sees tokens or runs. A second Worker holds the earlier Apple sign-in, run storage and coaching, which the app no longer uses.
+The phone does all the recording and works without a connection. Runs go straight from the phone to the runner's account. The Worker on Cloudflare vouches for the app during sign-in and never sees tokens or runs.
 
 ## Learn more
 
@@ -37,5 +37,4 @@ The phone does all the recording and works without a connection. Runs go straigh
 - [Develop Better Run](docs/DEVELOPMENT.md): architecture, building, testing, and running a trial on a phone.
 - [Recording data and limits](docs/RECORDING.md): what each reading stores and the recorder's bounds.
 - [Sign-in README](sign-in/README.md): the Worker behind AT Protocol sign-in.
-- [Backend README](backend/README.md): the Cloudflare Worker, local development, and deployment.
 - [Rune app setup](rune-app/README.md) for desktop development and mobile builds.

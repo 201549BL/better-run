@@ -5,7 +5,7 @@ import RecorderCore
 /// Everything an upload sends, fixed before the first attempt so that every retry is identical.
 public struct PreparedRun: Codable, Sendable {
     public let key: String
-    public let activity: ActivityRecord
+    public internal(set) var activity: ActivityRecord
     public let fileSHA256: String
     /// Set if this phone still needs its recording after the upload, because the file couldn't hold all of it.
     let keepsRecording: Bool

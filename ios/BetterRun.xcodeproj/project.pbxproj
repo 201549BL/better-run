@@ -504,8 +504,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				BETTER_RUN_BACKEND_URL = "https://better-run.app";
 				BETTER_RUN_RUNE = YES;
+				BETTER_RUN_SIGN_IN_URL = "https://better-run.app";
 				CODE_SIGN_ENTITLEMENTS = App/BetterRun.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
@@ -695,8 +695,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				BETTER_RUN_BACKEND_URL = "https://better-run.app";
 				BETTER_RUN_RUNE = YES;
+				BETTER_RUN_SIGN_IN_URL = "https://better-run.app";
 				CODE_SIGN_ENTITLEMENTS = App/BetterRun.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
@@ -869,7 +869,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				BETTER_RUN_BACKEND_URL = "https://better-run.app";
+				BETTER_RUN_SIGN_IN_URL = "https://better-run.app";
 				CODE_SIGN_ENTITLEMENTS = App/BetterRun.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
@@ -1085,7 +1085,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				BETTER_RUN_BACKEND_URL = "https://better-run.app";
+				BETTER_RUN_SIGN_IN_URL = "https://better-run.app";
 				CODE_SIGN_ENTITLEMENTS = App/BetterRun.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;

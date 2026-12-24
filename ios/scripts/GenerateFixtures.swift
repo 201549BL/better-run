@@ -1,10 +1,10 @@
 import Foundation
 import CryptoKit
 
-@main struct GenerateSyncFixtures {
+@main struct GenerateFixtures {
     static func main() throws {
         guard CommandLine.arguments.count == 2 else {
-            throw NSError(domain: "Usage: generate-sync-fixtures NEW_OUTPUT_DIRECTORY", code: 1)
+            throw NSError(domain: "Usage: generate-fixtures NEW_OUTPUT_DIRECTORY", code: 1)
         }
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         guard !FileManager.default.fileExists(atPath: directory.path) else {

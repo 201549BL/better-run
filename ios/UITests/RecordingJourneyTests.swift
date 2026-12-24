@@ -5,7 +5,7 @@ final class RecordingJourneyTests: XCTestCase {
     func testShortFlicksOpenAndCloseSensors() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = ""
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = ""
         app.launch()
 
         let handle = element("record.drawer", in: app)
@@ -30,7 +30,7 @@ final class RecordingJourneyTests: XCTestCase {
     func testSensorsDrawerAcrossRecordingControls() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = ""
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = ""
         app.launch()
 
         let start = element("record.start", in: app)
@@ -76,7 +76,7 @@ final class RecordingJourneyTests: XCTestCase {
     func testRunStatsExpandAfterClosingSensors() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = ""
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = ""
         app.launch()
         startGPSRun(in: app)
 
@@ -110,7 +110,7 @@ final class RecordingJourneyTests: XCTestCase {
     func testNorthUpMapAndStatsSwipes() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = ""
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = ""
         app.launch()
 
         let compass = element("record.compass", in: app)
@@ -145,7 +145,7 @@ final class RecordingJourneyTests: XCTestCase {
     func testOfflineRecordingHistoryAndRecovery() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchEnvironment["BETTER_RUN_BACKEND_URL"] = ""
+        app.launchEnvironment["BETTER_RUN_SIGN_IN_URL"] = ""
         addUIInterruptionMonitor(withDescription: "System permission") { alert in
             for title in ["Allow While Using App", "Allow", "Don't Allow"] {
                 let button = alert.buttons[title]
