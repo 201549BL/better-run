@@ -49,7 +49,9 @@ After confirmation, deleting a saved run removes it and its recording from the r
 
 Runs whose recording is only on the phone stay out of the main History list. One **Not synced** row in History and Account opens them, with full run details, and shows whether each is uploading, needs a retry, or isn't in an account yet. After sign-in, the app offers to add the runs recorded without an account. It never adds them by itself.
 
-Each run shows whether its cloud copy is pending, complete, or needs a retry. The local run remains available after upload.
+Each run shows whether its cloud copy is pending, complete, or needs a retry. After a confirmed upload the phone keeps a compressed copy of the whole recording in place of the original, and History can show it offline or signed out.
+
+History combines the runs in the account with the copies on the phone. A copy the account doesn't list is marked **Only on this iPhone**, and the runner can upload it again or delete it. The app never uploads it again by itself, because the runner may have deleted the run from another device.
 
 ## Recording states and recovery
 
@@ -127,7 +129,7 @@ The minimum is iOS 26, which provides the iPhone workout APIs presented at WWDC2
 
 The unlocked 60-second device experiment returned no live or stored HR through the tested HealthKit path. The direct Bluetooth diagnostic then produced increasing packets and BPM on a physical iPhone. Use direct Bluetooth as the authoritative HR source. HealthKit provides optional workout lifecycle and recovery, without HR reads or a second live HR stream. Platform authorization or recovery must not block local GPS/Bluetooth recording, Save, Resume, or Inspect.
 
-The local database is the app's primary recording store. HealthKit integration and cloud upload cannot be the only place the run exists. Local storage must remain writable while the phone is locked during a workout.
+The local database is the app's primary recording store until an upload is confirmed. After that, the compressed copy stays on the phone. HealthKit integration and cloud upload cannot be the only place the run exists. Local storage must remain writable while the phone is locked during a workout.
 
 Use the `cf` CLI for the Worker, following the working agreement.
 
@@ -141,7 +143,7 @@ Upload the recording and publish its summary as a recoverable sequence. Mark the
 
 The app keeps pending uploads after restart. It retries when execution and connectivity permit, and offers a manual retry. iOS background scheduling is not a promise of immediate upload after the app closes.
 
-Runs go from the phone straight to the runner's PDS, authorized by tokens bound to a key on that phone. Both are stored in iPhone Keychain, and the key is in the Secure Enclave. The PDS operator can read private runs, because spaces are access-controlled and not end-to-end encrypted. Recording works while signed out.
+Runs go from the phone straight to the runner's PDS, authorized by tokens bound to a key on that phone. Both are stored in iPhone Keychain, and the key is in the Secure Enclave. The PDS operator can read private runs, because spaces are access-controlled and not end-to-end encrypted. Recording and the copies on the phone work while signed out.
 
 Each upload carries the compressed recording and the SHA-256 of the original bytes. The PDS sets the size limit, 5 MB by default. Downloading a run returns the original bytes, which the app verifies before review or export. Signing out leaves runs in the account. The [sign-in README](../sign-in/README.md) describes the Worker and its deployment.
 

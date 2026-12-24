@@ -34,7 +34,7 @@ final class AccountModel {
         let handle: String
     }
 
-    /// A finished run whose recording is only on this iPhone.
+    /// A finished run that no account has confirmed yet.
     struct UnsyncedRun: Identifiable {
         let run: RunRecord
         /// The DID it uploads to, or nil until the runner adds it to an account.
@@ -48,9 +48,10 @@ final class AccountModel {
     private(set) var runIssues: [RunID: String] = [:]
     /// Newest first.
     private(set) var unsynced: [UnsyncedRun] = []
-    private(set) var history: [RunSpace.Run] = []
-    private(set) var historyCursor: String?
-    private(set) var historyLoaded = false
+    private var runs = RunHistory()
+    var history: [RunHistory.Entry] { runs.entries }
+    var historyCursor: String? { runs.cursor }
+    var historyLoaded: Bool { runs.isLoaded }
     private(set) var loadingHistory = false
     private(set) var accountBusy = false
     /// The last account signed in. It outlives an expired session, so runs recorded meanwhile still
@@ -89,8 +90,11 @@ final class AccountModel {
     var isConfigured: Bool { session != nil }
 
     var pendingForAccount: [RunQueue.Item] {
-        pending.filter { $0.account == account && finishedRunIDs.contains($0.id) && !$0.isDone }
+        pending.filter { $0.account == account && isReady($0) && !$0.isDone }
     }
+
+    /// Whether there is a finished recording to upload.
+    private func isReady(_ item: RunQueue.Item) -> Bool { finishedRunIDs.contains(item.id) || item.isUploadingAgain }
 
     func boot(_ recorder: Recorder) async {
         self.recorder = recorder
@@ -190,7 +194,8 @@ final class AccountModel {
             let local = try await recorder.savedRuns()
             pending = items
             finishedRunIDs = Set(local.map(\.id))
-            unsynced = local.filter { tracked[$0.id]?.isDone != true }
+            // History already shows a run that is uploading again.
+            unsynced = local.filter { tracked[$0.id].map { !$0.isDone && !$0.isUploadingAgain } ?? true }
                 .map { UnsyncedRun(run: $0, account: tracked[$0.id]?.account) }
         } catch { pendingIssue = Self.message(for: error) }
     }
@@ -254,7 +259,7 @@ final class AccountModel {
     }
 
     private func upload(_ item: RunQueue.Item) async throws -> Bool {
-        guard let queue, let session, let space, finishedRunIDs.contains(item.id) else { return false }
+        guard let queue, let session, let space, isReady(item) else { return false }
         if preparedAccount != item.account {
             try await space.prepare()
             preparedAccount = item.account
@@ -263,10 +268,25 @@ final class AccountModel {
                                       device: .init(manufacturer: "Apple", model: UIDevice.current.model))
     }
 
+    /// Puts this iPhone's copy of a run back in the account. Only the runner starts this, because the
+    /// run may be missing on purpose: they can delete it from another device.
+    func uploadAgain(_ key: String) async throws {
+        guard let queue, let account else { throw AtprotoError.signedOut }
+        let id = try await queue.uploadAgain(key: key, account: account)
+        runIssues[id] = nil
+        // The whole ring may be gone, not only this run.
+        preparedAccount = nil
+        await refreshPending()
+        kick()
+    }
+
     // ── History ──
 
     func reloadHistory() async {
-        guard let account else { return }
+        guard let account else {
+            await showCopies()
+            return
+        }
         if loadingHistory {
             historyRefreshPending = true
             return
@@ -277,6 +297,13 @@ final class AccountModel {
     func loadMoreHistory() async {
         guard let account, let historyCursor, !loadingHistory else { return }
         await loadHistory(account, cursor: historyCursor)
+    }
+
+    /// Signed out, History is what this iPhone has.
+    private func showCopies() async {
+        let revision = historyRevision
+        guard let copies = try? await queue?.savedCopies(account: nil), account == nil, historyRevision == revision else { return }
+        runs = RunHistory(copies: copies)
     }
 
     private func loadHistory(_ requested: String, cursor: String?) async {
@@ -294,18 +321,14 @@ final class AccountModel {
             }
         }
         // Show this iPhone's copies until the account answers, or instead of it when offline.
-        if history.isEmpty, let copies = try? await queue?.savedCopies(account: requested),
-           account == requested, historyRevision == revision { history = copies }
+        let copies = cursor == nil ? (try? await queue?.savedCopies(account: requested)) ?? [] : []
+        guard account == requested, historyRevision == revision else { return }
+        if !historyLoaded { runs = RunHistory(copies: copies) }
         do {
             let page = try await space.list(after: cursor)
             guard account == requested, historyRevision == revision else { return }
-            if cursor == nil { history = page.runs }
-            else {
-                let seen = Set(history.map(\.key))
-                history += page.runs.filter { !seen.contains($0.key) }
-            }
-            historyCursor = page.cursor
-            historyLoaded = true
+            if cursor == nil { runs = RunHistory(copies: copies) }
+            runs.append(page)
         } catch {
             guard account == requested, historyRevision == revision else { return }
             historyIssue = Self.message(for: error)
@@ -315,10 +338,13 @@ final class AccountModel {
 
     /// Returns nil for a run another app saved, which has no Better Run recording.
     func recordingDetail(_ key: String) async throws -> SavedRunDetail? {
-        guard let space, let requested = account else { throw AtprotoError.signedOut }
+        let requested = account
         do {
             var copy = try? await queue?.recording(key, account: requested)
-            if copy == nil { copy = try await space.recording(key) }
+            if copy == nil {
+                guard let space, requested != nil else { throw AtprotoError.signedOut }
+                copy = try await space.recording(key)
+            }
             guard let recording = copy else { return nil }
             let saved = try await Task.detached(priority: .userInitiated) { try SavedRunDetail(recording: recording) }.value
             try Task.checkCancellation()
@@ -344,15 +370,13 @@ final class AccountModel {
         guard account == requested else { return }
         // A page requested before the delete can still contain this run.
         historyRevision += 1
-        history.removeAll { $0.key == key }
+        runs.remove(key)
         if loadingHistory { historyRefreshPending = true }
     }
 
     private func resetHistory() {
-        history = []
-        historyCursor = nil
+        runs = RunHistory()
         historyIssue = nil
-        historyLoaded = false
         loadingHistory = false
         historyRefreshPending = false
     }

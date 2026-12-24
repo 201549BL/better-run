@@ -20,6 +20,10 @@ public actor RunQueue {
         public fileprivate(set) var isDone = false
         /// Optional, because items written by earlier builds don't have it.
         fileprivate var isDeleted: Bool?
+        fileprivate var uploadsAgain: Bool?
+        /// The account lost a run it once had, and the runner asked for this phone's copy to go back.
+        /// The recorder's original is gone by then.
+        public var isUploadingAgain: Bool { uploadsAgain == true && !isDone }
     }
 
     private let root: URL
@@ -57,19 +61,32 @@ public actor RunQueue {
         try await space.save(run, file: file(id), for: item.account)
         guard var current = try load(id) else { return false }
         current.isDone = true
+        current.uploadsAgain = nil
         try write(current)
         return true
     }
 
-    /// The account's uploaded runs that this phone has a copy of, newest first.
-    public func savedCopies(account: String) throws -> [RunSpace.Run] {
-        try items().filter { $0.account == account && $0.isDone && $0.isDeleted != true }
+    /// Queues this phone's copy of a run that is no longer in the account.
+    public func uploadAgain(key: String, account: String) throws -> RunID {
+        guard var item = try items().first(where: { $0.key == key && $0.account == account }),
+              item.isDeleted != true, let upload = item.upload, upload.matches(file(item.id)) else { throw RunSpaceError.damaged }
+        guard item.isDone else { return item.id }
+        item.isDone = false
+        item.uploadsAgain = true
+        try write(item)
+        return item.id
+    }
+
+    /// The runs that have been uploaded and that this phone has a copy of, newest first.
+    /// Without an account, it returns every account's.
+    public func savedCopies(account: String?) throws -> [RunSpace.Run] {
+        try items().filter { (account == nil || $0.account == account) && ($0.isDone || $0.isUploadingAgain) && $0.isDeleted != true }
             .compactMap { item in item.upload.map { .init(key: item.key, activity: $0.activity) } }
     }
 
     /// The recording JSON from this phone's copy, or nil if there is none or it is damaged.
-    public func recording(_ key: String, account: String) throws -> Data? {
-        guard let item = try items().first(where: { $0.key == key && $0.account == account }),
+    public func recording(_ key: String, account: String?) throws -> Data? {
+        guard let item = try items().first(where: { $0.key == key && (account == nil || $0.account == account) }),
               item.isDeleted != true, let upload = item.upload, upload.matches(file(item.id)) else { return nil }
         return try Gzip.decompress(Data(contentsOf: file(item.id)))
     }
