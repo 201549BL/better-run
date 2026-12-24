@@ -47,12 +47,13 @@ struct RunTabs: View {
     var runeAccountStatus: (() -> AnyView)? = nil
     #endif
     @State private var selectedTab: RunTab = .record
+    @State private var signingIn = false
 
     var body: some View {
         TabView(selection: $selectedTab) {
             NavigationStack {
-                HistoryView(model: model.account,
-                            showAccount: { selectedTab = .account },
+                HistoryView(model: model.account, runs: model,
+                            signIn: { signingIn = true },
                             showRecording: { selectedTab = .record })
             }
                 .id(model.account.account)
@@ -70,6 +71,8 @@ struct RunTabs: View {
         .onChange(of: selectedTab) { _, tab in
             if tab != .record { model.capture.stopPreviews() }
         }
+        // Signing in rebuilds History, so the sheet belongs to the tabs.
+        .sheet(isPresented: $signingIn) { SignInView(model: model.account) }
         .tint(RunStyle.accent)
     }
 
@@ -88,9 +91,9 @@ struct RunTabs: View {
     @ViewBuilder private var accountScreen: some View {
         #if BETTER_RUN_RUNE
         if selectedTab == .account, let runeAccountStatus { runeAccountStatus() }
-        else { AccountView(model: model.account) }
+        else { AccountView(model: model.account, runs: model, signIn: { signingIn = true }) }
         #else
-        AccountView(model: model.account)
+        AccountView(model: model.account, runs: model, signIn: { signingIn = true })
         #endif
     }
 }

@@ -1,5 +1,4 @@
 import Atproto
-import AuthenticationServices
 import Foundation
 import Observation
 import RecorderCore
@@ -35,11 +34,20 @@ final class AccountModel {
         let handle: String
     }
 
+    /// A finished run whose recording is only on this iPhone.
+    struct UnsyncedRun: Identifiable {
+        let run: RunRecord
+        /// The DID it uploads to, or nil until the runner adds it to an account.
+        let account: String?
+        var id: RunID { run.id }
+    }
+
     /// The signed-in account's DID.
     private(set) var account: String?
     private(set) var pending: [RunQueue.Item] = []
     private(set) var runIssues: [RunID: String] = [:]
-    private(set) var unassigned: [RunRecord] = []
+    /// Newest first.
+    private(set) var unsynced: [UnsyncedRun] = []
     private(set) var history: [RunSpace.Run] = []
     private(set) var historyCursor: String?
     private(set) var historyLoaded = false
@@ -104,22 +112,19 @@ final class AccountModel {
 
     // ── Sign in and out ──
 
-    func signIn(handle: String, browser: AtprotoSession.Browser) async {
+    func signIn(handle: String, browser: AtprotoSession.Browser) async throws {
         guard let session, account == nil, !accountBusy else { return }
         accountBusy = true
-        accountIssue = nil
         defer { accountBusy = false }
-        do {
-            let did = try await session.signIn(handle: handle, browser: browser)
-            owner = Owner(did: did, handle: handle.trimmingCharacters(in: .whitespacesAndNewlines))
-            account = did
-            resetHistory()
-            await refreshPending()
-            kick()
-            await reloadHistory()
-        } catch is CancellationError {
-        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-        } catch { accountIssue = Self.message(for: error) }
+        let did = try await session.signIn(handle: handle, browser: browser)
+        let name = handle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        owner = Owner(did: did, handle: name.hasPrefix("@") ? String(name.dropFirst()) : name)
+        account = did
+        accountIssue = nil
+        resetHistory()
+        await refreshPending()
+        kick()
+        Task { await reloadHistory() }
     }
 
     func signOut() async {
@@ -143,7 +148,6 @@ final class AccountModel {
     private func expireSessionIfNeeded(_ error: any Error, account expired: String?) {
         guard error as? AtprotoError == .signedOut, account != nil, account == expired else { return }
         endSession()
-        accountIssue = Self.message(for: error)
     }
 
     // ── Runs on this iPhone ──
@@ -163,12 +167,17 @@ final class AccountModel {
         }
     }
 
-    func importRun(_ run: RunRecord) async {
+    /// Runs that no account has claimed. The runner chooses which ones to add.
+    var unassigned: [RunRecord] { unsynced.filter { $0.account == nil }.map(\.run) }
+
+    func addToAccount(_ runs: [RunRecord]) async {
         guard let queue, let account else { return }
-        do {
-            try await queue.add(run, account: account)
-            runIssues[run.id] = nil
-        } catch { runIssues[run.id] = Self.message(for: error) }
+        for run in runs {
+            do {
+                try await queue.add(run, account: account)
+                runIssues[run.id] = nil
+            } catch { runIssues[run.id] = Self.message(for: error) }
+        }
         await refreshPending()
         kick()
     }
@@ -177,11 +186,12 @@ final class AccountModel {
         guard let queue, let recorder else { return }
         do {
             let items = try await queue.items()
-            let tracked = Set(items.map(\.id))
+            let tracked = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
             let local = try await recorder.savedRuns()
             pending = items
             finishedRunIDs = Set(local.map(\.id))
-            unassigned = local.filter { !tracked.contains($0.id) }
+            unsynced = local.filter { tracked[$0.id]?.isDone != true }
+                .map { UnsyncedRun(run: $0, account: tracked[$0.id]?.account) }
         } catch { pendingIssue = Self.message(for: error) }
     }
 

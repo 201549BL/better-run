@@ -47,6 +47,8 @@ History lists saved runs by date with distance, active duration, and average pac
 
 After confirmation, deleting a saved run removes it and its recording from the runner's account, the phone and History.
 
+Runs whose recording is only on the phone stay out of the main History list. One **Not synced** row in History and Account opens them, with full run details, and shows whether each is uploading, needs a retry, or isn't in an account yet. After sign-in, the app offers to add the runs recorded without an account. It never adds them by itself.
+
 Each run shows whether its cloud copy is pending, complete, or needs a retry. The local run remains available after upload.
 
 ## Recording states and recovery

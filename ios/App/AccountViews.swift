@@ -1,27 +1,18 @@
-import AuthenticationServices
 import MapKit
-import RecorderCore
 import RunSpace
 import SwiftUI
 
 struct HistoryView: View {
     let model: AccountModel
-    let showAccount: () -> Void
+    let runs: RunModel
+    let signIn: () -> Void
     let showRecording: () -> Void
 
     var body: some View {
         List {
-            if !model.pendingForAccount.isEmpty {
-                Section("Pending upload") {
-                    ForEach(model.pendingForAccount) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.startedAt, format: .dateTime.month().day().hour().minute())
-                            Text(model.runIssues[item.id] ?? "Waiting for your account to confirm the save.")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Button("Retry uploads") { model.kick() }
-                }
+            if !model.unsynced.isEmpty {
+                Section { UnsyncedRunsLink(model: model, runs: runs, signIn: signIn) }
+                    .listRowBackground(RunStyle.wash)
             }
             if let issue = model.pendingIssue { Text(issue).foregroundStyle(.secondary) }
             Section {
@@ -29,10 +20,16 @@ struct HistoryView: View {
                     ContentUnavailableView {
                         Label("Your activities", systemImage: "figure.run")
                     } description: {
-                        Text("Sign in from Account to see your saved runs.")
+                        Text(model.isConfigured
+                             ? "Sign in to see the runs saved in your account."
+                             : "The Better Run server is not configured for this build.")
                     } actions: {
-                        Button("Open Account", action: showAccount)
-                            .buttonStyle(.borderedProminent)
+                        if model.isConfigured {
+                            Button("Sign in", action: signIn)
+                                .buttonStyle(.borderedProminent)
+                                .tint(RunStyle.action)
+                                .accessibilityIdentifier("history.signIn")
+                        }
                     }
                     .listRowBackground(Color.clear)
                 } else if let issue = model.historyIssue {
@@ -46,6 +43,7 @@ struct HistoryView: View {
                     } actions: {
                         Button("Open Record", action: showRecording)
                             .buttonStyle(.borderedProminent)
+                            .tint(RunStyle.action)
                     }
                     .listRowBackground(Color.clear)
                 } else if model.history.isEmpty {
@@ -152,88 +150,6 @@ private struct HistoryActivity: View {
             }
         }
         .padding(16)
-    }
-}
-
-struct AccountView: View {
-    let model: AccountModel
-    @AppStorage("atprotoHandle") private var handle = ""
-    @Environment(\.webAuthenticationSession) private var webAuthentication
-    @State private var selectedImport: RunRecord?
-
-    var body: some View {
-        List {
-            Section {
-                if model.account != nil {
-                    Label(model.owner?.handle ?? "Signed in", systemImage: "person.crop.circle.badge.checkmark")
-                    Button("Sign out") { Task { await model.signOut() } }
-                        .disabled(model.accountBusy)
-                } else if model.isConfigured {
-                    TextField("Handle, like name.bsky.social", text: $handle)
-                        .textContentType(.username)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .onSubmit(signIn)
-                        .accessibilityIdentifier("account.handle")
-                    Button(action: signIn) {
-                        if model.accountBusy { ProgressView().accessibilityLabel("Signing in") } else { Text("Sign in") }
-                    }
-                    .disabled(model.accountBusy || handle.isEmpty)
-                    .accessibilityIdentifier("account.signIn")
-                } else {
-                    Text("The Better Run server is not configured for this build.").foregroundStyle(.secondary)
-                }
-                if let issue = model.accountIssue { Text(issue).foregroundStyle(.secondary) }
-            } footer: {
-                if model.isConfigured {
-                    Text("Better Run uses your Bluesky or other AT Protocol account. Your runs are stored in its private space, not on a Better Run server. They stay there if you sign out. This iPhone keeps a copy too.")
-                }
-            }
-            if !model.unassigned.isEmpty {
-                Section {
-                    Text(model.account == nil
-                         ? "Sign in, then choose which recordings to add to History."
-                         : "Choose which recordings to add to History.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    ForEach(model.unassigned, id: \.id) { run in
-                        Button {
-                            selectedImport = run
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(run.startedAt, format: .dateTime.month().day().hour().minute())
-                                Text(model.runIssues[run.id] ?? "Import to this account")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                        .disabled(model.account == nil)
-                    }
-                } header: {
-                    Text("Recordings on this iPhone")
-                }
-            }
-        }
-        .navigationTitle("Account")
-        .task(id: model.account) { await model.refreshPending() }
-        .confirmationDialog("Import this recording to your signed-in account?", isPresented: Binding(
-            get: { selectedImport != nil },
-            set: { if !$0 { selectedImport = nil } }
-        ), titleVisibility: .visible, presenting: selectedImport) { run in
-            Button("Import run") { Task { await model.importRun(run) } }
-        }
-    }
-
-    private func signIn() {
-        let webAuthentication = webAuthentication
-        Task {
-            await model.signIn(handle: handle) { page, callback in
-                guard let host = callback.host() else { throw CancellationError() }
-                return try await webAuthentication.authenticate(using: page, callback: .https(host: host, path: callback.path()),
-                                                                additionalHeaderFields: [:])
-            }
-        }
     }
 }
 
