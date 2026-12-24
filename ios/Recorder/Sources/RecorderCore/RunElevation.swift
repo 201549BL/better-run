@@ -14,6 +14,8 @@ public struct GradeAdjustedPace: Sendable {
 
 public struct ElevationPoint: Sendable {
     public let activeSeconds: Double
+    /// Measured distance from the start of the run. GPS gaps add nothing.
+    public let metresAlong: Double
     public let altitudeMetres: Double
 }
 
@@ -26,6 +28,11 @@ public struct RunElevation: Sendable {
 struct ElevationFix {
     let altitude: Double
     let accuracy: Double
+
+    init(altitude: Double, accuracy: Double) {
+        self.altitude = altitude
+        self.accuracy = accuracy
+    }
 
     init?(_ fix: GPSObservation, agreeingWith group: [GPSObservation]) {
         guard let altitude = fix.altitude, (-12_000...12_000).contains(altitude),
@@ -40,6 +47,7 @@ struct ElevationEdge {
     let segment: Int
     let startSeconds: Double
     let endSeconds: Double
+    let startMetres: Double
     let distanceMetres: Double
     let start: ElevationFix
     let end: ElevationFix
@@ -49,6 +57,7 @@ extension RunElevation {
     private struct Sample {
         let time: Double
         let distance: Double
+        let metresAlong: Double
         let fix: ElevationFix
     }
 
@@ -72,7 +81,7 @@ extension RunElevation {
     }
 
     static func calculate(edges: [ElevationEdge], splits: [RunSplit]) -> RunElevation? {
-        // Distance windows keep single GPS fixes and small vertical fluctuations out of the gain totals.
+        // Distance windows keep single GPS fixes out of the gain totals, and `trend` keeps out small fluctuations.
         let targetWindow = 60.0
         let minimumWindow = 30.0
         var segments: [[ElevationPoint]] = []
@@ -100,15 +109,14 @@ extension RunElevation {
                 let altitudes = neighbourIndices.map { samples[$0].fix.altitude }.sorted()
                 // With only two neighbours, keep the endpoint instead of shifting both ends towards the middle.
                 let altitude = altitudes.count == 3 ? altitudes[1] : samples[index].fix.altitude
-                return ElevationPoint(activeSeconds: samples[index].time, altitudeMetres: altitude)
+                return ElevationPoint(activeSeconds: samples[index].time, metresAlong: samples[index].metresAlong, altitudeMetres: altitude)
             }
             segments.append(points)
+            let trend = trend(points.map(\.altitudeMetres), uncertainty: anchors.map { samples[$0].fix.accuracy })
             for index in 1..<points.count {
                 let start = points[index - 1]
                 let end = points[index]
-                let difference = end.altitudeMetres - start.altitudeMetres
-                let uncertainty = max(samples[anchors[index - 1]].fix.accuracy, samples[anchors[index]].fix.accuracy)
-                let change = abs(difference) >= max(2, uncertainty) ? difference : 0
+                let change = trend[index] - trend[index - 1]
                 let horizontal = samples[anchors[index]].distance - samples[anchors[index - 1]].distance
                 windows.append(Window(start: start.activeSeconds, end: end.activeSeconds,
                                       difference: change, horizontalMetres: horizontal,
@@ -120,11 +128,12 @@ extension RunElevation {
         for edge in edges where edge.endSeconds > edge.startSeconds {
             if segment != edge.segment || samples.last?.time != edge.startSeconds {
                 appendSegment()
-                samples = [Sample(time: edge.startSeconds, distance: 0, fix: edge.start)]
+                samples = [Sample(time: edge.startSeconds, distance: 0, metresAlong: edge.startMetres, fix: edge.start)]
                 segment = edge.segment
             }
             samples.append(Sample(time: edge.endSeconds,
-                                  distance: (samples.last?.distance ?? 0) + edge.distanceMetres, fix: edge.end))
+                                  distance: (samples.last?.distance ?? 0) + edge.distanceMetres,
+                                  metresAlong: edge.startMetres + edge.distanceMetres, fix: edge.end))
         }
         appendSegment()
         guard !windows.isEmpty else { return nil }
@@ -173,6 +182,44 @@ extension RunElevation {
         return RunElevation(change: ElevationChange(gainMetres: totalGain, lossMetres: totalLoss,
                                                     coveredActiveSeconds: totalCoverage, gradeAdjustedPace: runWork.pace(for: start)),
                             segments: segments, splits: splitChanges)
+    }
+
+    /// Altitudes with every reversal smaller than the measurement error flattened out. A long gentle climb keeps
+    /// its full height, because only a change of direction has to exceed the error, not each step on the way up.
+    private static func trend(_ altitudes: [Double], uncertainty: [Double]) -> [Double] {
+        func isReal(_ first: Int, _ second: Int) -> Bool {
+            abs(altitudes[second] - altitudes[first]) >= max(2, uncertainty[first], uncertainty[second])
+        }
+        /// Where the run really changed direction, and the furthest it has come since.
+        var turns: [Int] = [], extreme = 0, rising = true
+        var low = 0, high = 0
+        for index in altitudes.indices.dropFirst() {
+            if turns.isEmpty {
+                if altitudes[index] < altitudes[low] { low = index }
+                if altitudes[index] > altitudes[high] { high = index }
+                guard isReal(low, high) else { continue }
+                turns = [min(low, high)]
+                extreme = max(low, high)
+                rising = high > low
+            } else if rising ? altitudes[index] >= altitudes[extreme] : altitudes[index] <= altitudes[extreme] {
+                extreme = index
+            } else if isReal(extreme, index) {
+                turns.append(extreme)
+                extreme = index
+                rising.toggle()
+            }
+        }
+        guard let first = turns.first else { return altitudes.map { _ in altitudes[0] } }
+        turns.append(extreme)
+        var result = altitudes.map { _ in altitudes[first] }
+        for (start, end) in zip(turns, turns.dropFirst()) {
+            let up = altitudes[end] > altitudes[start]
+            for index in (start + 1)...end {
+                result[index] = up ? max(result[index - 1], altitudes[index]) : min(result[index - 1], altitudes[index])
+            }
+        }
+        for index in extreme..<result.count { result[index] = altitudes[extreme] }
+        return result
     }
 
     private static func adjustedMetres(_ horizontal: Double, rise: Double) -> Double? {

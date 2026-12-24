@@ -105,7 +105,7 @@ private struct UnsyncedRunView: View {
                 }
             }
             if let detail {
-                RunDetailSections(detail: detail)
+                RunPage(activity: detail.activity, track: detail.track.metrics)
             } else if let issue {
                 Section {
                     Text("Run details could not load. \(issue)").foregroundStyle(.secondary)
@@ -121,6 +121,19 @@ private struct UnsyncedRunView: View {
         .listSectionSpacing(18)
         .navigationTitle("Activity")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if let detail {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        RunExportLink(track: detail.track)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("Run actions")
+                    .accessibilityIdentifier("detail.actions")
+                }
+            }
+        }
         .task { await load() }
     }
 

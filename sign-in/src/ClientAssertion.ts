@@ -22,7 +22,7 @@ const recordingCollection = "app.better-run.recording";
 export const clientScope = [
   "atproto",
   `space:${ringType}?skey=${ringKey}&collection=${recordingCollection}&collection=${activityCollection}&manage=create`,
-  "blob:application/gzip",
+  "blob:application/vnd.ant.fit",
 ].join(" ");
 
 // ── Schemas and errors ────────────────────────────────────────────────────────

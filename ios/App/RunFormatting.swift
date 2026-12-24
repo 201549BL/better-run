@@ -41,11 +41,20 @@ nonisolated enum RunFormatting {
         case .marathon: "Marathon"
         }
     }
-    static func date(_ run: RunRecord) -> String {
+    static func elevationScale(_ altitudes: [Double]) -> ClosedRange<Double> {
+        guard let lowest = altitudes.min(), let highest = altitudes.max() else { return 0...40 }
+        let span = highest - lowest
+        let padding = max(span * 0.1, (40 - span) / 2)
+        let lower = ((lowest - padding) / 5).rounded(.down) * 5
+        let upper = ((highest + padding) / 5).rounded(.up) * 5
+        return lower...upper
+    }
+    static func date(_ run: RunRecord) -> String { date(run.startedAt, offsetSeconds: run.localOffsetSeconds) }
+    static func date(_ date: Date, offsetSeconds: Int?, showsTime: Bool = true) -> String {
         let formatter = DateFormatter()
-        formatter.dateStyle = .medium; formatter.timeStyle = .short
-        formatter.timeZone = TimeZone(secondsFromGMT: run.localOffsetSeconds)
-        return formatter.string(from: run.startedAt)
+        formatter.dateStyle = .medium; formatter.timeStyle = showsTime ? .short : .none
+        formatter.timeZone = offsetSeconds.flatMap(TimeZone.init(secondsFromGMT:)) ?? .current
+        return formatter.string(from: date)
     }
     static func issue(_ issue: RunMetricsIssue) -> String {
         switch issue {

@@ -152,6 +152,23 @@ public actor AtprotoSession {
             state = try await refresh(replacing: state.accessToken)
             response = try await send(method, query: query, body: body, maximumBytes: maximumBytes, state: state)
         }
+        return try Self.checked(response)
+    }
+
+    /// Reads something the runner's host shows to anyone. The session isn't used, so its scope doesn't matter.
+    public func publicCall(_ method: String, query: [String: String], maximumBytes: Int = 8 * 1024 * 1024) async throws -> AtprotoResponse {
+        guard let state = try current() else { throw AtprotoError.signedOut }
+        guard var parts = URLComponents(url: state.pds, resolvingAgainstBaseURL: false) else { throw AtprotoError.invalidResponse }
+        parts.path = "/xrpc/\(method)"
+        parts.percentEncodedQuery = Self.formEncoded(query)
+        guard let url = parts.url else { throw AtprotoError.invalidResponse }
+        let response = try await transport.send(URLRequest(url: url), upload: nil, maximumBytes: maximumBytes)
+        // A host that asks for a sign-in here is refusing this call. It doesn't mean the session is over.
+        guard response.status != 401 else { throw AtprotoError.rejected(status: 401, name: nil) }
+        return try Self.checked(response)
+    }
+
+    private static func checked(_ response: AtprotoResponse) throws -> AtprotoResponse {
         switch response.status {
         case 200..<300: return response
         case 401: throw AtprotoError.signedOut

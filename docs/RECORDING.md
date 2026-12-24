@@ -21,7 +21,7 @@ New runs use format 2. A Bluetooth reading has the `bluetoothReceipt` tag and it
 
 ## Storage on the phone
 
-The store is `Library/Application Support/Recordings/recordings.sqlite`, with its WAL and shared-memory files beside it. The directory and files use complete-until-first-user-authentication protection. Writes while the phone is locked still need checking on the phone. To get a copy of the data, use the JSON export, which is transaction-consistent, instead of copying a live database without its WAL.
+The store is `Library/Application Support/Recordings/recordings.sqlite`, with its WAL and shared-memory files beside it. The directory and files use complete-until-first-user-authentication protection. Writes while the phone is locked still need checking on the phone. To get a copy of the data, use the JSON export of the current run in Diagnostics, which is transaction-consistent, instead of copying a live database without its WAL.
 
 ## Limits
 

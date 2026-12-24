@@ -39,31 +39,22 @@ let space = RunSpace(session: session)
 let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? FileManager.default.removeItem(at: file) }
 
-func prepare(_ path: String, key: (RecordingInspection) -> String) async throws -> (RecordingInspection, PreparedRun) {
+func prepare(_ path: String) async throws -> (RecordingInspection, PreparedRun) {
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .secondsSince1970
     let inspection = try decoder.decode(RecordingInspection.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
-    return (inspection, try PreparedRun(inspection: inspection, key: key(inspection), clientID: await session.clientID(),
+    return (inspection, try PreparedRun(inspection: inspection, key: RecordKey.make(), clientID: await session.clientID(),
                                         device: .init(manufacturer: "Apple", model: importing ? "iPhone" : "Mac"), file: file))
 }
 
 if importing {
     try await space.prepare()
-    var saved: Set<String> = []
-    var cursor: String?
-    repeat {
-        let page = try await space.list(after: cursor)
-        saved.formUnion(page.runs.flatMap { $0.activity.sources ?? [] }.compactMap(\.originalFileSha256))
-        cursor = page.cursor
-    } while cursor != nil
     var failed = false
     for path in arguments.dropFirst(2) {
         do {
-            let (_, run) = try await prepare(path) { RecordKey.make(now: $0.run.startedAt) }
-            if saved.contains(run.recordingSHA256) { print("– Already saved: \(path)"); continue }
-            try await space.save(run, file: file, for: account)
-            saved.insert(run.recordingSHA256)
-            print("✓ Saved and verified \(path)")
+            let (_, run) = try await prepare(path)
+            let key = try await space.save(run, file: file, for: account)
+            print(key == run.key ? "✓ Saved and verified \(path)" : "– Already saved: \(path)")
         } catch { failed = true; print("✗ \(path): \(error)") }
     }
     try await session.signOut()
@@ -72,21 +63,27 @@ if importing {
 
 try await session.refresh()
 print("✓ Refreshed the session")
-let (inspection, run) = try await prepare(arguments[2]) { _ in RecordKey.make() }
+let (inspection, run) = try await prepare(arguments[2])
 
 try await space.prepare()
 print("✓ The private ring is ready")
 do {
-    try await space.save(run, file: file, for: account)
-    print("✓ Saved and verified the run (\(run.recordingBytes) bytes)")
-    try await space.save(run, file: file, for: account)
-    let copies = try await space.list().runs.filter { $0.key == run.key }.count
-    print(copies == 1 ? "✓ A retry left one copy" : "✗ Found \(copies) copies")
-    let same = try await space.recording(run.key) == inspection.json()
-    print(same ? "✓ Read back the identical recording" : "✗ The recording differs")
+    let key = try await space.save(run, file: file, for: account)
+    guard key == run.key else {
+        print("✗ This workout is already in the account, so nothing was tested")
+        try await session.signOut()
+        exit(1)
+    }
+    print("✓ Saved and verified the run")
+    _ = try await space.save(run, file: file, for: account)
+    let copies = try await space.list().runs.filter { $0.key == run.key && !$0.isPublic }
+    print(copies.count == 1 ? "✓ A retry left one copy" : "✗ Found \(copies.count) copies")
+    var track: RunFile?
+    if let copy = copies.first { track = try await space.file(for: copy) }
+    print(track?.data == (try RunDocument(inspection).file) ? "✓ Read back the identical file" : "✗ The file differs")
 } catch { print("✗ \(error)") }
 try await space.delete(run.key)
-let remaining = try await space.recording(run.key)
-print(remaining == nil ? "✓ Deleted the test run" : "✗ The test run is still there")
+let remaining = try await space.list().runs.contains { $0.key == run.key && !$0.isPublic }
+print(remaining ? "✗ The test run is still there" : "✓ Deleted the test run")
 try await session.signOut()
 print("✓ Signed out")

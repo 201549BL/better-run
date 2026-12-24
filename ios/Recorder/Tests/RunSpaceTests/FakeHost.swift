@@ -23,12 +23,23 @@ actor FakeHost: AtprotoTransport {
     private(set) var records: [String: JSONValue] = [:]
     private(set) var calls: [String] = []
     private var files: [String: Data] = [:]
+    /// The runner's public records, by key, and their files. Anyone can read these.
+    var publicRecords: [String: JSONValue] = [:]
+    private var publicFiles: [String: Data] = [:]
+    var publicStatus = 200
+    var pageSize = 100
     private var refreshToken = "refresh-0"
     private(set) var accessToken = "access-0"
     private(set) var pushed: [String: String] = [:]
     private var proofs: Set<String> = []
 
     func configure(_ change: @Sendable (isolated FakeHost) -> Void) { change(self) }
+    /// Stores a file as an app would have, and returns the reference its record needs.
+    func attach(_ data: Data, type: String, isPublic: Bool = false) -> JSONValue {
+        let cid = PreparedRun.cid(data)
+        if isPublic { publicFiles[cid] = data } else { files[cid] = data }
+        return .object(["$type": .string("blob"), "ref": .object(["$link": .string(cid)]), "mimeType": .string(type), "size": .integer(data.count)])
+    }
     func expireAccessToken() { accessToken = "replaced-by-host" }
     func loseSpaces() { spaces = []; records = [:]; files = [:] }
     func overwrite(_ collection: String, _ key: String, _ value: JSONValue) { records["\(collection)/\(key)"] = value }
@@ -59,6 +70,17 @@ actor FakeHost: AtprotoTransport {
                 ["authorization_endpoint": "authorize", "token_endpoint": "token", "pushed_authorization_request_endpoint": "par", "revocation_endpoint": "revoke"]
                     .mapValues { .string("\(Self.issuer)/\($0)") }) { first, _ in first })
         case ("auth.host.test", _): response = authorize(path, request)
+        case ("pds.host.test", "/xrpc/com.atproto.repo.listRecords"), ("pds.host.test", "/xrpc/com.atproto.sync.getBlob"):
+            guard request.value(forHTTPHeaderField: "Authorization") == nil else { return AtprotoResponse(status: 403) }
+            guard publicStatus == 200 else { return AtprotoResponse(status: publicStatus) }
+            let query = Dictionary(uniqueKeysWithValues: URLComponents(url: url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
+            if path.hasSuffix("getBlob") {
+                response = publicFiles[query["cid"]!].map { AtprotoResponse(status: 200, body: $0) } ?? failure("BlobNotFound")
+            } else {
+                response = page(publicRecords.sorted { $0.key > $1.key }, after: query["cursor"]) { key, value in
+                    ["uri": .string("at://\(Self.did)/\(query["collection"]!)/\(key)"), "cid": .string("cid"), "value": value]
+                }
+            }
         case ("pds.host.test", _): response = try pds(String(path.dropFirst("/xrpc/".count)), request, upload)
         default: response = AtprotoResponse(status: 404)
         }
@@ -68,6 +90,14 @@ actor FakeHost: AtprotoTransport {
 
     private func json(_ value: [String: JSONValue], status: Int = 200) -> AtprotoResponse {
         AtprotoResponse(status: status, body: try! JSONEncoder().encode(JSONValue.object(value)))
+    }
+
+    private func page(_ records: [(key: String, value: JSONValue)], after cursor: String?,
+                      _ item: (String, JSONValue) -> [String: JSONValue]) -> AtprotoResponse {
+        let left = records.filter { cursor == nil || $0.key < cursor! }, page = left.prefix(pageSize)
+        var reply: [String: JSONValue] = ["records": .array(page.map { .object(item($0.key, $0.value)) })]
+        if page.count < left.count { reply["cursor"] = .string(page.last!.key) }
+        return json(reply)
     }
 
     private func failure(_ name: String, status: Int = 400) -> AtprotoResponse { json(["error": .string(name)], status: status) }
@@ -168,8 +198,9 @@ actor FakeHost: AtprotoTransport {
             records[address] = nil
             return json([:])
         case "com.atproto.space.listRecords":
-            let found = records.filter { $0.key.hasPrefix(text("collection") + "/") }.sorted { $0.key > $1.key }
-            return json(["records": .array(found.map { .object(["rkey": .string(String($0.key.split(separator: "/").last!)), "value": $0.value]) })])
+            let prefix = text("collection") + "/", after = text("cursor")
+            let found = records.filter { $0.key.hasPrefix(prefix) }.map { (key: String($0.key.dropFirst(prefix.count)), value: $0.value) }
+            return page(found.sorted { $0.key > $1.key }, after: after.isEmpty ? nil : after) { ["rkey": .string($0), "value": $1] }
         case "com.atproto.space.getBlob":
             guard let file = files[text("cid")] else { return failure("BlobNotFound") }
             return AtprotoResponse(status: 200, body: file)

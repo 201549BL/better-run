@@ -239,14 +239,21 @@ final class RecordingJourneyTests: XCTestCase {
             attach("Expanded route map", app: app)
             app.buttons["Done"].tap()
         } else {
-            XCTAssertTrue(app.staticTexts["No supported route"].exists)
+            XCTAssertTrue(app.staticTexts["No route"].exists)
         }
-        tap("detail.raw", in: app)
-        let raw = element("raw.content", in: app)
-        XCTAssertTrue(raw.waitForExistence(timeout: 10))
-        wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "reviewing"), evaluatedWith: raw)], timeout: 15)
-        XCTAssertTrue(app.buttons["Export full raw JSON"].waitForExistence(timeout: 10))
-        app.navigationBars["Committed raw data"].buttons.firstMatch.tap()
+        tap("detail.actions", in: app)
+        let export = app.buttons["detail.export"]
+        XCTAssertTrue(export.waitForExistence(timeout: 5))
+        XCTAssertEqual(export.label, "Export .fit")
+        attach("Run actions", app: app)
+        export.tap()
+        let share = app.otherElements["ActivityListView"]
+        XCTAssertTrue(share.waitForExistence(timeout: 15))
+        attach("Export track file", app: app)
+        // iOS puts the sheet at the top or the bottom. Tapping the other half closes it.
+        let isAtTop = share.frame.midY < app.frame.midY
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: isAtTop ? 0.6 : 0.2)).tap()
+        XCTAssertTrue(share.waitForNonExistence(timeout: 10))
         tap("record.save", in: app)
         XCTAssertTrue(element("record.start", in: app).waitForExistence(timeout: 15))
         XCTAssertTrue(element("record.stats.expand", in: app).exists)

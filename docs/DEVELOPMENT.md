@@ -111,7 +111,7 @@ To install on a phone, select the BetterRun scheme and your development team in 
 5. Lock the screen for the rest of the trial. With Live Activities enabled, Better Run shows active time, distance, and average pace when available. Recording doesn't change automatic locking.
 6. During the run, drag up the drawer to check GPS and heart rate. If the belt's signal drops, GPS continues and the app reconnects to the same belt. **Pause** keeps capturing raw data but leaves the paused interval out of active duration.
 7. Tap **Finish**. The review sheet shows the route, splits, and run stats. To keep running, swipe it down or tap **Back to run**, then tap **Resume**.
-8. Tap **Save** or **Discard**. Record returns to **Start**. The run waits under **Not synced** in **History**. Once your account confirms the save, it moves to the main list. You can export its JSON from either place.
+8. Tap **Save** or **Discard**. Record returns to **Start**. The run waits under **Not synced** in **History**. Once your account confirms the save, it moves to the main list. You can export its `.fit` file from either place.
 
 If the run is interrupted, reopen the app and choose to resume, save the recorded portion, or discard. The interrupted interval ends at its last durable checkpoint. Reconnecting a belt doesn't restore readings that were never recorded.
 

@@ -43,15 +43,17 @@ The interface distinguishes a feed that is waiting for data, receiving fresh dat
 
 Finishing saves the run locally before showing success. Repeated finish actions cannot create duplicate runs. A save failure keeps the recorded data recoverable and offers a retry.
 
-History lists saved runs by date with distance, active duration, and average pace. Run details include a route trace, summary, kilometre splits, and a heart-rate chart when data exists. The final partial kilometre appears separately. Missing map tiles do not block access to recorded data.
+History lists runs by date with distance, moving time, and average pace. It reads the runner's private space and their public records, so runs from other apps appear too. A workout that several apps saved appears once. Run details include a route trace, summary, kilometre splits, and a heart-rate chart when data exists. The final partial kilometre appears separately. Missing map tiles do not block access to recorded data.
 
-After confirmation, deleting a saved run removes it and its recording from the runner's account, the phone and History.
+Every run uses the same detail page, whichever app saved it. Totals, splits, and the route preview come from the shared activity record. The track file attached to it adds charts and best efforts. The app reads `.fit`, `.gpx`, and `.tcx`. The page leaves out anything the run does not have. Reviewing a run before saving reads the same record and file that will be uploaded, and the runner can export the file.
+
+After confirmation, deleting a saved run removes it and its track from the runner's private space, the phone and History. The app never changes public records.
 
 Runs whose recording is only on the phone stay out of the main History list. One **Not synced** row in History and Account opens them, with full run details, and shows whether each is uploading, needs a retry, or isn't in an account yet. After sign-in, the app offers to add the runs recorded without an account. It never adds them by itself.
 
-Each run shows whether its cloud copy is pending, complete, or needs a retry. After a confirmed upload the phone keeps a compressed copy of the whole recording in place of the original, and History can show it offline or signed out.
+Each run shows whether its cloud copy is pending, complete, or needs a retry. After a confirmed upload the phone keeps the `.fit` file in place of the recording, and History can show it offline or signed out.
 
-History combines the runs in the account with the copies on the phone. A copy the account doesn't list is marked **Only on this iPhone**, and the runner can upload it again or delete it. The app never uploads it again by itself, because the runner may have deleted the run from another device.
+History combines the runs in the account with the copies on the phone. A run on the phone that the account has no record of is marked **Only on this iPhone**, and the runner can upload it again or delete it. The app never uploads it again by itself, because the runner may have deleted the run from another device.
 
 ## Recording states and recovery
 
@@ -102,11 +104,11 @@ The following rules define calculated results:
 - Active duration excludes manual pauses and intervals when recording was interrupted.
 - Distance uses accepted GPS samples within active recording segments. It does not bridge pauses or known location gaps.
 - Preserve original GPS values even when a distance calculation rejects an inaccurate point. Filtering rules and gap thresholds belong to the versioned calculation.
-- Average pace equals active duration divided by accepted distance. Show it as unavailable when distance cannot support a meaningful result.
-- Kilometre splits use the same accepted distance and active duration as the summary.
+- Average pace equals active duration divided by accepted distance. Once the run is finished it uses moving time instead, as the shared format defines. Show it as unavailable when distance cannot support a meaningful result.
+- Kilometre splits use the same accepted distance and active duration as the summary. Finished runs show each split's moving time.
 - Retain any samples delivered during a manual pause, but exclude them from active-run results.
 - Missing heart-rate readings are absent data. Do not replace them with zero or extend the last reading across a known gap.
-- Heart-rate averages account for the duration represented by valid readings and exclude pauses and gaps. Report coverage alongside the average. Keep the sampling and gap policy in the calculation version.
+- Heart-rate averages account for the duration represented by valid readings and exclude pauses and gaps. Keep the sampling and gap policy in the calculation version.
 
 Use UTC timestamps for storage and preserve the run's local date offset for display. Use a monotonic clock for live duration so a wall-clock adjustment does not change the displayed run time. Recovery records preserve the active intervals needed to recalculate duration.
 
@@ -122,14 +124,14 @@ Use UTC timestamps for storage and preserve the run's local date offset for disp
 | Local persistence | SQLite with transactions. | Recoverable run state, samples, events, and upload records. |
 | Recorded route map | MapKit. | Display of an existing route. |
 | Account | AT Protocol OAuth. | Sign-in with the runner's own account. Keys and tokens stay on the device. |
-| Cloud runs | A private ring in the runner's PDS. | A shared-format activity and the original recording for each run. |
+| Cloud runs | A private ring in the runner's PDS. | One shared-format activity with a `.fit` file for each run. |
 | Backend API | Effect on Cloudflare Workers. | Signs the client assertions that sign-in needs. It never receives tokens or runs. |
 
 The minimum is iOS 26, which provides the iPhone workout APIs presented at WWDC25. Apple's workout APIs include paired heart-rate sensor ingestion and workout crash recovery. [Apple iPhone workout APIs](https://developer.apple.com/videos/play/wwdc2025/322/).
 
 The unlocked 60-second device experiment returned no live or stored HR through the tested HealthKit path. The direct Bluetooth diagnostic then produced increasing packets and BPM on a physical iPhone. Use direct Bluetooth as the authoritative HR source. HealthKit provides optional workout lifecycle and recovery, without HR reads or a second live HR stream. Platform authorization or recovery must not block local GPS/Bluetooth recording, Save, Resume, or Inspect.
 
-The local database is the app's primary recording store until an upload is confirmed. After that, the compressed copy stays on the phone. HealthKit integration and cloud upload cannot be the only place the run exists. Local storage must remain writable while the phone is locked during a workout.
+The local database is the app's primary recording store until an upload is confirmed. After that, the `.fit` file stays on the phone. HealthKit integration and cloud upload cannot be the only place the run exists. Local storage must remain writable while the phone is locked during a workout.
 
 Use the `cf` CLI for the Worker, following the working agreement.
 
@@ -137,15 +139,23 @@ Use the `cf` CLI for the Worker, following the working agreement.
 
 Cloud sync follows a successful local save. Each run retains its identifier across retries.
 
-An upload includes the raw recording, its format version, calculated summary, calculation version, and checksum. Reject conflicting content for an already completed run instead of silently overwriting it.
+Each run is one [`space.for-my.activity`](https://www.for-my.space/docs/lexicon) record with one `.fit` file attached. Better Run has no format of its own in the account, so any app can read all of a run. The record holds the totals, kilometre splits, a simplified route, and the SHA-256 of the file.
 
-Upload the recording and publish its summary as a recoverable sequence. Mark the run synced only after both are complete and consistent. Retrying after a partial failure completes the same run without duplicates. A downloadable cloud copy must reproduce the saved samples and events.
+- Time without GPS counts as moving time, because nothing shows that the runner stood still.
+- The record key comes from the clock when the upload is prepared, and stays the same across retries.
+- Before creating a record, the app looks for the same workout in the private space by the [format's rules](https://www.for-my.space/docs/conventions). If another app saved it first, the app creates no second record and keeps its own file on the phone.
+- The app marks a run synced after it reads back the record and an identical file. It then removes the local recording, unless the clock changed during the run and the file could not hold all of it.
+- Different data under an existing key is a conflict. The app never overwrites it.
+
+A `.fit` file does not hold raw Bluetooth packets, rejected GPS fixes, vertical GPS accuracy, or phone receipt times. These exist only on the phone, until the upload is confirmed.
+
+The first builds stored a compressed recording in `app.better-run.recording` beside each activity. The app still reads and deletes these, and shows them like any other run. It no longer writes them. Uploading such a run again saves it as one record with a `.fit` file.
 
 The app keeps pending uploads after restart. It retries when execution and connectivity permit, and offers a manual retry. iOS background scheduling is not a promise of immediate upload after the app closes.
 
 Runs go from the phone straight to the runner's PDS, authorized by tokens bound to a key on that phone. Both are stored in iPhone Keychain, and the key is in the Secure Enclave. The PDS operator can read private runs, because spaces are access-controlled and not end-to-end encrypted. Recording and the copies on the phone work while signed out.
 
-Each upload carries the compressed recording and the SHA-256 of the original bytes. The PDS sets the size limit, 5 MB by default. Downloading a run returns the original bytes, which the app verifies before review or export. Signing out leaves runs in the account. The [sign-in README](../sign-in/README.md) describes the Worker and its deployment.
+The PDS sets the size limit, 5 MB by default. A four-hour run takes about 0.3 MB. The app checks each downloaded file against its content ID before showing it. Signing out leaves runs in the account. The [sign-in README](../sign-in/README.md) describes the Worker and its deployment.
 
 ## Future sharing and analysis
 
@@ -153,7 +163,7 @@ Later work can add a run report through the iPhone share sheet. The report can i
 
 The runner chooses when and where to share. Recording and syncing never automatically send data to Claude or another AI provider.
 
-Keep a documented, versioned export of the raw data so future analysis does not depend on screenshots. Automated grading, training recommendations, historical Strava imports, and third-party service integrations remain separate work.
+The runner can export each run as a `.fit` file, so future analysis does not depend on screenshots. Automated grading, training recommendations, historical Strava imports, and third-party service integrations remain separate work.
 
 ## Acceptance checks
 
@@ -171,8 +181,9 @@ These checks define required outcomes. They are not claims about an existing imp
 | Lose and regain a GPS fix. | Keep the clock and heart-rate data. Do not count a fabricated route across the known gap. |
 | Terminate during recording or saving, then reopen much later. | Recover committed data without duplicates. Exclude time after the last timing checkpoint unless platform recovery establishes a later boundary. Verify the proposed five-second persistence bound for data already delivered to the app. |
 | Fail a local write. | Report the failure, retain recoverable data, and never show a successful save prematurely. |
-| Upload repeatedly, including a failure between file and summary writes. | Produce one complete cloud run and retain the local copy. |
-| Download a synced run. | Decode the same observations and events and verify the checksum. |
+| Upload repeatedly, including a failure between the file and the record. | Produce one complete cloud run and retain the local copy. |
+| Download a synced run. | Verify the file and draw the same route, splits, and charts as the review. |
+| Open a run from another app. | Show it on the same page, with charts if it has a `.fit`, `.gpx`, or `.tcx` file. |
 | Review a run with missing heart rate or unavailable map tiles. | Show the available data and clearly indicate the missing portion. |
 
 Use focused automated checks for state transitions, metric calculations, recovery, and upload retries. Use the actual iPhone and HRM 200 for background recording and sensor behavior.
