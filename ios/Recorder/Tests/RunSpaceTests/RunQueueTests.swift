@@ -142,3 +142,57 @@ private struct Phone {
     await #expect(throws: AtprotoError.unsupported) { try await phone.space.prepare() }
     #expect(try await phone.savedRuns() == 1)
 }
+
+/// Uploads the phone's run, then loses the account's whole ring.
+private func phoneWithALostRun() async throws -> (Phone, key: String, original: Data) {
+    let phone = try await Phone()
+    let original = try await phone.recorder.inspect(phone.id).json()
+    #expect(try await phone.upload())
+    #expect(try await phone.queue.reclaim(phone.id))
+    await phone.host.loseSpaces()
+    return (phone, try #require(try await phone.queue.savedCopies(account: FakeHost.did).first).key, original)
+}
+
+@Test func aRunTheAccountLostUploadsAgainOnlyWhenAsked() async throws {
+    let (phone, key, original) = try await phoneWithALostRun()
+    var history = RunHistory(copies: try await phone.queue.savedCopies(account: FakeHost.did))
+    history.append(try await phone.space.list())
+    #expect(history.entries.map(\.isOnlyOnPhone) == [true])
+    #expect(try await phone.upload())
+    #expect(await phone.host.records.isEmpty)
+
+    #expect(try await phone.queue.uploadAgain(key: key, account: FakeHost.did) == phone.id)
+    // The request survives a relaunch, and the run stays in History meanwhile.
+    let relaunched = try RunQueue(directory: phone.directory.appendingPathComponent("queue"), recorder: phone.recorder)
+    #expect(try await relaunched.items().first?.isUploadingAgain == true)
+    #expect(try await relaunched.savedCopies(account: FakeHost.did).map(\.key) == [key])
+
+    try await phone.space.prepare()
+    #expect(try await phone.upload(relaunched))
+    #expect(try await relaunched.items().first?.isUploadingAgain == false)
+    #expect(try await phone.space.list().runs.map(\.key) == [key])
+    #expect(try await phone.space.recording(key) == original)
+    #expect(try await relaunched.reclaim(phone.id))
+    #expect(try await relaunched.recording(key, account: FakeHost.did) == original)
+}
+
+@Test func aRunTheAccountLostCanBeDeletedFromThePhone() async throws {
+    let (phone, key, _) = try await phoneWithALostRun()
+    _ = try await phone.queue.uploadAgain(key: key, account: FakeHost.did)
+    try await phone.space.delete(key)
+    try await phone.queue.markDeleted(key: key, account: FakeHost.did)
+    #expect(try await phone.queue.reclaim(phone.id))
+    #expect(try await phone.queue.items().isEmpty)
+}
+
+@Test func aDamagedCopyIsNotUploadedAgain() async throws {
+    let (phone, key, _) = try await phoneWithALostRun()
+    try Data([1, 2, 3]).write(to: phone.directory.appendingPathComponent("queue/\(phone.id.value.uuidString.lowercased())/recording.json.gz"))
+    await #expect(throws: RunSpaceError.damaged) { try await phone.queue.uploadAgain(key: key, account: FakeHost.did) }
+}
+
+@Test func copiesCanBeReadSignedOut() async throws {
+    let (phone, key, original) = try await phoneWithALostRun()
+    #expect(try await phone.queue.savedCopies(account: nil).map(\.key) == [key])
+    #expect(try await phone.queue.recording(key, account: nil) == original)
+}

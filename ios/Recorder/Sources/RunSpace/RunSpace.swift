@@ -29,6 +29,8 @@ public struct RunSpace: Sendable {
 
     public struct Page: Sendable {
         public let runs: [Run]
+        /// Every record's key in the order listed, including records that can't be read.
+        public let keys: [String]
         public let cursor: String?
     }
 
@@ -133,11 +135,11 @@ public struct RunSpace: Sendable {
             let page = try decode(Records.self, from: await session.call("com.atproto.space.listRecords", query: query))
             return Page(runs: page.records.compactMap { item in
                 (try? item.value?.decoded(as: ActivityRecord.self)).map { Run(key: item.rkey, activity: $0) }
-            }, cursor: page.cursor)
+            }, keys: page.records.map(\.rkey), cursor: page.cursor)
         } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
             // Nothing has been saved to this account yet. The first upload creates the ring.
-            return Page(runs: [], cursor: nil)
-        } catch let error as AtprotoError where Self.isMissing(error) { return Page(runs: [], cursor: nil) }
+            return Page(runs: [], keys: [], cursor: nil)
+        } catch let error as AtprotoError where Self.isMissing(error) { return Page(runs: [], keys: [], cursor: nil) }
     }
 
     /// The original recording JSON, or nil for a run another app saved.
@@ -155,11 +157,15 @@ public struct RunSpace: Sendable {
     }
 
     /// Deletes both records. The activity goes last, so an interrupted delete still shows in History and can be repeated.
+    /// Succeeds if they are already gone.
     public func delete(_ key: String) async throws {
         let account = try await account()
         for collection in [Self.recordingCollection, ActivityRecord.collection] {
             let address = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }
-            _ = try await session.call("com.atproto.space.deleteRecord", body: .json(.object(address.mapValues(JSONValue.string))))
+            do {
+                _ = try await session.call("com.atproto.space.deleteRecord", body: .json(.object(address.mapValues(JSONValue.string))))
+            } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
+            } catch let error as AtprotoError where Self.isMissing(error) {}
         }
     }
 

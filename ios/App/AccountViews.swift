@@ -25,7 +25,10 @@ struct HistoryView: View {
             }
             if let issue = model.pendingIssue { Text(issue).foregroundStyle(.secondary) }
             Section {
-                if model.account == nil {
+                if model.account == nil, !model.history.isEmpty {
+                    Text("These are the runs on this iPhone. Sign in from Account to see the rest.")
+                        .foregroundStyle(.secondary)
+                } else if model.account == nil {
                     ContentUnavailableView {
                         Label("Your activities", systemImage: "figure.run")
                     } description: {
@@ -52,18 +55,18 @@ struct HistoryView: View {
                     ProgressView("Loading activities…")
                         .listRowBackground(Color.clear)
                 }
-                ForEach(model.history, id: \.key) { run in
+                ForEach(model.history, id: \.run.key) { entry in
                     NavigationLink {
-                        SavedRunView(model: model, run: run, account: model.account)
+                        SavedRunView(model: model, run: entry.run, account: model.account)
                     } label: {
-                        HistoryActivity(activity: run.activity)
+                        HistoryActivity(activity: entry.run.activity, isOnlyOnPhone: entry.isOnlyOnPhone)
                     }
                     .buttonStyle(.plain)
                     .navigationLinkIndicatorVisibility(.hidden)
                     .listRowInsets(.init(top: 6, leading: 0, bottom: 6, trailing: 0))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("history.run.\(run.key)")
+                    .accessibilityIdentifier("history.run.\(entry.run.key)")
                 }
                 if model.historyCursor != nil {
                     Button("Load more runs") { Task { await model.loadMoreHistory() } }
@@ -97,10 +100,12 @@ private extension ActivityRecord {
 
 private struct HistoryActivity: View {
     let activity: ActivityRecord
+    let isOnlyOnPhone: Bool
     private let route: [CLLocationCoordinate2D]
 
-    init(activity: ActivityRecord) {
+    init(activity: ActivityRecord, isOnlyOnPhone: Bool) {
         self.activity = activity
+        self.isOnlyOnPhone = isOnlyOnPhone
         route = activity.route.map { .init(latitude: $0.latitude, longitude: $0.longitude) }.filter(CLLocationCoordinate2DIsValid)
     }
 
@@ -138,6 +143,14 @@ private struct HistoryActivity: View {
                     if let start = activity.start {
                         Text(start, format: .dateTime.month().day().year().hour().minute())
                             .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if isOnlyOnPhone {
+                        // A Label here would take the list's wide icon spacing.
+                        HStack(spacing: 6) {
+                            Image(systemName: "iphone").accessibilityHidden(true)
+                            Text("Only on this iPhone")
+                        }
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.orange)
                     }
                 }
                 Spacer(minLength: 0)
@@ -249,12 +262,16 @@ struct SavedRunView: View {
     @State private var confirmingDelete = false
     @State private var deleting = false
     @State private var deleteIssue: String?
+    @State private var uploadIssue: String?
 
     private var signedIn: Bool { account != nil && model.account == account }
+    /// Signed out, a run on this iPhone can still be read. Another account's can't.
+    private var isReadable: Bool { model.account == nil || model.account == account }
+    private var isOnlyOnPhone: Bool { signedIn && model.history.contains { $0.run.key == run.key && $0.isOnlyOnPhone } }
 
     var body: some View {
         List {
-            if signedIn {
+            if isReadable {
                 if deleting || deleteIssue != nil {
                     Section {
                         if deleting {
@@ -265,6 +282,7 @@ struct SavedRunView: View {
                         }
                     }
                 }
+                if isOnlyOnPhone { onlyOnPhoneSection }
                 if let loaded {
                     RunDetailSections(detail: loaded.detail, savedRecording: loaded)
                 } else {
@@ -307,9 +325,32 @@ struct SavedRunView: View {
             Button("Delete run", role: .destructive) { Task { await delete() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently removes the run and its recording from your account and this iPhone.")
+            Text(isOnlyOnPhone
+                 ? "Your account doesn’t list this run, so this iPhone may have the last copy. Deleting it can’t be undone."
+                 : "This permanently removes the run and its recording from your account and this iPhone.")
         }
         .task(id: attempt) { await load() }
+    }
+
+    private var onlyOnPhoneSection: some View {
+        Section {
+            Label("Only on this iPhone", systemImage: "iphone").font(.headline)
+            if let item = model.pendingForAccount.first(where: { $0.key == run.key }) {
+                if let issue = model.runIssues[item.id] {
+                    Text(issue).foregroundStyle(.secondary)
+                    Button("Retry upload") { model.kick() }
+                } else {
+                    ProgressView("Uploading…")
+                }
+            } else {
+                Text(uploadIssue ?? "This run isn’t in your account any more. It may have been deleted from another device.")
+                    .foregroundStyle(.secondary)
+                Button("Upload again") { Task { await uploadAgain() } }
+                    .accessibilityIdentifier("run.uploadAgain")
+                Button("Delete run", role: .destructive) { confirmingDelete = true }
+            }
+        }
+        .disabled(deleting)
     }
 
     private var summarySection: some View {
@@ -325,13 +366,18 @@ struct SavedRunView: View {
     }
 
     private func load() async {
-        guard signedIn, !finished else { return }
+        guard isReadable, !finished else { return }
         issue = nil
         do {
             loaded = try await model.recordingDetail(run.key)
             finished = true
         } catch is CancellationError {
         } catch { issue = AccountModel.message(for: error) }
+    }
+
+    private func uploadAgain() async {
+        uploadIssue = nil
+        do { try await model.uploadAgain(run.key) } catch { uploadIssue = AccountModel.message(for: error) }
     }
 
     private func delete() async {
