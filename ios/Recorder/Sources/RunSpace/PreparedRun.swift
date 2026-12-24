@@ -6,29 +6,33 @@ import RecorderCore
 public struct PreparedRun: Codable, Sendable {
     public let key: String
     public let activity: ActivityRecord
-    public let recordingFormat: Int
-    public let recordingBytes: Int
-    public let recordingSHA256: String
+    public let fileSHA256: String
+    /// Set if this phone still needs its recording after the upload, because the file couldn't hold all of it.
+    let keepsRecording: Bool
+    /// The recording an earlier build may already have saved under this key.
+    let replacedSHA256: String?
     let fileCID: String
 
-    /// Writes the compressed recording to `file`. The location isn't kept, because iOS can move
+    /// Writes the run's FIT file to `file`. The location isn't kept, because iOS can move
     /// the app's folder between launches.
     public init(inspection: RecordingInspection, key: String, clientID: String, device: ActivityRecord.Device,
-                file: URL, now: Date = .now) throws {
-        let recording = try inspection.json()
-        let sha256 = Self.hex(SHA256.hash(data: recording))
-        activity = try ActivityRecord(inspection: inspection, metrics: RunMetricsCalculator.calculate(inspection),
-                                      recordingSHA256: sha256, clientID: clientID, device: device, now: now)
-        let compressed = try Gzip.compress(recording)
-        try compressed.write(to: file, options: .atomic)
+                file: URL, replacing: String? = nil, now: Date = .now) throws {
+        guard inspection.run.state == .saved, inspection.run.endedAt != nil else { throw RunSpaceError.unfinished }
+        var document = try RunDocument(inspection, now: now)
+        document.activity.device = device
+        document.activity.createdWith = .init(clientId: clientID)
+        // What was written has to read back as a run before it can replace the recording.
+        _ = try RunFile(document.file)
+        try document.file.write(to: file, options: .atomic)
         self.key = key
-        recordingFormat = inspection.run.formatVersion
-        recordingBytes = recording.count
-        recordingSHA256 = sha256
-        fileCID = Self.cid(compressed)
+        activity = document.activity
+        fileSHA256 = Self.hex(SHA256.hash(data: document.file))
+        keepsRecording = !document.isComplete
+        replacedSHA256 = replacing
+        fileCID = Self.cid(document.file)
     }
 
-    /// Whether `file` is still the recording this run was prepared with.
+    /// Whether `file` is still the one this run was prepared with.
     func matches(_ file: URL) -> Bool { (try? Data(contentsOf: file)).map(Self.cid) == fileCID }
 
     static func hex(_ digest: SHA256Digest) -> String { digest.map { String(format: "%02x", $0) }.joined() }

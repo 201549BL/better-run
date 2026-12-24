@@ -1,7 +1,7 @@
 import Foundation
 
 public enum RunMetricsCalculator {
-    public static let calculationVersion = 1
+    public static let calculationVersion = 2
 
     public static func calculate(_ inspection: RecordingInspection) -> RunMetrics {
         var issues: Set<RunMetricsIssue> = []
@@ -12,7 +12,7 @@ public enum RunMetricsCalculator {
                                 includeElevation: complete && timeline.valid, issues: &issues)
         let heartRate = heartRate(inspection, timeline: timeline, receipts: receipts, issues: &issues)
         let distance = path.edges.isEmpty ? nil : path.distance
-        if (distance ?? 0) < Policy.minimumPaceDistance { issues.insert(.insufficientDistance) }
+        if (distance ?? 0) < RunPerformance.minimumPaceDistance { issues.insert(.insufficientDistance) }
         if timeline.valid, path.coveredSeconds < (timeline.activeSeconds ?? 0) { issues.insert(.locationGap) }
         let clockAmbiguous = issues.contains(.ambiguousClock)
             || inspection.events.contains { $0.kind == "wallClockChanged" }
@@ -21,40 +21,58 @@ public enum RunMetricsCalculator {
             let seconds = end.timeIntervalSince(inspection.run.startedAt)
             return !clockAmbiguous && seconds.isFinite && seconds >= 0 ? seconds : nil
         }
-        let splits = timeline.valid ? path.splits(activeSeconds: timeline.activeSeconds ?? 0) : []
+        let splits = timeline.valid ? RunPerformance.splits(path.edges, activeSeconds: timeline.activeSeconds ?? 0) : []
         return RunMetrics(
             source: RunMetricsSource(runID: inspection.run.id, generation: inspection.run.generation,
                                      revision: inspection.run.revision, calculationVersion: calculationVersion),
             summary: RunSummary(activeSeconds: timeline.activeSeconds, elapsedSeconds: elapsed,
                                 distanceMetres: distance,
-                                secondsPerKilometre: timeline.valid ? pace(distance: distance, seconds: timeline.activeSeconds) : nil),
+                                secondsPerKilometre: timeline.valid ? RunPerformance.pace(distance: distance, seconds: timeline.activeSeconds) : nil),
             routeSegments: path.segments,
             gpsCoveredActiveSeconds: timeline.valid ? min(path.coveredSeconds, timeline.activeSeconds ?? 0) : 0,
             clockAmbiguousActiveSeconds: timeline.ambiguousSeconds,
             splits: splits,
-            paceSpans: complete && timeline.valid ? path.paceSpans() : [],
-            splitHeartRates: complete ? splitHeartRates(splits, spans: heartRate.spans) : [:],
+            paceSpans: complete && timeline.valid ? RunPerformance.paceSpans(path.edges) : [],
+            splitHeartRates: complete ? RunPerformance.splitHeartRates(splits, spans: heartRate.spans) : [:],
             movement: complete && timeline.valid ? RunPerformance.movement(path.edges) : nil,
             bestEfforts: complete && timeline.valid ? RunPerformance.bestEfforts(path.edges) : [],
-            heartRate: heartRate,
+            heartRate: heartRate, track: complete && timeline.valid ? track(inspection, fixes: path.fixes, heartRate: heartRate.spans) : nil,
             elevation: RunElevation.calculate(edges: path.elevationEdges, splits: splits), issues: issues)
+    }
+
+    /// The recording as any app would share it: positions the distance came from, and heart rate where it is known.
+    private static func track(_ inspection: RecordingInspection, fixes: [AcceptedFix], heartRate: [HeartRateSpan]) -> Track {
+        let start = inspection.run.startedAt
+        var periods: [Track.Period] = [], active = 0.0, samples: [Track.Sample] = []
+        var span = heartRate.startIndex
+        for interval in inspection.run.intervals {
+            let from = interval.start.timeIntervalSince(start)
+            let to = max(from, (interval.end ?? inspection.run.checkpoint.utc).timeIntervalSince(start))
+            periods.append(.init(start: from, end: to))
+            defer { active += interval.seconds }
+            guard to > from, interval.seconds > 0, to - from < 7 * 86_400 else { continue }
+            for second in stride(from: from.rounded(.up), through: to, by: 1) {
+                let time = active + (second - from) / (to - from) * interval.seconds
+                while span < heartRate.endIndex, heartRate[span].endActiveSeconds <= time { span += 1 }
+                guard span < heartRate.endIndex, heartRate[span].startActiveSeconds <= time else { continue }
+                samples.append(.init(seconds: second, heartRate: heartRate[span].bpm))
+            }
+        }
+        samples += fixes.map { accepted in
+            .init(seconds: accepted.fix.observedAt.timeIntervalSince(start),
+                  position: RoutePoint(latitude: accepted.fix.latitude, longitude: accepted.fix.longitude),
+                  altitudeMetres: accepted.altitude, distanceMetres: accepted.metres, accuracyMetres: accepted.fix.horizontalAccuracy)
+        }
+        return Track(startedAt: start, periods: periods, samples: samples)
     }
 
     private enum Policy {
         static let maximumAccuracy = 30.0
         static let maximumGPSGap = 15.0
         static let maximumSpeed = 12.0
-        static let minimumPaceDistance = 100.0
         static let pointHRSupport = 5.0
         static let earthRadius = 6_371_008.8
         static let clockTolerance = 2.0
-        static let roundingTolerance = 0.000001
-    }
-
-    private static func pace(distance: Double?, seconds: Double?) -> Double? {
-        guard let distance, distance >= Policy.minimumPaceDistance, let seconds, seconds > 0 else { return nil }
-        let value = seconds / distance * 1000
-        return value.isFinite ? value : nil
     }
 
     private struct ActiveWindow {
@@ -112,7 +130,7 @@ public enum RunMetricsCalculator {
                 }
                 offset += seconds
             }
-            if !offset.isFinite || abs(offset - (activeSeconds ?? 0)) > Policy.roundingTolerance {
+            if !offset.isFinite || abs(offset - (activeSeconds ?? 0)) > RunPerformance.roundingTolerance {
                 timingValid = false
             }
             if !timingValid { issues.insert(.invalidTiming) }
@@ -201,10 +219,18 @@ public enum RunMetricsCalculator {
         }
     }
 
+    private struct AcceptedFix {
+        let fix: GPSObservation
+        let metres: Double
+        let altitude: Double?
+    }
+
     private struct DistancePath {
         let edges: [RunDistanceEdge]
         let segments: [RouteSegment]
         let elevationEdges: [ElevationEdge]
+        /// The fixes the distance came from, in time order.
+        let fixes: [AcceptedFix]
         var distance: Double { edges.reduce(0) { $0 + $1.distance } }
         var coveredSeconds: Double { edges.reduce(0) { $0 + $1.end - $1.start } }
 
@@ -218,7 +244,7 @@ public enum RunMetricsCalculator {
             let dated = inspection.locations.filter { $0.observedAt.timeIntervalSinceReferenceDate.isFinite }
             guard dated.count == inspection.locations.count else {
                 issues.formUnion([.invalidEvidence, .rejectedGPS])
-                edges = []; segments = []; elevationEdges = []
+                edges = []; segments = []; elevationEdges = []; fixes = []
                 return
             }
             let groups = Dictionary(grouping: dated, by: { $0.observedAt.timeIntervalSinceReferenceDate })
@@ -228,6 +254,8 @@ public enum RunMetricsCalculator {
             var segments: [RouteSegment] = []
             var edges: [RunDistanceEdge] = []
             var elevationEdges: [ElevationEdge] = []
+            var travelled = 0.0
+            var fixes: [AcceptedFix] = []
             for time in groups.keys.sorted() {
                 let group = groups[time]!.sorted { lhs, rhs in
                     if lhs.delivered.uptime != rhs.delivered.uptime { return lhs.delivered.uptime < rhs.delivered.uptime }
@@ -261,7 +289,7 @@ public enum RunMetricsCalculator {
                         && gap <= Policy.maximumGPSGap && !outage
                         && (receipts.end(of: prior.fix.delivered) ?? -.infinity) > fix.delivered.utc.timeIntervalSinceReferenceDate
                         && (receipts.end(of: fix.delivered) ?? -.infinity) > prior.fix.delivered.utc.timeIntervalSinceReferenceDate
-                    if continuous && metres <= Policy.maximumSpeed * gap + Policy.roundingTolerance {
+                    if continuous && metres <= Policy.maximumSpeed * gap + RunPerformance.roundingTolerance {
                         if points.isEmpty { points.append(RoutePoint(latitude: prior.fix.latitude, longitude: prior.fix.longitude)) }
                         points.append(RoutePoint(latitude: fix.latitude, longitude: fix.longitude))
                         let observedStart = prior.fix.observedAt.timeIntervalSinceReferenceDate
@@ -273,11 +301,16 @@ public enum RunMetricsCalculator {
                                                    end: piece.window.activeTime(time), distance: metres, segment: segments.count,
                                                    observedStart: observedStart, observedEnd: time, speed: speed)
                         edges.append(edge)
+                        if fixes.last?.fix.id != prior.fix.id {
+                            fixes.append(AcceptedFix(fix: prior.fix, metres: travelled, altitude: prior.elevation?.altitude))
+                        }
+                        fixes.append(AcceptedFix(fix: fix, metres: travelled + metres, altitude: elevation?.altitude))
                         if let lower = prior.elevation, let upper = elevation {
                             elevationEdges.append(ElevationEdge(segment: segments.count, startSeconds: edge.start,
-                                                                endSeconds: edge.end, distanceMetres: metres,
+                                                                endSeconds: edge.end, startMetres: travelled, distanceMetres: metres,
                                                                 start: lower, end: upper))
                         }
+                        travelled += metres
                     } else {
                         if points.count > 1 { segments.append(RouteSegment(points: points)) }
                         points = []
@@ -294,6 +327,7 @@ public enum RunMetricsCalculator {
             self.edges = edges.sorted { $0.start < $1.start }
             self.segments = segments
             self.elevationEdges = elevationEdges
+            self.fixes = fixes
         }
 
         private static func sameFix(_ lhs: GPSObservation, _ rhs: GPSObservation) -> Bool {
@@ -314,94 +348,6 @@ public enum RunMetricsCalculator {
             let a = pow(sin(latitude / 2), 2) + cos(lhs.latitude * radians) * cos(rhs.latitude * radians) * pow(sin(longitude / 2), 2)
             return Policy.earthRadius * 2 * atan2(sqrt(min(1, max(0, a))), sqrt(max(0, 1 - a)))
         }
-
-        func paceSpans() -> [RunPaceSpan] {
-            var spans: [RunPaceSpan] = []
-            var segment: Int?
-            var start = 0.0
-            var end = 0.0
-            var distance = 0.0
-            func append() {
-                let seconds = end - start
-                guard seconds >= 10, distance >= 15 else { return }
-                let pace = seconds / distance * 1000
-                spans.append(RunPaceSpan(startActiveSeconds: start, endActiveSeconds: end, secondsPerKilometre: pace))
-            }
-            for edge in edges where edge.end > edge.start {
-                if segment != edge.segment || edge.start != end {
-                    if segment != nil { append() }
-                    start = edge.start
-                    distance = 0
-                    segment = edge.segment
-                }
-                end = edge.end
-                distance += edge.distance
-                if end - start >= 30 {
-                    append()
-                    start = end
-                    distance = 0
-                }
-            }
-            append()
-            return spans
-        }
-
-        func splits(activeSeconds: Double) -> [RunSplit] {
-            let totalDistance = distance
-            var splits: [RunSplit] = []
-            var splitStart = 0.0
-            var distanceBeforeEdge = 0.0
-            var nextKilometre = 1000.0
-            func append(endingAt end: Double, distance: Double, kind: RunSplit.Kind) {
-                let seconds = max(0, end - splitStart)
-                let located = edges.reduce(0) { sum, edge in
-                    sum + max(0, min(end, edge.end) - max(splitStart, edge.start))
-                }
-                splits.append(RunSplit(ordinal: splits.count + 1, kind: kind, distanceMetres: distance,
-                                       activeSeconds: seconds, unlocatedActiveSeconds: max(0, seconds - located),
-                                       secondsPerKilometre: pace(distance: distance, seconds: seconds)))
-                splitStart = end
-            }
-            for edge in edges {
-                while edge.distance > 0 && nextKilometre <= distanceBeforeEdge + edge.distance + Policy.roundingTolerance {
-                    let fraction = min(1, max(0, (nextKilometre - distanceBeforeEdge) / edge.distance))
-                    append(endingAt: min(activeSeconds, edge.start + (edge.end - edge.start) * fraction),
-                           distance: min(1000, totalDistance - (nextKilometre - 1000)), kind: .kilometre)
-                    nextKilometre += 1000
-                }
-                distanceBeforeEdge += edge.distance
-            }
-            let remainingDistance = max(0, totalDistance - (nextKilometre - 1000))
-            if remainingDistance > Policy.roundingTolerance {
-                append(endingAt: activeSeconds, distance: remainingDistance, kind: .partial)
-            } else if activeSeconds > splitStart {
-                append(endingAt: activeSeconds, distance: 0, kind: .timeOnly)
-            }
-            return splits
-        }
-    }
-
-    private static func splitHeartRates(_ splits: [RunSplit], spans: [HeartRateSpan]) -> [Int: SplitHeartRate] {
-        var result: [Int: SplitHeartRate] = [:]
-        var firstSpan = 0
-        var start = 0.0
-        for split in splits {
-            let end = start + split.activeSeconds
-            while firstSpan < spans.count, spans[firstSpan].endActiveSeconds <= start { firstSpan += 1 }
-            var covered = 0.0
-            var weightedBPM = 0.0
-            for span in spans[firstSpan...] {
-                guard span.startActiveSeconds < end else { break }
-                let overlap = max(0, min(end, span.endActiveSeconds) - max(start, span.startActiveSeconds))
-                covered += overlap
-                weightedBPM += overlap * span.bpm
-            }
-            if covered > 0 {
-                result[split.ordinal] = SplitHeartRate(averageBPM: weightedBPM / covered, coveredActiveSeconds: covered)
-            }
-            start = end
-        }
-        return result
     }
 
     private struct HRSupport {

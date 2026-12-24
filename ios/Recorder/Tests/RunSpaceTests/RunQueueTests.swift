@@ -1,7 +1,8 @@
+import CryptoKit
 import Foundation
 import os
 import Testing
-import RecorderCore
+@testable import RecorderCore
 import SQLiteRecordingStore
 @testable import Atproto
 @testable import RunSpace
@@ -45,8 +46,8 @@ private struct Phone {
 
 @Test func theOriginalIsFreedOnlyAfterItIsConfirmedAndACopyStays() async throws {
     let phone = try await Phone()
-    let original = try await phone.recorder.inspect(phone.id).json()
-    // The records are written, but the check that reads the recording back fails.
+    let recording = try await phone.recorder.inspect(phone.id)
+    // The record is written, but the check that reads the file back fails.
     await phone.host.configure { $0.loseReply = "getBlob" }
     await #expect(throws: AtprotoError.unavailable) { try await phone.upload() }
     #expect(try await phone.queue.reclaim(phone.id) == false)
@@ -56,13 +57,15 @@ private struct Phone {
     #expect(try await phone.queue.reclaim(phone.id))
     #expect(try await phone.savedRuns() == 0)
     let run = try #require(try await phone.space.list().runs.first)
-    #expect(try await phone.space.recording(run.key) == original)
+    let file = try #require(try await phone.space.file(for: run))
+    #expect(file.track.startedAt.timeIntervalSince(recording.run.startedAt).magnitude <= 0.5)
+    #expect(file.track.activeSeconds == 20)
 
     let relaunched = try RunQueue(directory: phone.directory.appendingPathComponent("queue"), recorder: phone.recorder)
     #expect(try await relaunched.savedCopies(account: FakeHost.did) == [run])
-    #expect(try await relaunched.recording(run.key, account: FakeHost.did) == original)
+    #expect(try await relaunched.file(for: run.key, account: FakeHost.did)?.data == file.data)
     #expect(try await relaunched.savedCopies(account: "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz").isEmpty)
-    #expect(try await relaunched.recording(run.key, account: "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz") == nil)
+    #expect(try await relaunched.file(for: run.key, account: "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz") == nil)
 }
 
 @Test func deletingAnUploadedRunRemovesThePhonesCopy() async throws {
@@ -73,7 +76,7 @@ private struct Phone {
     try await phone.space.delete(key)
     try await phone.queue.markDeleted(key: key, account: FakeHost.did)
     #expect(try await phone.queue.savedCopies(account: FakeHost.did).isEmpty)
-    #expect(try await phone.queue.recording(key, account: FakeHost.did) == nil)
+    #expect(try await phone.queue.file(for: key, account: FakeHost.did) == nil)
     #expect(try await phone.queue.reclaim(phone.id))
     #expect(try await phone.queue.items().isEmpty)
 }
@@ -82,8 +85,8 @@ private struct Phone {
     let phone = try await Phone()
     #expect(try await phone.upload())
     let key = try #require(try await phone.queue.savedCopies(account: FakeHost.did).first).key
-    try Data([1, 2, 3]).write(to: phone.directory.appendingPathComponent("queue/\(phone.id.value.uuidString.lowercased())/recording.json.gz"))
-    #expect(try await phone.queue.recording(key, account: FakeHost.did) == nil)
+    try Data([1, 2, 3]).write(to: phone.directory.appendingPathComponent("queue/\(phone.id.value.uuidString.lowercased())/run.fit"))
+    #expect(try await phone.queue.file(for: key, account: FakeHost.did) == nil)
 }
 
 @Test func aRelaunchRetriesTheSameUploadFromAMovedFolder() async throws {
@@ -101,7 +104,7 @@ private struct Phone {
     let phone = try await Phone()
     await phone.host.configure { $0.loseReply = "uploadBlob" }
     await #expect(throws: AtprotoError.unavailable) { try await phone.upload() }
-    let file = phone.directory.appendingPathComponent("queue/\(phone.id.value.uuidString.lowercased())/recording.json.gz")
+    let file = phone.directory.appendingPathComponent("queue/\(phone.id.value.uuidString.lowercased())/run.fit")
     try Data([1, 2, 3]).write(to: file)
     #expect(try await phone.upload())
 }
@@ -141,4 +144,54 @@ private struct Phone {
     await phone.host.configure { $0.hasSpaces = false }
     await #expect(throws: AtprotoError.unsupported) { try await phone.space.prepare() }
     #expect(try await phone.savedRuns() == 1)
+}
+
+/// Puts the phone's item back to how an early build left it after preparing an upload.
+private func makeEarly(_ phone: Phone, done: Bool) async throws -> (key: String, recording: RecordingInspection, compressed: Data, activity: ActivityRecord) {
+    let recording = try await phone.recorder.inspect(phone.id), json = try recording.json(), compressed = try Gzip.compress(json)
+    let folder = phone.directory.appendingPathComponent("queue/\(phone.id.value.uuidString.lowercased())")
+    try compressed.write(to: folder.appendingPathComponent("recording.json.gz"))
+    var activity = try RunDocument(recording).activity
+    activity.sources = [.init(service: "better_run", originalFileSha256: PreparedRun.hex(SHA256.hash(data: json)))]
+    let file = folder.appendingPathComponent("item.json")
+    var item = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+    let key = try #require(item["key"] as? String)
+    item["isDone"] = done
+    item["upload"] = ["key": key, "activity": try JSONSerialization.jsonObject(with: JSONEncoder().encode(activity)),
+                      "recordingFormat": recording.run.formatVersion, "recordingBytes": json.count,
+                      "recordingSHA256": PreparedRun.hex(SHA256.hash(data: json)), "fileCID": PreparedRun.cid(compressed)]
+    try JSONSerialization.data(withJSONObject: item).write(to: file)
+    return (key, recording, compressed, activity)
+}
+
+@Test func anUploadAnEarlyBuildLeftHalfwayIsFinishedInTheNewFormat() async throws {
+    let phone = try await Phone(), early = try await makeEarly(phone, done: false)
+    var edited = early.activity
+    edited.title = "Lunch run"
+    await phone.host.overwrite(ActivityRecord.collection, early.key, try JSONValue(encoding: edited))
+    #expect(try await phone.upload())
+    let runs = try await phone.space.list().runs
+    #expect(runs.map(\.key) == [early.key])
+    #expect(runs.first?.activity.title == "Lunch run")
+    #expect(runs.first?.activity.file != nil)
+    #expect(try await phone.queue.file(for: early.key, account: FakeHost.did)?.format == .fit)
+}
+
+@Test func aCopyFromAnEarlyBuildStillOpens() async throws {
+    let phone = try await Phone(), early = try await makeEarly(phone, done: true)
+    #expect(try await phone.queue.savedCopies(account: FakeHost.did).map(\.key) == [early.key])
+    #expect(try await phone.queue.file(for: early.key, account: FakeHost.did)?.data == RunDocument(early.recording).file)
+}
+
+@Test func aRunAnotherAppAlreadySavedIsNotSavedTwice() async throws {
+    let phone = try await Phone()
+    var other = try RunDocument(await phone.recorder.inspect(phone.id)).activity
+    other.sources = [.init(service: "watch")]
+    let key = RecordKey.make()
+    await phone.host.overwrite(ActivityRecord.collection, key, try JSONValue(encoding: other))
+    #expect(try await phone.upload())
+    #expect(try await phone.space.list().runs.map(\.key) == [key])
+    // Their record has no track, so this phone's own copy fills it in.
+    #expect(try await phone.queue.file(for: key, account: FakeHost.did) != nil)
+    #expect(try await phone.queue.reclaim(phone.id))
 }

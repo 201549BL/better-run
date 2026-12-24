@@ -1,6 +1,13 @@
 public struct RunMovement: Sendable {
     public let movingSeconds: Double
+    /// The active-time stretches spent moving, in order.
+    public let stretches: [Range<Double>]
     public let coveredActiveSeconds: Double
+
+    /// Time spent moving within a part of the run.
+    public func movingSeconds(from start: Double, to end: Double) -> Double {
+        stretches.reduce(0) { $0 + max(0, min(end, $1.upperBound) - max(start, $1.lowerBound)) }
+    }
 
     public var stoppedSeconds: Double { max(0, coveredActiveSeconds - movingSeconds) }
 }
@@ -32,16 +39,120 @@ struct RunDistanceEdge {
 }
 
 enum RunPerformance {
+    static let minimumPaceDistance = 100.0
+    static let roundingTolerance = 0.000001
+
+    static func pace(distance: Double?, seconds: Double?) -> Double? {
+        guard let distance, distance >= minimumPaceDistance, let seconds, seconds > 0 else { return nil }
+        let value = seconds / distance * 1000
+        return value.isFinite ? value : nil
+    }
+
+    static func paceSpans(_ edges: [RunDistanceEdge]) -> [RunPaceSpan] {
+        var spans: [RunPaceSpan] = []
+        var segment: Int?
+        var start = 0.0
+        var end = 0.0
+        var distance = 0.0
+        func append() {
+            let seconds = end - start
+            guard seconds >= 10, distance >= 15 else { return }
+            let pace = seconds / distance * 1000
+            spans.append(RunPaceSpan(startActiveSeconds: start, endActiveSeconds: end, secondsPerKilometre: pace))
+        }
+        for edge in edges where edge.end > edge.start {
+            if segment != edge.segment || edge.start != end {
+                if segment != nil { append() }
+                start = edge.start
+                distance = 0
+                segment = edge.segment
+            }
+            end = edge.end
+            distance += edge.distance
+            if end - start >= 30 {
+                append()
+                start = end
+                distance = 0
+            }
+        }
+        append()
+        return spans
+    }
+
+    static func splits(_ edges: [RunDistanceEdge], activeSeconds: Double) -> [RunSplit] {
+        let totalDistance = edges.reduce(0) { $0 + $1.distance }
+        var splits: [RunSplit] = []
+        var splitStart = 0.0
+        var distanceBeforeEdge = 0.0
+        var nextKilometre = 1000.0
+        func append(endingAt end: Double, distance: Double, kind: RunSplit.Kind) {
+            let seconds = max(0, end - splitStart)
+            let located = edges.reduce(0) { sum, edge in
+                sum + max(0, min(end, edge.end) - max(splitStart, edge.start))
+            }
+            splits.append(RunSplit(ordinal: splits.count + 1, kind: kind, distanceMetres: distance,
+                                   activeSeconds: seconds, unlocatedActiveSeconds: max(0, seconds - located),
+                                   secondsPerKilometre: pace(distance: distance, seconds: seconds)))
+            splitStart = end
+        }
+        for edge in edges {
+            while edge.distance > 0 && nextKilometre <= distanceBeforeEdge + edge.distance + roundingTolerance {
+                let fraction = min(1, max(0, (nextKilometre - distanceBeforeEdge) / edge.distance))
+                append(endingAt: min(activeSeconds, edge.start + (edge.end - edge.start) * fraction),
+                       distance: min(1000, totalDistance - (nextKilometre - 1000)), kind: .kilometre)
+                nextKilometre += 1000
+            }
+            distanceBeforeEdge += edge.distance
+        }
+        let remainingDistance = max(0, totalDistance - (nextKilometre - 1000))
+        if remainingDistance > roundingTolerance {
+            append(endingAt: activeSeconds, distance: remainingDistance, kind: .partial)
+        } else if activeSeconds > splitStart {
+            append(endingAt: activeSeconds, distance: 0, kind: .timeOnly)
+        }
+        return splits
+    }
+
+    static func splitHeartRates(_ splits: [RunSplit], spans: [HeartRateSpan]) -> [Int: SplitHeartRate] {
+        var result: [Int: SplitHeartRate] = [:]
+        var firstSpan = 0
+        var start = 0.0
+        for split in splits {
+            let end = start + split.activeSeconds
+            while firstSpan < spans.count, spans[firstSpan].endActiveSeconds <= start { firstSpan += 1 }
+            var covered = 0.0
+            var weightedBPM = 0.0
+            for span in spans[firstSpan...] {
+                guard span.startActiveSeconds < end else { break }
+                let overlap = max(0, min(end, span.endActiveSeconds) - max(start, span.startActiveSeconds))
+                covered += overlap
+                weightedBPM += overlap * span.bpm
+            }
+            if covered > 0 {
+                result[split.ordinal] = SplitHeartRate(averageBPM: weightedBPM / covered, coveredActiveSeconds: covered)
+            }
+            start = end
+        }
+        return result
+    }
+
     static func movement(_ edges: [RunDistanceEdge]) -> RunMovement? {
         var covered = 0.0
         var moving = 0.0
         var windowSeconds = 0.0
         var windowDistance = 0.0
+        var windowStart = 0.0
+        var stretches: [Range<Double>] = []
         var previous: RunDistanceEdge?
         func finishWindow() {
-            guard windowSeconds > 0 else { return }
+            guard windowSeconds > 0, let end = previous?.end else { return }
             covered += windowSeconds
-            if windowDistance / windowSeconds >= 0.9 { moving += windowSeconds }
+            if windowDistance / windowSeconds >= 0.9 {
+                moving += windowSeconds
+                if let last = stretches.last, last.upperBound == windowStart {
+                    stretches[stretches.count - 1] = last.lowerBound..<end
+                } else { stretches.append(windowStart..<end) }
+            }
             windowSeconds = 0
             windowDistance = 0
         }
@@ -49,13 +160,14 @@ enum RunPerformance {
             if let previous, previous.segment != edge.segment || previous.end != edge.start { finishWindow() }
             let duration = edge.end - edge.start
             let speed = edge.speed ?? edge.distance / duration
+            if windowSeconds == 0 { windowStart = edge.start }
             windowSeconds += duration
             windowDistance += speed * duration
-            if windowSeconds >= 5 { finishWindow() }
             previous = edge
+            if windowSeconds >= 5 { finishWindow() }
         }
         finishWindow()
-        return covered > 0 ? RunMovement(movingSeconds: moving, coveredActiveSeconds: covered) : nil
+        return covered > 0 ? RunMovement(movingSeconds: moving, stretches: stretches, coveredActiveSeconds: covered) : nil
     }
 
     private struct DistancePoint {

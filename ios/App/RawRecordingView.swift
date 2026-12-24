@@ -28,7 +28,6 @@ struct CurrentRawRecordingView: View {
 
 struct RawRecordingView: View {
     let inspection: RecordingInspection
-    var savedRecording: SavedRunDetail?
     @State private var content = "Reading the recording…"
     @State private var exportURL: URL?
     @State private var issue: String?
@@ -36,7 +35,7 @@ struct RawRecordingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let file = savedRecording?.exportURL ?? exportURL {
+                if let file = exportURL {
                     ShareLink("Export full raw JSON", item: file)
                 }
                 if let issue { Text(issue).foregroundStyle(.red) }
@@ -51,7 +50,6 @@ struct RawRecordingView: View {
             let text = await Task.detached(priority: .utility) { RawRecordingText.describe(inspection) }.value
             guard !Task.isCancelled else { return }
             content = text
-            guard savedRecording == nil else { return }
             do {
                 let url = try await Task.detached(priority: .utility) {
                     let path = FileManager.default.temporaryDirectory.appendingPathComponent("better-run-\(inspection.run.id)-r\(inspection.run.revision).json")

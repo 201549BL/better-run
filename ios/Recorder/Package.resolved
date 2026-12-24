@@ -1,0 +1,24 @@
+{
+  "originHash" : "796c23f3e177e5e0620dd80890cb6807655524f0f122ca4f019a22d1b21ae9e5",
+  "pins" : [
+    {
+      "identity" : "fit-swift-sdk",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/garmin/fit-swift-sdk.git",
+      "state" : {
+        "revision" : "ba19a8a8c3c4162af3c437c626e63640e78ac5b0",
+        "version" : "21.223.0"
+      }
+    },
+    {
+      "identity" : "swift-collections",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-collections.git",
+      "state" : {
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
+      }
+    }
+  ],
+  "version" : 3
+}

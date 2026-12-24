@@ -1,6 +1,7 @@
 import Atproto
 import CryptoKit
 import Foundation
+import TrackFiles
 
 public enum RunSpaceError: Error, Equatable, Sendable {
     /// Only a saved run can be uploaded.
@@ -13,51 +14,57 @@ public enum RunSpaceError: Error, Equatable, Sendable {
 
 /// The runner's private ring on their own PDS, where every run lives.
 ///
-/// A run is two records under one key: the shared activity, and Better Run's original recording.
+/// A run is one shared activity record with its track file attached, so any app can read all of it.
 /// The ring is still a draft in for-my.space, so its address is defined only here and in the
 /// Worker's OAuth scope. https://tangled.org/larakin.systems/for-my/pulls/20
 public struct RunSpace: Sendable {
     static let ringType = "space.for-my.ring"
     static let ringKey = "private"
+    /// Where the first builds stored a run's recording. Still read and deleted, but never written.
     static let recordingCollection = "app.better-run.recording"
     static let maximumRecordingBytes = 64 * 1024 * 1024
 
     public struct Run: Equatable, Sendable {
         public let key: String
         public let activity: ActivityRecord
+        /// From the runner's public records instead of the ring. Better Run only reads those.
+        public let isPublic: Bool
+        /// Other records of the same workout.
+        public internal(set) var copies: [Run] = []
+
+        init(key: String, activity: ActivityRecord, isPublic: Bool = false) {
+            self.key = key; self.activity = activity; self.isPublic = isPublic
+        }
+
+        private var trackHolder: Run? {
+            let records = [self] + copies
+            return records.first { $0.activity.file != nil } ?? records.first { !$0.isPublic && $0.activity.hasSeparateRecording }
+        }
+        public var hasTrack: Bool { trackHolder != nil }
+        fileprivate var track: Run? { trackHolder }
+    }
+
+    /// Where the next page starts, in the ring and in the public records.
+    public struct Cursor: Equatable, Sendable {
+        let ring: String?
+        let shared: String?
     }
 
     public struct Page: Sendable {
         public let runs: [Run]
-        public let cursor: String?
+        public let cursor: Cursor?
+        /// The ring was read, but the public records couldn't be.
+        public let missesPublicRuns: Bool
     }
 
-    private struct Recording: Codable, Equatable {
-        struct Subject: Codable, Equatable { let uri: String; let cid: String }
-        struct File: Codable, Equatable {
-            struct Link: Codable, Equatable {
-                let link: String
-                enum CodingKeys: String, CodingKey { case link = "$link" }
-            }
-            let type: String
-            let ref: Link
-            let mimeType: String
-            let size: Int
-            enum CodingKeys: String, CodingKey { case type = "$type", ref, mimeType, size }
-        }
-        var type = RunSpace.recordingCollection
-        let subject: Subject
-        let file: File
-        /// The recorder's format version, and the size and hash of the JSON before compression.
-        let format: Int
+    private struct Recording: Decodable {
+        let file: ActivityRecord.Blob
+        /// The size and hash of the JSON before compression.
         let bytes: Int
         let sha256: String
-        let createdAt: String
-        enum CodingKeys: String, CodingKey { case type = "$type", subject, file, format, bytes, sha256, createdAt }
     }
 
-    private struct Stored: Decodable { let uri: String; let cid: String; let value: JSONValue }
-    private struct Written: Decodable { let uri: String; let cid: String }
+    private struct Stored: Decodable { let value: JSONValue }
 
     private let session: AtprotoSession
 
@@ -85,42 +92,82 @@ public struct RunSpace: Sendable {
     // ── Runs ──
 
     /// Uploads a run and reads it back, so the recorder's original can go. Safe to repeat until it succeeds.
-    /// `account` is the one the run belongs to, in case the runner has since switched.
-    public func save(_ run: PreparedRun, file: URL, for owner: String) async throws {
+    /// `owner` is the account the run belongs to, in case the runner has since switched.
+    /// Returns the workout's key, which is another record's if an app had already saved the same workout.
+    public func save(_ run: PreparedRun, file: URL, for owner: String) async throws -> String {
         let account = try await account()
         guard account == owner else { throw AtprotoError.signedOut }
         let existing = try await record(ActivityRecord.collection, key: run.key, account: account)
-        if let existing {
-            let hash = try? existing.value.decoded(as: ActivityRecord.self).sources?.first?.originalFileSha256
-            guard hash == run.recordingSHA256 else { throw RunSpaceError.conflict }
-        }
+        let saved = try? existing?.value.decoded(as: ActivityRecord.self).sources?.first?.originalFileSha256
+        guard existing == nil || saved == run.fileSHA256 || saved != nil && saved == run.replacedSHA256 else { throw RunSpaceError.conflict }
 
-        struct Uploaded: Decodable { let blob: Recording.File }
+        struct Uploaded: Decodable { let blob: ActivityRecord.Blob }
         let blob = try decode(Uploaded.self, from: await session.call(
-            "com.atproto.repo.uploadBlob", body: .file(file, type: "application/gzip")
+            "com.atproto.repo.uploadBlob", body: .file(file, type: RunDocument.mimeType)
         )).blob
         guard blob.ref.link == run.fileCID else { throw RunSpaceError.damaged }
 
+        if existing == nil, let copy = try await copy(of: run) { return copy }
         // An earlier attempt may have written the activity, and the runner may have edited it since.
-        let subject: Recording.Subject
-        if let existing {
-            subject = .init(uri: existing.uri, cid: existing.cid)
-        } else {
-            let written = try await put(ActivityRecord.collection, key: run.key, record: JSONValue(encoding: run.activity), account: account)
-            subject = .init(uri: written.uri, cid: written.cid)
+        if existing == nil || saved != run.fileSHA256 {
+            var activity = run.activity
+            // The host may have its own name for the file's type, and the record has to use the same one.
+            activity.sources?[0].file = blob
+            var record = try JSONValue(encoding: activity)
+            if case .object(let old)? = existing?.value, case .object(let new) = record {
+                record = .object(old.merging(new) { _, new in new })
+            }
+            try await put(ActivityRecord.collection, key: run.key, record: record, account: account)
         }
-        let recording = Recording(subject: subject, file: blob, format: run.recordingFormat, bytes: run.recordingBytes,
-                                  sha256: run.recordingSHA256, createdAt: run.activity.createdAt)
-        _ = try await put(Self.recordingCollection, key: run.key, record: JSONValue(encoding: recording), account: account)
 
-        guard let activity = try await record(ActivityRecord.collection, key: run.key, account: account),
-              activity.cid == subject.cid, let stored = try await self.recording(run.key),
-              PreparedRun.hex(SHA256.hash(data: stored)) == run.recordingSHA256 else { throw RunSpaceError.damaged }
+        guard let written = try await record(ActivityRecord.collection, key: run.key, account: account)?.value.decoded(as: ActivityRecord.self),
+              let attached = written.file, attached.ref.link == run.fileCID else { throw RunSpaceError.damaged }
+        _ = try await contents(of: attached, isPublic: false, account: account)
+        return run.key
     }
 
-    /// Newest first. Includes runs other apps saved, and skips records it can't read.
-    public func list(after cursor: String? = nil, limit: Int = 50) async throws -> Page {
-        struct Records: Decodable {
+    /// The key of another record of the same workout in the ring. Nothing saved before the run started can be one.
+    private func copy(of run: PreparedRun) async throws -> String? {
+        let earliest = RecordKey.encode(microseconds: UInt64(max(0, (run.activity.start ?? .distantPast).timeIntervalSince1970 - 86_400) * 1_000_000), clock: 0)
+        var saved: [Run] = [], cursor: String?
+        repeat {
+            let page = try await ring(after: cursor, limit: 100)
+            saved += page.runs
+            cursor = page.runs.last.map { $0.key < earliest } == true ? nil : page.cursor
+        } while cursor != nil
+        let group = Workouts.grouped(saved + [Run(key: run.key, activity: run.activity)]).first { $0.contains { $0.key == run.key } }
+        return group?.first { $0.key != run.key }?.key
+    }
+
+    /// Every run in the ring and in the runner's public records, a page of each at a time. Includes runs other
+    /// apps saved, and skips records it can't read. Pass all pages read so far to `merged` before showing them.
+    public func list(after cursor: Cursor? = nil, limit: Int = 50) async throws -> Page {
+        async let shared: Result<Records, any Error> = {
+            guard cursor == nil || cursor?.shared != nil else { return .success(Records(runs: [], cursor: nil)) }
+            do { return .success(try await publicRuns(after: cursor?.shared, limit: limit)) } catch { return .failure(error) }
+        }()
+        let ring = cursor == nil || cursor?.ring != nil ? try await ring(after: cursor?.ring, limit: limit) : Records(runs: [], cursor: nil)
+        let found = await shared
+        try Task.checkCancellation()
+        let open = (try? found.get()) ?? Records(runs: [], cursor: nil)
+        let next = Cursor(ring: ring.cursor, shared: open.cursor)
+        return Page(runs: ring.runs + open.runs, cursor: next == Cursor(ring: nil, shared: nil) ? nil : next,
+                    missesPublicRuns: (try? found.get()) == nil)
+    }
+
+    /// Each workout once, newest first, whichever apps saved it and wherever.
+    public static func merged(_ runs: [Run]) -> [Run] {
+        Workouts.grouped(runs).map { group in
+            var run = group[0]
+            run.copies = Array(group.dropFirst())
+            return run
+        }
+    }
+
+    private struct Records { let runs: [Run]; let cursor: String? }
+
+    private func ring(after cursor: String?, limit: Int) async throws -> Records {
+        struct Page: Decodable {
             struct Item: Decodable { let rkey: String; let value: JSONValue? }
             let cursor: String?
             let records: [Item]
@@ -130,31 +177,62 @@ public struct RunSpace: Sendable {
         query["limit"] = String(limit)
         query["cursor"] = cursor
         do {
-            let page = try decode(Records.self, from: await session.call("com.atproto.space.listRecords", query: query))
-            return Page(runs: page.records.compactMap { item in
+            let page = try decode(Page.self, from: await session.call("com.atproto.space.listRecords", query: query))
+            return Records(runs: page.records.compactMap { item in
                 (try? item.value?.decoded(as: ActivityRecord.self)).map { Run(key: item.rkey, activity: $0) }
             }, cursor: page.cursor)
         } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
             // Nothing has been saved to this account yet. The first upload creates the ring.
-            return Page(runs: [], cursor: nil)
-        } catch let error as AtprotoError where Self.isMissing(error) { return Page(runs: [], cursor: nil) }
+            return Records(runs: [], cursor: nil)
+        } catch let error as AtprotoError where Self.isMissing(error) { return Records(runs: [], cursor: nil) }
     }
 
-    /// The original recording JSON, or nil for a run another app saved.
-    public func recording(_ key: String) async throws -> Data? {
+    private func publicRuns(after cursor: String?, limit: Int) async throws -> Records {
+        struct Page: Decodable {
+            struct Item: Decodable { let uri: String; let value: JSONValue }
+            let cursor: String?
+            let records: [Item]
+        }
+        var query = ["repo": try await account(), "collection": ActivityRecord.collection, "limit": String(limit)]
+        query["cursor"] = cursor
+        let page = try decode(Page.self, from: await session.publicCall("com.atproto.repo.listRecords", query: query))
+        return Records(runs: page.records.compactMap { item in
+            guard let key = item.uri.split(separator: "/").last, let activity = try? item.value.decoded(as: ActivityRecord.self) else { return nil }
+            return Run(key: String(key), activity: activity, isPublic: true)
+        }, cursor: page.cursor)
+    }
+
+    /// The run's track, or nil if no record of it has one.
+    public func file(for run: Run) async throws -> RunFile? {
+        guard let holder = run.track else { return nil }
         let account = try await account()
-        guard let stored = try await record(Self.recordingCollection, key: key, account: account) else { return nil }
+        if let file = holder.activity.file {
+            return try RunFile(await contents(of: file, isPublic: holder.isPublic, account: account))
+        }
+        guard let stored = try await record(Self.recordingCollection, key: holder.key, account: account) else { return nil }
         let recording = try stored.value.decoded(as: Recording.self)
         guard recording.bytes <= Self.maximumRecordingBytes else { throw RunSpaceError.damaged }
-        var query = repository(account)
-        query["cid"] = recording.file.ref.link
-        let file = try await session.call("com.atproto.space.getBlob", query: query, maximumBytes: Self.maximumRecordingBytes).body
-        let json = try Gzip.decompress(file)
+        let json = try Gzip.decompress(await contents(of: recording.file, isPublic: false, account: account))
         guard json.count == recording.bytes, PreparedRun.hex(SHA256.hash(data: json)) == recording.sha256 else { throw RunSpaceError.damaged }
-        return json
+        return try RunFile(recording: json)
     }
 
-    /// Deletes both records. The activity goes last, so an interrupted delete still shows in History and can be repeated.
+    private func contents(of file: ActivityRecord.Blob, isPublic: Bool, account: String) async throws -> Data {
+        let data: Data
+        if isPublic {
+            data = try await session.publicCall("com.atproto.sync.getBlob", query: ["did": account, "cid": file.ref.link],
+                                                maximumBytes: Self.maximumRecordingBytes).body
+        } else {
+            var query = repository(account)
+            query["cid"] = file.ref.link
+            data = try await session.call("com.atproto.space.getBlob", query: query, maximumBytes: Self.maximumRecordingBytes).body
+        }
+        guard PreparedRun.cid(data) == file.ref.link else { throw RunSpaceError.damaged }
+        return data
+    }
+
+    /// Deletes the activity, and first the recording an early build may have stored beside it, so an interrupted
+    /// delete still shows in History and can be repeated.
     public func delete(_ key: String) async throws {
         let account = try await account()
         for collection in [Self.recordingCollection, ActivityRecord.collection] {
@@ -181,10 +259,10 @@ public struct RunSpace: Sendable {
         } catch let error as AtprotoError where Self.isMissing(error) { return nil }
     }
 
-    private func put(_ collection: String, key: String, record: JSONValue, account: String) async throws -> Written {
+    private func put(_ collection: String, key: String, record: JSONValue, account: String) async throws {
         var body = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }.mapValues(JSONValue.string)
         body["record"] = record
-        return try decode(Written.self, from: await session.call("com.atproto.space.putRecord", body: .json(.object(body))))
+        _ = try await session.call("com.atproto.space.putRecord", body: .json(.object(body)))
     }
 
     /// A ring nobody has written to yet has no repo, which means the same as no record.

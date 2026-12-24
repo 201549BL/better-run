@@ -1,6 +1,7 @@
 import SwiftUI
-import Charts
+import CoreLocation
 import RecorderCore
+import RunSpace
 
 struct RunReviewView: View {
     @Bindable var model: RunModel
@@ -16,7 +17,7 @@ struct RunReviewView: View {
                 Text(failure).foregroundStyle(.red)
             }
             if let detail {
-                RunDetailSections(detail: detail)
+                RunPage(activity: detail.activity, track: detail.track.metrics)
             } else if issue == nil {
                 ProgressView("Loading this run…")
             }
@@ -38,6 +39,17 @@ struct RunReviewView: View {
                 Button("Back to run") { dismiss() }
                     .disabled(model.busy)
                     .accessibilityIdentifier("record.review.back")
+            }
+            if let detail {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        RunExportLink(track: detail.track)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel("Run actions")
+                    .accessibilityIdentifier("detail.actions")
+                }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -78,23 +90,34 @@ struct RunReviewView: View {
     }
 }
 
-struct RunDetailSections: View {
-    let detail: RunDetail
-    var savedRecording: SavedRunDetail?
+struct RunExportLink: View {
+    let track: RunTrack
+
+    var body: some View {
+        ShareLink(item: track.exportURL) { Label("Export \(track.formatName)", systemImage: "square.and.arrow.up") }
+            .accessibilityIdentifier("detail.export")
+    }
+}
+
+struct RunHeadlineSection: View {
+    let activity: ActivityRecord
+    let track: TrackMetrics?
     @State private var showExpandedRoute = false
 
     var body: some View {
         Section {
             VStack(alignment: .leading, spacing: 20) {
-                route(detail.metrics)
+                route
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(RunFormatting.date(detail.inspection.run)).font(.subheadline).foregroundStyle(.secondary)
-                    Text("Outdoor run").font(.largeTitle.weight(.heavy)).accessibilityAddTraits(.isHeader)
+                    if let date = activity.dateText {
+                        Text(date).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Text(activity.name).font(.largeTitle.weight(.heavy)).accessibilityAddTraits(.isHeader)
                 }
                 RunMetricRow {
-                    RunMetric(title: "Distance", value: RunFormatting.distance(detail.metrics.summary.distanceMetres))
-                    RunMetric(title: "Avg. pace", value: RunFormatting.pace(detail.metrics.summary.secondsPerKilometre))
-                    RunMetric(title: "Active time", value: RunFormatting.duration(detail.metrics.summary.activeSeconds))
+                    RunMetric(title: "Distance", value: RunFormatting.distance(activity.metres))
+                    RunMetric(title: "Avg. pace", value: RunFormatting.pace(activity.secondsPerKilometre))
+                    RunMetric(title: activity.timeTitle, value: RunFormatting.duration(activity.activeSeconds))
                 }
             }
             .runCard()
@@ -104,59 +127,22 @@ struct RunDetailSections: View {
             .listRowBackground(Color.clear)
             .sheet(isPresented: $showExpandedRoute) { expandedRoute }
         }
-        splits(detail.metrics)
-        heartRate(detail.metrics)
-        paceChart(detail.metrics)
-        elevation(detail.metrics)
-        bestEfforts(detail.metrics.bestEfforts)
-        Section("Recording details") {
-            VStack(alignment: .leading, spacing: 14) {
-                LabeledContent("Elapsed time", value: RunFormatting.duration(detail.metrics.summary.elapsedSeconds))
-                LabeledContent("Estimated moving time", value: RunFormatting.duration(detail.metrics.movement?.movingSeconds))
-                if let movement = detail.metrics.movement {
-                    LabeledContent("Estimated stopped time", value: RunFormatting.duration(movement.stoppedSeconds))
-                    let unknown = max(0, (detail.metrics.summary.activeSeconds ?? 0) - movement.coveredActiveSeconds)
-                    if unknown >= 1 {
-                        LabeledContent("Movement unknown", value: RunFormatting.duration(unknown))
-                    }
-                }
-                LabeledContent("Heart-rate source", value: detail.inspection.run.heartRate.source?.name ?? "GPS only")
-                LabeledContent("GPS coverage", value: detail.metrics.issues.contains(.invalidTiming) ? "Unavailable" : RunFormatting.duration(detail.metrics.gpsCoveredActiveSeconds))
-                Text("Date and time use the run's original local offset. Distance uses the connected route segments above.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            .font(.subheadline)
-            .runCard()
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
-        if !detail.metrics.issues.isEmpty {
-            Section("Coverage and quality") {
-                VStack(alignment: .leading, spacing: 14) {
-                    ForEach(detail.metrics.issues.sorted { $0.rawValue < $1.rawValue }, id: \.self) { metricIssue in
-                        Label(RunFormatting.issue(metricIssue), systemImage: "info.circle")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                .runCard()
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-        }
-        Section {
-            NavigationLink("Raw recording and export") {
-                RawRecordingView(inspection: detail.inspection, savedRecording: savedRecording)
-            }
-            .accessibilityIdentifier("detail.raw")
-            Text("Calculation version \(detail.metrics.source.calculationVersion) · Recording revision \(detail.metrics.source.revision)")
-                .font(.caption).foregroundStyle(.secondary)
-        }
     }
 
-    private func route(_ metrics: RunMetrics) -> some View {
+    /// The record's route is one line. A track also knows where the run was paused or lost GPS.
+    private var coordinates: [[CLLocationCoordinate2D]] {
+        if let segments = track?.routeSegments, !segments.isEmpty {
+            return segments.map { $0.points.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) } }
+        }
+        let route = activity.coordinates
+        return route.count > 1 ? [route] : []
+    }
+
+    private var route: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if metrics.routeSegments.isEmpty {
-                ContentUnavailableView("No supported route", systemImage: "location.slash", description: Text("There aren’t enough connected GPS fixes to draw a route. Raw fixes remain available below."))
+            if coordinates.isEmpty {
+                ContentUnavailableView("No route", systemImage: "location.slash", description: Text("This run doesn’t include a route."))
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Button {
                     showExpandedRoute = true
@@ -171,7 +157,7 @@ struct RunDetailSections: View {
                         .frame(height: 220)
                         .contentShape(Rectangle())
                         .background {
-                            RunRouteMap(segments: metrics.routeSegments, presentation: .preview)
+                            RunRouteMap(coordinates: coordinates, presentation: .preview)
                                 .clipShape(RoundedRectangle(cornerRadius: 12))
                         }
                 }
@@ -186,7 +172,7 @@ struct RunDetailSections: View {
 
     private var expandedRoute: some View {
         NavigationStack {
-            RunRouteMap(segments: detail.metrics.routeSegments)
+            RunRouteMap(coordinates: coordinates, presentation: .explore)
                 .frame(maxHeight: .infinity)
                 .navigationTitle("Route")
                 .navigationBarTitleDisplayMode(.inline)
@@ -197,258 +183,184 @@ struct RunDetailSections: View {
                 }
         }
     }
+}
 
-    private func splits(_ metrics: RunMetrics) -> some View {
-        Section("Splits") {
+/// How long a run's track has been loading. Fast loads finish in `opening`, before any placeholder shows.
+enum RunLoadStage { case opening, waiting, slow, done }
+
+struct RunSplitRow {
+    let title: String
+    var distance = "No distance"
+    var time = "0:00:00"
+    var pace = "0:00 /km"
+    var climb: (text: String, spoken: String)?
+    var gradeAdjustedPace: String?
+    var heartRate: String?
+    var paceFraction: Double?
+
+    /// Splits as the record lists them. These can be any length, including rests with no distance.
+    static func rows(_ laps: some Collection<ActivityRecord.Lap>, track: TrackMetrics? = nil) -> [RunSplitRow] {
+        // Laps that are plain kilometres line up with the track's own splits, which know more about each one.
+        let details = track.map { track in
+            track.splits.count == laps.count && zip(track.splits, laps).allSatisfy { split, lap in
+                abs(split.distanceMetres - (ActivityRecord.number(lap.distance) ?? 0)) <= 10
+            } ? rows(track) : []
+        } ?? []
+        let paces = laps.map { ActivityRecord.pace(metres: ActivityRecord.number($0.distance), seconds: $0.seconds) }
+        let slowest = paces.lazy.compactMap(\.self).max() ?? 0
+        return zip(laps, paces).enumerated().map { index, item in
+            let (lap, pace) = item
+            var row = RunSplitRow(title: title(index + 1), time: RunFormatting.duration(lap.seconds),
+                                  pace: pace.map { RunFormatting.pace($0) } ?? "",
+                                  heartRate: lap.avgHeartRate.map { RunFormatting.bpm(Double($0)) },
+                                  paceFraction: slowest > 0 ? pace.map { $0 / slowest } : nil)
+            if let metres = ActivityRecord.number(lap.distance) { row.distance = RunFormatting.distance(metres) }
+            if let gain = ActivityRecord.number(lap.elevationGain) {
+                row.climb = ("+\(RunFormatting.elevation(gain))", "Climb \(RunFormatting.elevation(gain))")
+            }
+            if !details.isEmpty {
+                row.climb = details[index].climb ?? row.climb
+                row.gradeAdjustedPace = details[index].gradeAdjustedPace
+            }
+            return row
+        }
+    }
+
+    /// Kilometre splits worked out from a track, or none if it measured no distance.
+    static func rows(_ track: TrackMetrics) -> [RunSplitRow] {
+        guard track.splits.contains(where: { $0.distanceMetres > 0 }) else { return [] }
+        let slowest = track.splits.compactMap(\.secondsPerKilometre).max() ?? 0
+        return track.splits.map { split in
+            let elevation = track.elevation?.splits[split.ordinal]
+            return RunSplitRow(
+                title: title(split.ordinal),
+                distance: split.distanceMetres > 0 ? RunFormatting.distance(split.distanceMetres) : "No distance",
+                time: RunFormatting.duration(split.activeSeconds),
+                pace: split.secondsPerKilometre.map { RunFormatting.pace($0) } ?? "",
+                climb: elevation.map {
+                    let gain = RunFormatting.elevation($0.gainMetres), loss = RunFormatting.elevation($0.lossMetres)
+                    return ("+\(gain) / −\(loss)", "Estimated climb \(gain), descent \(loss)")
+                },
+                gradeAdjustedPace: elevation?.gradeAdjustedPace.map { RunFormatting.pace($0.secondsPerKilometre) },
+                heartRate: track.splitHeartRates[split.ordinal].map { RunFormatting.bpm($0.averageBPM) },
+                paceFraction: slowest > 0 ? split.secondsPerKilometre.map { $0 / slowest } : nil)
+        }
+    }
+
+    /// The rows a track of this run should give, sized like the real ones. Only their titles and distances are meant to be read.
+    static func placeholders(_ activity: ActivityRecord) -> [RunSplitRow] {
+        // Any app can write any distance.
+        guard let metres = activity.metres, metres > 0, metres < 1_000_000 else { return [] }
+        let whole = Int(metres / 1_000), rest = metres - Double(whole) * 1_000
+        let distances = Array(repeating: 1_000.0, count: whole) + (rest > 0 ? [rest] : [])
+        let hasElevation = activity.elevationGain != nil
+        return distances.enumerated().map { index, metres in
+            RunSplitRow(title: title(index + 1), distance: RunFormatting.distance(metres),
+                        climb: hasElevation ? ("+00 m / −00 m", "") : nil, gradeAdjustedPace: hasElevation ? "0:00 /km" : nil,
+                        heartRate: activity.metrics?.avgHeartRate == nil ? nil : "000 bpm", paceFraction: 0)
+        }
+    }
+
+    private static func title(_ ordinal: Int) -> String { "Split \(ordinal)" }
+}
+
+struct RunSplitsSection: View {
+    let rows: [RunSplitRow]
+    var stage = RunLoadStage.done
+    var note: String?
+
+    var body: some View {
+        Section {
             VStack(alignment: .leading, spacing: 14) {
-                if metrics.splits.isEmpty {
-                    Text("Splits are unavailable for this timing evidence.").foregroundStyle(.secondary)
-                } else {
-                    HStack {
-                        Text("Split")
-                        Spacer()
-                        Text("Active time")
-                    }.font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Text("Split")
+                    Spacer()
+                    Text("Time")
+                }.font(.caption).foregroundStyle(.secondary)
+                ForEach(rows.indices, id: \.self) { index in
+                    row(rows[index])
+                    if index != rows.indices.last { Divider() }
                 }
-                ForEach(metrics.splits.indices, id: \.self) { index in
-                    let split = metrics.splits[index]
-                    VStack(alignment: .leading, spacing: 5) {
-                        HStack {
-                            Text(splitTitle(split)).font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(RunFormatting.duration(split.activeSeconds)).monospacedDigit()
-                        }
-                        HStack {
-                            Text(RunFormatting.distance(split.distanceMetres))
-                            Spacer()
-                            Text(RunFormatting.pace(split.secondsPerKilometre)).fontWeight(.semibold).foregroundStyle(.primary)
-                        }.font(.subheadline).foregroundStyle(.secondary)
-                        if let elevation = metrics.elevation?.splits[split.ordinal] {
-                            Label("+\(RunFormatting.elevation(elevation.gainMetres)) / −\(RunFormatting.elevation(elevation.lossMetres))",
-                                  systemImage: "mountain.2")
-                                .font(.caption).foregroundStyle(.secondary)
-                                .accessibilityLabel("Estimated climb \(RunFormatting.elevation(elevation.gainMetres)), descent \(RunFormatting.elevation(elevation.lossMetres))")
-                            if let gap = elevation.gradeAdjustedPace {
-                                LabeledContent("Grade-adjusted pace", value: RunFormatting.pace(gap.secondsPerKilometre))
-                                    .font(.subheadline)
-                            }
-                        }
-                        if let heartRate = metrics.splitHeartRates[split.ordinal] {
-                            LabeledContent("Average heart rate", value: RunFormatting.bpm(heartRate.averageBPM))
-                                .font(.subheadline)
-                            Text("Heart-rate coverage \(coverage(heartRate.coveredActiveSeconds, of: split.activeSeconds))")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        if let pace = split.secondsPerKilometre,
-                           let slowest = metrics.splits.compactMap(\.secondsPerKilometre).max(), slowest > 0 {
-                            ProgressView(value: pace, total: slowest)
-                                .tint(RunStyle.accent)
-                                .padding(.vertical, 4)
-                                .accessibilityHidden(true)
-                        }
-                        if split.unlocatedActiveSeconds > 0 {
-                            Text("\(RunFormatting.duration(split.unlocatedActiveSeconds)) without supported GPS distance")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    if index != metrics.splits.indices.last { Divider() }
-                }
-                Text("Split times include stationary time and GPS gaps. Missing distance is not estimated.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
             }
             .runCard()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("detail.splits")
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
-        }
-    }
-
-    private func heartRate(_ metrics: RunMetrics) -> some View {
-        Section("Heart rate") {
-            VStack(alignment: .leading, spacing: 14) {
-                RunMetricRow {
-                    RunMetric(title: "Average", value: RunFormatting.bpm(metrics.heartRate.averageBPM))
-                    RunMetric(title: "Maximum", value: RunFormatting.bpm(metrics.heartRate.maximumBPM))
-                }
-                LabeledContent("Active-time coverage", value: metrics.issues.contains(.invalidTiming) ? "Unavailable"
-                    : coverage(metrics.heartRate.coveredActiveSeconds, of: metrics.heartRate.activeSeconds)).font(.subheadline)
-                if metrics.heartRate.spans.isEmpty {
-                    Text("No supported heart-rate duration. Missing data is not zero BPM.").foregroundStyle(.secondary)
-                } else {
-                    Chart {
-                        ForEach(metrics.heartRate.spans.indices, id: \.self) { index in
-                            let span = metrics.heartRate.spans[index]
-                            RuleMark(xStart: .value("Start active seconds", span.startActiveSeconds),
-                                     xEnd: .value("End active seconds", span.endActiveSeconds), y: .value("BPM", span.bpm))
-                                .lineStyle(StrokeStyle(lineWidth: 3))
-                                .foregroundStyle(span.provenance == .bluetoothPhoneReceipt ? RunStyle.accent : Color.teal)
-                        }
-                    }
-                    .chartXScale(domain: 0...max(1, metrics.heartRate.activeSeconds))
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .chartXAxisLabel("Active seconds")
-                    .chartYAxisLabel("BPM")
-                    .frame(height: 200)
-                    .accessibilityLabel("Supported heart-rate spans. Gaps have no coverage.")
-                    Text("Each line covers only its supported interval. Bluetooth uses phone receipt time. Legacy HealthKit intervals retain their declared times.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
+        } header: {
+            HStack {
+                Text("Splits")
+                Spacer()
+                if stage == .slow { Text("Still downloading…").font(.caption) }
             }
-            .runCard()
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("detail.heartRate")
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stage == .done ? "Splits" : "Splits, loading")
+            .accessibilityAddTraits(.isHeader)
         }
     }
 
-    private func paceChart(_ metrics: RunMetrics) -> some View {
-        Section("Pace") {
-            VStack(alignment: .leading, spacing: 14) {
-                RunMetricRow {
-                    RunMetric(title: "Average pace", value: RunFormatting.pace(metrics.summary.secondsPerKilometre))
-                    RunMetric(title: "Grade-adjusted", value: RunFormatting.pace(metrics.elevation?.change.gradeAdjustedPace?.secondsPerKilometre))
-                }
-                if metrics.paceSpans.isEmpty {
-                    Text("There isn’t enough reliable GPS movement for a pace chart.").foregroundStyle(.secondary)
-                } else {
-                    Chart {
-                        ForEach(metrics.paceSpans, id: \.startActiveSeconds) { span in
-                            RuleMark(xStart: .value("Start active seconds", span.startActiveSeconds),
-                                     xEnd: .value("End active seconds", span.endActiveSeconds),
-                                     y: .value("Pace", -span.secondsPerKilometre))
-                                .foregroundStyle(RunStyle.accent)
-                                .lineStyle(StrokeStyle(lineWidth: 3))
-                        }
-                    }
-                    .chartXScale(domain: 0...max(1, metrics.summary.activeSeconds ?? 0),
-                                 range: .plotDimension(endPadding: 20))
-                    .chartYScale(domain: paceScale(metrics.paceSpans))
-                    .chartYAxis {
-                        AxisMarks { mark in
-                            AxisGridLine()
-                            AxisValueLabel {
-                                if let seconds = mark.as(Double.self) {
-                                    Text(RunFormatting.pace(-seconds, includeUnit: false)).frame(width: 42, alignment: .leading)
-                                }
-                            }
-                        }
-                    }
-                    .chartXAxisLabel("Active seconds")
-                    .chartYAxisLabel("Min/km")
-                    .frame(height: 200)
-                    .accessibilityLabel("Pace over active time. Faster pace is higher on the chart.")
-                    Text("Compare with elevation at the same time. Pace uses about 30 seconds of connected GPS data per line.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Text("Grade-adjusted pace estimates equivalent flat-ground pace. It needs reliable elevation for at least 90% of active time.")
+    private func row(_ split: RunSplitRow) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(split.title).font(.subheadline.weight(.semibold))
+                Spacer()
+                value(split.time).monospacedDigit()
+            }
+            HStack {
+                Text(split.distance)
+                Spacer()
+                value(split.pace).fontWeight(.semibold).foregroundStyle(.primary)
+            }.font(.subheadline).foregroundStyle(.secondary)
+            if let climb = split.climb {
+                Label { value(climb.text) } icon: { Image(systemName: "mountain.2") }
                     .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityLabel(climb.spoken)
+                    .accessibilityHidden(stage != .done)
             }
-            .runCard()
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("detail.pace")
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        }
-    }
-
-    private func bestEfforts(_ efforts: [RunBestEffort]) -> some View {
-        Section("Best efforts in this run") {
-            if efforts.isEmpty {
-                Text("No continuous GPS stretch reached a benchmark distance.").foregroundStyle(.secondary)
-            } else {
-                ForEach(efforts, id: \.benchmark) { effort in
-                    LabeledContent(RunFormatting.benchmark(effort.benchmark), value: RunFormatting.duration(effort.elapsedSeconds))
-                }
-                Text("Fastest continuous stretches by elapsed time, including stops. Pauses and GPS gaps break a stretch.")
-                    .font(.caption).foregroundStyle(.secondary)
+            if let pace = split.gradeAdjustedPace {
+                LabeledContent("Grade-adjusted pace") { value(pace) }.font(.subheadline)
+            }
+            if let heartRate = split.heartRate {
+                LabeledContent("Average heart rate") { value(heartRate) }.font(.subheadline)
+            }
+            if let fraction = split.paceFraction {
+                ProgressView(value: fraction)
+                    .tint(stage == .done ? RunStyle.accent : .clear)
+                    .padding(.vertical, 4)
+                    .accessibilityHidden(true)
             }
         }
-        .accessibilityIdentifier("detail.bestEfforts")
     }
 
-    private func paceScale(_ spans: [RunPaceSpan]) -> ClosedRange<Double> {
-        let paces = spans.lazy.map(\.secondsPerKilometre)
-        guard let fastest = paces.min(), let slowest = paces.max() else { return -600 ... -300 }
-        let padding = max(15, (90 - (slowest - fastest)) / 2)
-        // Chart coordinates are negated so faster paces appear higher.
-        return -(slowest + padding) ... -max(0, fastest - padding)
-    }
-
-    private func elevation(_ metrics: RunMetrics) -> some View {
-        Section("Elevation") {
-            VStack(alignment: .leading, spacing: 14) {
-                if let elevation = metrics.elevation {
-                    RunMetricRow {
-                        RunMetric(title: "Climbed", value: RunFormatting.elevation(elevation.change.gainMetres))
-                        RunMetric(title: "Descended", value: RunFormatting.elevation(elevation.change.lossMetres))
-                    }
-                    LabeledContent("Active-time coverage",
-                                   value: coverage(elevation.change.coveredActiveSeconds, of: metrics.summary.activeSeconds ?? 0))
-                        .font(.subheadline)
-                    Chart {
-                        ForEach(elevation.segments.indices, id: \.self) { index in
-                            ForEach(elevation.segments[index], id: \.activeSeconds) { point in
-                                LineMark(x: .value("Active seconds", point.activeSeconds),
-                                         y: .value("Elevation", point.altitudeMetres),
-                                         series: .value("Segment", index))
-                                    .foregroundStyle(RunStyle.accent)
-                            }
-                        }
-                    }
-                    .chartXScale(domain: 0...max(1, metrics.summary.activeSeconds ?? 0),
-                                 range: .plotDimension(endPadding: 20))
-                    .chartYScale(domain: elevationScale(elevation))
-                    .chartYAxis {
-                        AxisMarks { mark in
-                            AxisGridLine()
-                            AxisValueLabel {
-                                if let metres = mark.as(Double.self) {
-                                    Text(metres.formatted(.number.precision(.fractionLength(0)))).frame(width: 42, alignment: .leading)
-                                }
-                            }
-                        }
-                    }
-                    .chartXAxisLabel("Active seconds")
-                    .chartYAxisLabel("Metres")
-                    .frame(height: 200)
-                    .accessibilityLabel("Estimated elevation over active time")
-                    .accessibilityIdentifier("detail.elevationChart")
-                    Text("Estimates use smoothed GPS altitude. Small changes can fall below the accuracy of the recording.")
-                        .font(.caption).foregroundStyle(.secondary)
-                } else {
-                    Text("There isn’t enough reliable elevation data for this run.").foregroundStyle(.secondary)
-                }
-            }
-            .runCard()
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("detail.elevation")
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
+    @ViewBuilder private func value(_ text: String) -> some View {
+        if stage == .done {
+            Text(text)
+        } else {
+            LoadingValue(text: text).opacity(stage == .opening ? 0 : 1)
         }
     }
+}
 
-    private func elevationScale(_ elevation: RunElevation) -> ClosedRange<Double> {
-        let altitudes = elevation.segments.lazy.joined().map(\.altitudeMetres)
-        guard let lowest = altitudes.min(), let highest = altitudes.max() else { return 0...40 }
-        let span = highest - lowest
-        let padding = max(span * 0.1, (40 - span) / 2)
-        let lower = ((lowest - padding) / 5).rounded(.down) * 5
-        let upper = ((highest + padding) / 5).rounded(.up) * 5
-        return lower...upper
-    }
+private struct Pulse: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private func coverage(_ covered: Double, of active: Double) -> String {
-        guard active > 0 else { return "Unavailable" }
-        return String(format: "%.0f%%", min(100, covered / active * 100)) + " · "
-            + RunFormatting.duration(covered) + " of " + RunFormatting.duration(active)
+    func body(content: Content) -> some View {
+        content
+            .phaseAnimator(reduceMotion ? [1] : [1, 0.45]) { bar, opacity in
+                bar.opacity(opacity)
+            } animation: { _ in .easeInOut(duration: 0.8) }
+            .accessibilityHidden(true)
     }
-    private func splitTitle(_ split: RunSplit) -> String {
-        switch split.kind {
-        case .kilometre: "Kilometre \(split.ordinal)"
-        case .partial: "Final partial kilometre"
-        case .timeOnly: "Time without measured distance"
-        }
-    }
+}
+
+/// A gently pulsing bar the size of the text it stands in for.
+struct LoadingValue: View {
+    let text: String
+
+    var body: some View { Text(text).redacted(reason: .placeholder).modifier(Pulse()) }
+}
+
+struct LoadingChart: View {
+    var body: some View { RoundedRectangle(cornerRadius: 8).fill(.quaternary.opacity(0.4)).modifier(Pulse()) }
 }

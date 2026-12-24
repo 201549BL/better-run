@@ -11,7 +11,7 @@ Rune is the default mobile build for Better Run. The iPhone app embeds Rune in i
 - **Record.** Pick your heart-rate belt, wait for GPS, and tap **Start**. If the belt isn't working, you can run with GPS only. Losing GPS doesn't stop the clock.
 - **Recover.** If the app is interrupted mid-run, you can resume, keep what was recorded, or discard it.
 - **Save.** A finished run waits on the phone until the backup is confirmed. If you're offline, it tries again later.
-- **Review.** **History** shows each run's route, kilometre splits, pace, and heart rate. Open a saved run to download its recording or remove it from your account.
+- **Review.** **History** shows each run's route, kilometre splits, pace, and heart rate. Runs that other apps saved to your account appear too. Open a run to export its track file, or to remove it from your private runs.
 - **Account.** Sign in with a Bluesky or other AT Protocol account. Your runs are stored in that account, not on a Better Run server.
 
 ## Status

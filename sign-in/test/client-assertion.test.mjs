@@ -85,6 +85,7 @@ test("the client metadata describes a confidential client and never the private 
   assert.equal(metadata.jwks.keys[0].kid, await thumbprint(client.publicKey));
   assert.equal("d" in metadata.jwks.keys[0], false);
   assert.match(metadata.scope, /space:space\.for-my\.ring\?skey=private&/);
+  assert.ok(metadata.scope.split(" ").includes("blob:application/vnd.ant.fit"));
 });
 
 test("a device gets a 60-second assertion signed by the client key and bound to its own key", async (context) => {

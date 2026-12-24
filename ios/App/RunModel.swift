@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import UIKit
 import RecorderCore
+import RunSpace
 import SQLiteRecordingStore
 
 struct RunRevision: Hashable {
@@ -25,9 +26,11 @@ struct SavedRunSummary: Sendable {
     let bestEfforts: [RunBestEffort]
 }
 
+/// A finished run as it will be saved: the record and its track file, read back from the file's own bytes.
 struct RunDetail: Sendable {
-    let inspection: RecordingInspection
-    let metrics: RunMetrics
+    let source: RunMetricsSource
+    let activity: ActivityRecord
+    let track: RunTrack
 }
 
 @MainActor @Observable
@@ -252,7 +255,7 @@ final class RunModel {
         let inspection = try await recorder.inspect(id)
         try Task.checkCancellation()
         let revision = RunRevision(inspection.run)
-        if let previous, revision.matches(previous.metrics.source) { return previous }
+        if let previous, revision.matches(previous.source) { return previous }
         let metrics: RunMetrics
         if let currentMetrics, revision.matches(currentMetrics.source) {
             metrics = currentMetrics
@@ -266,7 +269,10 @@ final class RunModel {
             summaries[id] = SavedRunSummary(source: metrics.source, summary: metrics.summary, bestEfforts: metrics.bestEfforts)
             summaryIssues[id] = nil
         }
-        return RunDetail(inspection: inspection, metrics: metrics)
+        return try await Task.detached(priority: .userInitiated) {
+            let document = try RunDocument(inspection, metrics: metrics)
+            return RunDetail(source: metrics.source, activity: document.activity, track: try RunTrack(RunFile(document.file)))
+        }.value
     }
 
     func retryResults() {

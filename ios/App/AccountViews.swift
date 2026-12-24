@@ -3,6 +3,7 @@ import MapKit
 import RecorderCore
 import RunSpace
 import SwiftUI
+import TrackFiles
 
 struct HistoryView: View {
     let model: AccountModel
@@ -65,6 +66,10 @@ struct HistoryView: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("history.run.\(run.key)")
                 }
+                if model.missesPublicRuns {
+                    Text("Your public activities couldn’t be loaded. Pull down to try again.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 if model.historyCursor != nil {
                     Button("Load more runs") { Task { await model.loadMoreHistory() } }
                         .disabled(model.loadingHistory)
@@ -81,27 +86,13 @@ struct HistoryView: View {
 
 }
 
-private extension ActivityRecord {
-    var name: String {
-        if let title, !title.isEmpty { return title }
-        return sport == "run" ? "Outdoor run" : sport.replacingOccurrences(of: "_", with: " ").capitalized
-    }
-
-    var metres: Double? { distance.flatMap(Double.init) }
-    var activeSeconds: Double? { (movingTime ?? elapsedTime).map(Double.init) }
-    var secondsPerKilometre: Double? {
-        guard let metres, let activeSeconds, metres > 0 else { return nil }
-        return activeSeconds / metres * 1_000
-    }
-}
-
 private struct HistoryActivity: View {
     let activity: ActivityRecord
     private let route: [CLLocationCoordinate2D]
 
     init(activity: ActivityRecord) {
         self.activity = activity
-        route = activity.route.map { .init(latitude: $0.latitude, longitude: $0.longitude) }.filter(CLLocationCoordinate2DIsValid)
+        route = activity.coordinates
     }
 
     var body: some View {
@@ -111,7 +102,7 @@ private struct HistoryActivity: View {
                     .frame(height: 190)
                     .accessibilityIdentifier("history.route")
             } else {
-                Label("No recorded route", systemImage: "location.slash")
+                Label("No route", systemImage: "location.slash")
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 64)
                     .background(RunStyle.routeSurface)
@@ -135,8 +126,8 @@ private struct HistoryActivity: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(activity.name).font(.title3.bold())
-                    if let start = activity.start {
-                        Text(start, format: .dateTime.month().day().year().hour().minute())
+                    if let date = activity.dateText {
+                        Text(date)
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
@@ -148,7 +139,7 @@ private struct HistoryActivity: View {
             RunMetricRow {
                 RunMetric(title: "Distance", value: RunFormatting.distance(activity.metres))
                 RunMetric(title: "Avg. pace", value: RunFormatting.pace(activity.secondsPerKilometre))
-                RunMetric(title: "Active time", value: RunFormatting.duration(activity.activeSeconds))
+                RunMetric(title: activity.timeTitle, value: RunFormatting.duration(activity.activeSeconds))
             }
         }
         .padding(16)
@@ -242,9 +233,10 @@ struct SavedRunView: View {
     let run: RunSpace.Run
     let account: String?
     @Environment(\.dismiss) private var dismiss
-    @State private var loaded: SavedRunDetail?
+    @State private var loaded: RunTrack?
     @State private var finished = false
-    @State private var issue: String?
+    @State private var stage = RunLoadStage.opening
+    @State private var failure: RunLoadFailure?
     @State private var attempt = 0
     @State private var confirmingDelete = false
     @State private var deleting = false
@@ -265,21 +257,8 @@ struct SavedRunView: View {
                         }
                     }
                 }
-                if let loaded {
-                    RunDetailSections(detail: loaded.detail, savedRecording: loaded)
-                } else {
-                    summarySection
-                    if let issue {
-                        Section {
-                            Text(issue).foregroundStyle(.secondary)
-                            Button("Retry details") { attempt += 1 }
-                        }
-                    } else if finished {
-                        Text("This run was saved by another app, so it has no Better Run recording.").foregroundStyle(.secondary)
-                    } else {
-                        ProgressView("Loading this run…")
-                    }
-                }
+                RunPage(activity: run.activity, track: loaded?.metrics,
+                        stage: expectsTrack && failure == nil ? stage : .done, failure: failure)
             } else {
                 Text("Sign in to see this run.")
             }
@@ -291,10 +270,14 @@ struct SavedRunView: View {
         .navigationTitle("Activity")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if signedIn {
+            // Better Run only reads public records, so there may be nothing to do with one.
+            if signedIn, loaded != nil || !run.isPublic {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button("Delete run", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                        if let loaded { RunExportLink(track: loaded) }
+                        if !run.isPublic {
+                            Button("Delete run", systemImage: "trash", role: .destructive) { confirmingDelete = true }
+                        }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
@@ -307,31 +290,40 @@ struct SavedRunView: View {
             Button("Delete run", role: .destructive) { Task { await delete() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently removes the run and its recording from your account and this iPhone.")
+            Text("This permanently removes the run and its track from your private runs and this iPhone.")
         }
         .task(id: attempt) { await load() }
+        .task(id: attempt) { await trackLoading() }
     }
 
-    private var summarySection: some View {
-        Section {
-            RunMetricRow {
-                RunMetric(title: "Distance", value: RunFormatting.distance(run.activity.metres))
-                RunMetric(title: "Active time", value: RunFormatting.duration(run.activity.activeSeconds))
-                RunMetric(title: "Average pace", value: RunFormatting.pace(run.activity.secondsPerKilometre))
+    /// A track that hasn't arrived yet. Runs without one are complete already.
+    private var expectsTrack: Bool { run.hasTrack && !finished }
+
+    private func load() async {
+        guard signedIn, expectsTrack else { return }
+        failure = nil
+        do {
+            let result = try await model.track(for: run)
+            withAnimation(.easeOut(duration: 0.25)) {
+                loaded = result
+                finished = true
             }
-        } header: {
-            if let start = run.activity.start { Text(start, format: .dateTime.month().day().hour().minute()) }
+        } catch is CancellationError {
+        } catch let error as TrackFileError {
+            failure = RunLoadFailure(message: AccountModel.message(for: error), retry: nil)
+        } catch {
+            failure = RunLoadFailure(message: AccountModel.message(for: error)) { attempt += 1 }
         }
     }
 
-    private func load() async {
-        guard signedIn, !finished else { return }
-        issue = nil
-        do {
-            loaded = try await model.recordingDetail(run.key)
-            finished = true
-        } catch is CancellationError {
-        } catch { issue = AccountModel.message(for: error) }
+    /// Shows placeholders only if the track isn't there almost at once, and says so if it takes a while.
+    private func trackLoading() async {
+        guard expectsTrack else { return }
+        stage = .opening
+        for (delay, next) in [(Duration.milliseconds(250), RunLoadStage.waiting), (.seconds(4), .slow)] {
+            do { try await Task.sleep(for: delay) } catch { return }
+            withAnimation(.easeOut(duration: 0.2)) { stage = next }
+        }
     }
 
     private func delete() async {

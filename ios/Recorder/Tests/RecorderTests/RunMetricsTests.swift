@@ -45,6 +45,8 @@ import Testing
         let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 200, gps: gps))
         let elevation = try #require(metrics.elevation)
         #expect(elevation.segments.count == 1)
+        #expect(elevation.segments[0].first?.metresAlong == 0)
+        #expect(abs((elevation.segments[0].last?.metresAlong ?? 0) - (metrics.summary.distanceMetres ?? -1)) < 0.001)
         #expect(abs(elevation.change.gainMetres - 60) <= 6)
         #expect(abs(elevation.change.lossMetres - 60) <= 6)
         #expect(elevation.change.coveredActiveSeconds == 200)
@@ -53,6 +55,65 @@ import Testing
         #expect(first.gainMetres > first.lossMetres)
         #expect(last.gainMetres == 0 && last.lossMetres > 0)
         #expect(abs(first.lossMetres + last.lossMetres - elevation.change.lossMetres) < 0.000001)
+    }
+
+    @Test func aGentleClimbKeepsItsFullHeight() throws {
+        // 1 m up for every 60 m along: each step is smaller than the 3 m altitude error.
+        let gps: [GPSObservation] = (0...160).map { step in
+            let climbed = Double(min(step, 160 - step)) / 2
+            return f.elevationFix(Double(step * 10), metres: Double(step * 30), altitude: 100 + climbed)
+        }
+        let change = try #require(RunMetricsCalculator.calculate(f.inspection(duration: 1600, gps: gps)).elevation?.change)
+        #expect(abs(change.gainMetres - 40) <= 1 && abs(change.lossMetres - 40) <= 1)
+    }
+
+    @Test func altitudeNoiseOnTheFlatIsNotClimbing() throws {
+        let noise = [0, 1.4, -1.2, 0.8]
+        let gps: [GPSObservation] = (0...160).map { step in
+            f.elevationFix(Double(step * 10), metres: Double(step * 30), altitude: 100 + noise[step % 4])
+        }
+        let change = try #require(RunMetricsCalculator.calculate(f.inspection(duration: 1600, gps: gps)).elevation?.change)
+        #expect(change.gainMetres == 0 && change.lossMetres == 0)
+    }
+
+    @Test func aRecordingsTrackGivesTheSameRun() throws {
+        let steps = (0...60).filter { !(20...24).contains($0) }
+        let gps: [GPSObservation] = steps.map { step in
+            f.elevationFix(Double(step * 10), metres: Double(step * 30), altitude: Double(100 + step))
+        }
+        let hr: [HRObservation] = (0...600).map { second in f.packet(Double(second), UInt8(140 + second / 100)) }
+        let metrics = RunMetricsCalculator.calculate(f.inspection(intervals: [f.interval(0, 300), f.interval(400, 600)], gps: gps, hr: hr))
+        let track = try #require(metrics.track)
+        let drawn = TrackMetrics(track)
+        #expect(track.periods == [.init(start: 0, end: 300), .init(start: 400, end: 600)])
+        #expect(drawn.activeSeconds == metrics.summary.activeSeconds)
+        #expect(drawn.routeSegments.map(\.points) == metrics.routeSegments.map(\.points))
+        #expect(drawn.splits.count == metrics.splits.count)
+        for (drawn, original) in zip(drawn.splits, metrics.splits) {
+            #expect(abs(drawn.distanceMetres - original.distanceMetres) < 0.001 && abs(drawn.activeSeconds - original.activeSeconds) < 0.001)
+        }
+        #expect(drawn.bestEfforts.map(\.benchmark) == metrics.bestEfforts.map(\.benchmark))
+        #expect(abs((drawn.splitHeartRates[1]?.averageBPM ?? 0) - (metrics.splitHeartRates[1]?.averageBPM ?? 1)) < 1)
+    }
+
+    @Test func aTreadmillRunUsesItsOwnDistance() {
+        let track = Track(startedAt: f.date(0), periods: [], samples: (0...100).map { step -> Track.Sample in
+            Track.Sample(seconds: Double(step * 4), distanceMetres: Double(step * 12), heartRate: 150)
+        })
+        let drawn = TrackMetrics(track)
+        #expect(drawn.routeSegments.isEmpty)
+        #expect(drawn.splits.map { $0.distanceMetres.rounded() } == [1000, 200])
+        #expect(drawn.heartRateSpans.count == 1)
+    }
+
+    @Test func impossibleTrackValuesAreSkipped() {
+        let drawn = TrackMetrics(Track(startedAt: f.date(0), periods: [.init(start: 5, end: 1), .init(start: .nan, end: 4)], samples: [
+            .init(seconds: .infinity, distanceMetres: 1), .init(seconds: 0, distanceMetres: 50, heartRate: .nan),
+            .init(seconds: 1, distanceMetres: 10), .init(seconds: 1, distanceMetres: 1e12), .init(seconds: 2, distanceMetres: .infinity),
+            .init(seconds: 3, altitudeMetres: .nan, distanceMetres: 14),
+        ]))
+        #expect(drawn.splits.reduce(0) { $0 + $1.distanceMetres } < 20)
+        #expect(TrackMetrics(Track(startedAt: f.date(0), periods: [], samples: [])).splits.isEmpty)
     }
 
     @Test func elevationKeepsPausesAndUnreliableFixesOutOfClimbTotals() throws {

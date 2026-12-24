@@ -4,27 +4,28 @@ import Foundation
 import Observation
 import RecorderCore
 import RunSpace
+import TrackFiles
 import UIKit
 
-nonisolated final class SavedRunDetail: Sendable {
-    let detail: RunDetail
+/// A run's track, ready to draw and to share. Every run opens through this, whichever app saved it.
+nonisolated final class RunTrack: Sendable {
+    let metrics: TrackMetrics
+    /// The track as a file for other apps. It is removed when this is released.
     let exportURL: URL
+    let formatName: String
 
-    /// Reads a downloaded recording and keeps it as a file to share until this is released.
-    init(recording: Data) throws {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        let inspection = try decoder.decode(RecordingInspection.self, from: recording)
-        detail = RunDetail(inspection: inspection, metrics: RunMetricsCalculator.calculate(inspection))
+    init(_ file: RunFile) throws {
+        metrics = TrackMetrics(file.track)
+        formatName = "." + file.format.rawValue
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        exportURL = folder.appendingPathComponent("BetterRun-\(inspection.run.id.value.uuidString.lowercased()).json")
-        try recording.write(to: exportURL)
+        let name = file.track.startedAt.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits)",
+                                                           locale: Locale(identifier: "en_US_POSIX"), timeZone: .current, calendar: Calendar(identifier: .gregorian)))
+        exportURL = folder.appendingPathComponent("Run \(name)\(formatName)")
+        try file.data.write(to: exportURL, options: .completeFileProtectionUnlessOpen)
     }
 
-    deinit {
-        try? FileManager.default.removeItem(at: exportURL.deletingLastPathComponent())
-    }
+    deinit { try? FileManager.default.removeItem(at: exportURL.deletingLastPathComponent()) }
 }
 
 /// The runner's AT Protocol account, this iPhone's copies of its runs, and the history it holds.
@@ -41,7 +42,9 @@ final class AccountModel {
     private(set) var runIssues: [RunID: String] = [:]
     private(set) var unassigned: [RunRecord] = []
     private(set) var history: [RunSpace.Run] = []
-    private(set) var historyCursor: String?
+    /// The history is complete for the ring, but the runner's public records couldn't be read.
+    private(set) var missesPublicRuns = false
+    private(set) var historyCursor: RunSpace.Cursor?
     private(set) var historyLoaded = false
     private(set) var loadingHistory = false
     private(set) var accountBusy = false
@@ -68,6 +71,8 @@ final class AccountModel {
     private var finishedRunIDs: Set<RunID> = []
     private var historyRefreshPending = false
     private var historyRevision = 0
+    /// Every record read so far. `history` shows each workout among them once.
+    @ObservationIgnored private var records: [RunSpace.Run] = []
 
     init() {
         var configured = Bundle.main.object(forInfoDictionaryKey: "BetterRunBackendURL") as? String
@@ -269,7 +274,7 @@ final class AccountModel {
         await loadHistory(account, cursor: historyCursor)
     }
 
-    private func loadHistory(_ requested: String, cursor: String?) async {
+    private func loadHistory(_ requested: String, cursor: RunSpace.Cursor?) async {
         guard let space else { return }
         let revision = historyRevision
         loadingHistory = true
@@ -285,15 +290,12 @@ final class AccountModel {
         }
         // Show this iPhone's copies until the account answers, or instead of it when offline.
         if history.isEmpty, let copies = try? await queue?.savedCopies(account: requested),
-           account == requested, historyRevision == revision { history = copies }
+           account == requested, historyRevision == revision { show(copies) }
         do {
             let page = try await space.list(after: cursor)
             guard account == requested, historyRevision == revision else { return }
-            if cursor == nil { history = page.runs }
-            else {
-                let seen = Set(history.map(\.key))
-                history += page.runs.filter { !seen.contains($0.key) }
-            }
+            show(cursor == nil ? page.runs : records + page.runs)
+            missesPublicRuns = page.missesPublicRuns || (cursor != nil && missesPublicRuns)
             historyCursor = page.cursor
             historyLoaded = true
         } catch {
@@ -303,17 +305,20 @@ final class AccountModel {
         }
     }
 
-    /// Returns nil for a run another app saved, which has no Better Run recording.
-    func recordingDetail(_ key: String) async throws -> SavedRunDetail? {
+    /// The run's track, from this iPhone's copy if it has one. Nil if no app saved a track with the run.
+    func track(for run: RunSpace.Run) async throws -> RunTrack? {
         guard let space, let requested = account else { throw AtprotoError.signedOut }
         do {
-            var copy = try? await queue?.recording(key, account: requested)
-            if copy == nil { copy = try await space.recording(key) }
-            guard let recording = copy else { return nil }
-            let saved = try await Task.detached(priority: .userInitiated) { try SavedRunDetail(recording: recording) }.value
+            var file: RunFile?
+            for key in [run.key] + run.copies.map(\.key) where file == nil {
+                file = try? await queue?.file(for: key, account: requested)
+            }
+            if file == nil { file = try await space.file(for: run) }
+            guard let file else { return nil }
+            let track = try await Task.detached(priority: .userInitiated) { try RunTrack(file) }.value
             try Task.checkCancellation()
             guard account == requested else { throw CancellationError() }
-            return saved
+            return track
         } catch { expireSessionIfNeeded(error, account: requested); throw error }
     }
 
@@ -334,12 +339,18 @@ final class AccountModel {
         guard account == requested else { return }
         // A page requested before the delete can still contain this run.
         historyRevision += 1
-        history.removeAll { $0.key == key }
+        show(records.filter { $0.key != key || $0.isPublic })
         if loadingHistory { historyRefreshPending = true }
     }
 
+    private func show(_ runs: [RunSpace.Run]) {
+        records = runs
+        history = RunSpace.merged(runs)
+    }
+
     private func resetHistory() {
-        history = []
+        show([])
+        missesPublicRuns = false
         historyCursor = nil
         historyIssue = nil
         historyLoaded = false
@@ -358,7 +369,8 @@ final class AccountModel {
         case AtprotoError.rejected(status: 403, _): "Better Run isn’t allowed to store runs in this account. Sign out, then sign in again."
         case AtprotoError.rejected(status: 413, _): "This recording is larger than your account’s server accepts. It’s still on this iPhone."
         case RunSpaceError.conflict: "This run has different data in your account. Its recording is still on this iPhone."
-        case RunSpaceError.damaged: "Better Run could not verify this recording."
+        case RunSpaceError.damaged: "Better Run could not verify this run’s file."
+        case is TrackFileError: "Better Run can’t read the file saved with this run."
         default: "Better Run could not complete the request."
         }
     }

@@ -50,7 +50,7 @@ public struct SplitHeartRate: Sendable {
 }
 
 public enum HeartRateProvenance: String, Sendable {
-    case bluetoothPhoneReceipt, healthKitInterval
+    case bluetoothPhoneReceipt, healthKitInterval, trackFile
 }
 
 public struct HeartRateSpan: Sendable {
@@ -96,6 +96,8 @@ public struct RunMetrics: Sendable {
     public let movement: RunMovement?
     public let bestEfforts: [RunBestEffort]
     public let heartRate: HeartRateMetrics
+    /// The finished run as a track. Nil while it is recording, or if its timing can't be trusted.
+    public let track: Track?
     public let elevation: RunElevation?
     public let issues: Set<RunMetricsIssue>
 
