@@ -2,25 +2,25 @@ import XCTest
 
 @MainActor
 final class BetterRunRuneJourneyTests: XCTestCase {
-    func testSignedOutHistoryNavigatesToAccountAndRecord() {
+    func testHistoryAndAccountWithoutAServer() {
         continueAfterFailure = false
         let app = launch()
         tapTab("History", in: app)
-        XCTAssertTrue(label("Sign in from Account to see your saved runs.", in: app).waitForExistence(timeout: 10))
-        app.buttons["Open Account"].tap()
+        XCTAssertTrue(label("The Better Run server is not configured for this build.", in: app).waitForExistence(timeout: 10))
+        tapTab("Account", in: app)
         XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 10))
         XCTAssertTrue(label("The Better Run server is not configured for this build.", in: app).waitForExistence(timeout: 10))
         tapTab("Record", in: app)
         XCTAssertTrue(element("record.start", in: app).waitForExistence(timeout: 10))
     }
 
-    func testAccountAsksForAHandle() {
+    func testSignInAsksForAHandle() {
         continueAfterFailure = false
         // Opening Account sends nothing, so this needs no server.
         let app = launch(backend: "https://better-run.app")
         tapTab("Account", in: app)
+        tap("account.signIn", in: app)
         XCTAssertTrue(element("account.handle", in: app).waitForExistence(timeout: 15))
-        XCTAssertTrue(element("account.signIn", in: app).exists)
     }
 
     func testGPSRunPausesRecoversAndSavesLocally() {
@@ -46,11 +46,10 @@ final class BetterRunRuneJourneyTests: XCTestCase {
         app.terminate()
         app.launch()
         XCTAssertTrue(start.waitForExistence(timeout: 15))
-        tapTab("Account", in: app)
-        XCTAssertTrue(label("Recordings on this iPhone", in: app).waitForExistence(timeout: 10))
-        let pending = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Import to this account")).firstMatch
-        XCTAssertTrue(pending.waitForExistence(timeout: 10))
-        XCTAssertFalse(pending.isEnabled)
+        tapTab("History", in: app)
+        tap("unsynced.open", in: app)
+        tap("unsynced.run", in: app)
+        XCTAssertTrue(element("detail.summary", in: app).waitForExistence(timeout: 15))
     }
 
     private func launch(backend: String = "") -> XCUIApplication {

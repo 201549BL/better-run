@@ -41,6 +41,7 @@ actor FakeHost: AtprotoTransport {
         return .object(["$type": .string("blob"), "ref": .object(["$link": .string(cid)]), "mimeType": .string(type), "size": .integer(data.count)])
     }
     func expireAccessToken() { accessToken = "replaced-by-host" }
+    func loseSpaces() { spaces = []; records = [:]; files = [:] }
     func overwrite(_ collection: String, _ key: String, _ value: JSONValue) { records["\(collection)/\(key)"] = value }
 
     func send(_ request: URLRequest, upload: URL?, maximumBytes: Int) async throws -> AtprotoResponse {

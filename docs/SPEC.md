@@ -49,7 +49,11 @@ Every run uses the same detail page, whichever app saved it. Totals, splits, and
 
 After confirmation, deleting a saved run removes it and its track from the runner's private space, the phone and History. The app never changes public records.
 
-Each run shows whether its cloud copy is pending, complete, or needs a retry. The local run remains available after upload.
+Runs whose recording is only on the phone stay out of the main History list. One **Not synced** row in History and Account opens them, with full run details, and shows whether each is uploading, needs a retry, or isn't in an account yet. After sign-in, the app offers to add the runs recorded without an account. It never adds them by itself.
+
+Each run shows whether its cloud copy is pending, complete, or needs a retry. After a confirmed upload the phone keeps the `.fit` file in place of the recording, and History can show it offline or signed out.
+
+History combines the runs in the account with the copies on the phone. A run on the phone that the account has no record of is marked **Only on this iPhone**, and the runner can upload it again or delete it. The app never uploads it again by itself, because the runner may have deleted the run from another device.
 
 ## Recording states and recovery
 
@@ -127,7 +131,7 @@ The minimum is iOS 26, which provides the iPhone workout APIs presented at WWDC2
 
 The unlocked 60-second device experiment returned no live or stored HR through the tested HealthKit path. The direct Bluetooth diagnostic then produced increasing packets and BPM on a physical iPhone. Use direct Bluetooth as the authoritative HR source. HealthKit provides optional workout lifecycle and recovery, without HR reads or a second live HR stream. Platform authorization or recovery must not block local GPS/Bluetooth recording, Save, Resume, or Inspect.
 
-The local database is the app's primary recording store. HealthKit integration and cloud upload cannot be the only place the run exists. Local storage must remain writable while the phone is locked during a workout.
+The local database is the app's primary recording store until an upload is confirmed. After that, the `.fit` file stays on the phone. HealthKit integration and cloud upload cannot be the only place the run exists. Local storage must remain writable while the phone is locked during a workout.
 
 Use the `cf` CLI for the Worker, following the working agreement.
 
@@ -145,11 +149,11 @@ Each run is one [`space.for-my.activity`](https://www.for-my.space/docs/lexicon)
 
 A `.fit` file does not hold raw Bluetooth packets, rejected GPS fixes, vertical GPS accuracy, or phone receipt times. These exist only on the phone, until the upload is confirmed.
 
-The first builds stored a compressed recording in `app.better-run.recording` beside each activity. The app still reads and deletes these, and shows them like any other run. It no longer writes them.
+The first builds stored a compressed recording in `app.better-run.recording` beside each activity. The app still reads and deletes these, and shows them like any other run. It no longer writes them. Uploading such a run again saves it as one record with a `.fit` file.
 
 The app keeps pending uploads after restart. It retries when execution and connectivity permit, and offers a manual retry. iOS background scheduling is not a promise of immediate upload after the app closes.
 
-Runs go from the phone straight to the runner's PDS, authorized by tokens bound to a key on that phone. Both are stored in iPhone Keychain, and the key is in the Secure Enclave. The PDS operator can read private runs, because spaces are access-controlled and not end-to-end encrypted. Recording works while signed out.
+Runs go from the phone straight to the runner's PDS, authorized by tokens bound to a key on that phone. Both are stored in iPhone Keychain, and the key is in the Secure Enclave. The PDS operator can read private runs, because spaces are access-controlled and not end-to-end encrypted. Recording and the copies on the phone work while signed out.
 
 The PDS sets the size limit, 5 MB by default. A four-hour run takes about 0.3 MB. The app checks each downloaded file against its content ID before showing it. Signing out leaves runs in the account. The [sign-in README](../sign-in/README.md) describes the Worker and its deployment.
 

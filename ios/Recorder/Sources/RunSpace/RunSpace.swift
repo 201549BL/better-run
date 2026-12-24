@@ -52,6 +52,8 @@ public struct RunSpace: Sendable {
 
     public struct Page: Sendable {
         public let runs: [Run]
+        /// Every key the ring listed, in its order, including those of records that can't be read.
+        public let ringKeys: [String]
         public let cursor: Cursor?
         /// The ring was read, but the public records couldn't be.
         public let missesPublicRuns: Bool
@@ -140,23 +142,23 @@ public struct RunSpace: Sendable {
     }
 
     /// Every run in the ring and in the runner's public records, a page of each at a time. Includes runs other
-    /// apps saved, and skips records it can't read. Pass all pages read so far to `merged` before showing them.
+    /// apps saved, and skips records it can't read. `RunHistory` puts the pages together.
     public func list(after cursor: Cursor? = nil, limit: Int = 50) async throws -> Page {
         async let shared: Result<Records, any Error> = {
-            guard cursor == nil || cursor?.shared != nil else { return .success(Records(runs: [], cursor: nil)) }
+            guard cursor == nil || cursor?.shared != nil else { return .success(Records()) }
             do { return .success(try await publicRuns(after: cursor?.shared, limit: limit)) } catch { return .failure(error) }
         }()
-        let ring = cursor == nil || cursor?.ring != nil ? try await ring(after: cursor?.ring, limit: limit) : Records(runs: [], cursor: nil)
+        let ring = cursor == nil || cursor?.ring != nil ? try await ring(after: cursor?.ring, limit: limit) : Records()
         let found = await shared
         try Task.checkCancellation()
-        let open = (try? found.get()) ?? Records(runs: [], cursor: nil)
+        let open = (try? found.get()) ?? Records()
         let next = Cursor(ring: ring.cursor, shared: open.cursor)
-        return Page(runs: ring.runs + open.runs, cursor: next == Cursor(ring: nil, shared: nil) ? nil : next,
+        return Page(runs: ring.runs + open.runs, ringKeys: ring.keys, cursor: next == Cursor(ring: nil, shared: nil) ? nil : next,
                     missesPublicRuns: (try? found.get()) == nil)
     }
 
     /// Each workout once, newest first, whichever apps saved it and wherever.
-    public static func merged(_ runs: [Run]) -> [Run] {
+    static func merged(_ runs: [Run]) -> [Run] {
         Workouts.grouped(runs).map { group in
             var run = group[0]
             run.copies = Array(group.dropFirst())
@@ -164,7 +166,11 @@ public struct RunSpace: Sendable {
         }
     }
 
-    private struct Records { let runs: [Run]; let cursor: String? }
+    private struct Records {
+        var runs: [Run] = []
+        var keys: [String] = []
+        var cursor: String?
+    }
 
     private func ring(after cursor: String?, limit: Int) async throws -> Records {
         struct Page: Decodable {
@@ -180,11 +186,11 @@ public struct RunSpace: Sendable {
             let page = try decode(Page.self, from: await session.call("com.atproto.space.listRecords", query: query))
             return Records(runs: page.records.compactMap { item in
                 (try? item.value?.decoded(as: ActivityRecord.self)).map { Run(key: item.rkey, activity: $0) }
-            }, cursor: page.cursor)
+            }, keys: page.records.map(\.rkey), cursor: page.cursor)
         } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
             // Nothing has been saved to this account yet. The first upload creates the ring.
-            return Records(runs: [], cursor: nil)
-        } catch let error as AtprotoError where Self.isMissing(error) { return Records(runs: [], cursor: nil) }
+            return Records()
+        } catch let error as AtprotoError where Self.isMissing(error) { return Records() }
     }
 
     private func publicRuns(after cursor: String?, limit: Int) async throws -> Records {
@@ -233,11 +239,15 @@ public struct RunSpace: Sendable {
 
     /// Deletes the activity, and first the recording an early build may have stored beside it, so an interrupted
     /// delete still shows in History and can be repeated.
+    /// Succeeds if they are already gone.
     public func delete(_ key: String) async throws {
         let account = try await account()
         for collection in [Self.recordingCollection, ActivityRecord.collection] {
             let address = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }
-            _ = try await session.call("com.atproto.space.deleteRecord", body: .json(.object(address.mapValues(JSONValue.string))))
+            do {
+                _ = try await session.call("com.atproto.space.deleteRecord", body: .json(.object(address.mapValues(JSONValue.string))))
+            } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
+            } catch let error as AtprotoError where Self.isMissing(error) {}
         }
     }
 

@@ -23,6 +23,10 @@ public actor RunQueue {
         public fileprivate(set) var isDone = false
         /// Optional, because items written by earlier builds don't have it.
         fileprivate var isDeleted: Bool?
+        fileprivate var uploadsAgain: Bool?
+        /// The account lost a run it once had, and the runner asked for this phone's copy to go back.
+        /// The recorder's original is gone by then.
+        public var isUploadingAgain: Bool { uploadsAgain == true && !isDone }
     }
 
     fileprivate struct EarlyUpload: Codable, Sendable {
@@ -67,26 +71,46 @@ public actor RunQueue {
         guard var current = try load(id) else { return false }
         current.key = key
         current.isDone = true
+        current.uploadsAgain = nil
         try write(current)
-        try? FileManager.default.removeItem(at: earlyFile(id))
+        // A FIT file that couldn't hold the whole run doesn't replace the recording.
+        if !run.keepsRecording { try? FileManager.default.removeItem(at: earlyFile(id)) }
         return true
     }
 
-    /// The account's uploaded runs that this phone has a copy of, newest first.
-    public func savedCopies(account: String) throws -> [RunSpace.Run] {
-        try items().filter { $0.account == account && $0.isDone && $0.isDeleted != true }
+    /// Queues this phone's copy of a run that is no longer in the account.
+    public func uploadAgain(key: String, account: String) throws -> RunID {
+        guard var item = try items().first(where: { $0.key == key && $0.account == account }), item.isDeleted != true,
+              item.prepared?.matches(file(item.id)) ?? (earlyRecording(item) != nil) else { throw RunSpaceError.damaged }
+        guard item.isDone else { return item.id }
+        item.isDone = false
+        item.uploadsAgain = true
+        try write(item)
+        return item.id
+    }
+
+    /// The runs that have been uploaded and that this phone has a copy of, newest first.
+    /// Without an account, it returns every account's.
+    public func savedCopies(account: String?) throws -> [RunSpace.Run] {
+        try items().filter { (account == nil || $0.account == account) && ($0.isDone || $0.isUploadingAgain) && $0.isDeleted != true }
             .compactMap { item in (item.prepared?.activity ?? item.upload?.activity).map { .init(key: item.key, activity: $0) } }
     }
 
     /// The track from this phone's copy, or nil if there is none or it is damaged.
-    public func file(for key: String, account: String) throws -> RunFile? {
-        guard let item = try items().first(where: { $0.key == key && $0.account == account }), item.isDeleted != true else { return nil }
+    public func file(for key: String, account: String?) throws -> RunFile? {
+        guard let item = try items().first(where: { $0.key == key && (account == nil || $0.account == account) }),
+              item.isDeleted != true else { return nil }
         if let prepared = item.prepared {
             return prepared.matches(file(item.id)) ? try RunFile(Data(contentsOf: file(item.id))) : nil
         }
+        return try earlyRecording(item).map { try RunFile(recording: $0) }
+    }
+
+    /// The recording JSON an early build kept as this phone's copy, or nil if there is none or it is damaged.
+    private func earlyRecording(_ item: Item) -> Data? {
         guard let upload = item.upload, let compressed = try? Data(contentsOf: earlyFile(item.id)),
               PreparedRun.cid(compressed) == upload.fileCID else { return nil }
-        return try RunFile(recording: Gzip.decompress(compressed))
+        return try? Gzip.decompress(compressed)
     }
 
     /// Frees the recorder's original of a finished item, and this phone's copy too if the runner
@@ -123,7 +147,9 @@ public actor RunQueue {
     private func prepare(_ item: Item, clientID: String, device: ActivityRecord.Device) async throws -> PreparedRun? {
         let file = file(item.id)
         if let prepared = item.prepared, prepared.matches(file) { return prepared }
-        let inspection = try await recorder.inspect(item.id)
+        // The recorder freed a run that uploads again, so an early build's copy is the only recording of it.
+        let early = item.isUploadingAgain ? earlyRecording(item) : nil
+        let inspection = if let early { try RunFile.inspection(early) } else { try await recorder.inspect(item.id) }
         guard inspection.run.state == .saved else { return nil }
         // A key already used in an attempt stays, because that attempt may have reached the account.
         let key = item.prepared == nil && item.upload == nil ? RecordKey.make() : item.key

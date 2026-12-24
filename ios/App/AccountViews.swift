@@ -1,39 +1,42 @@
-import AuthenticationServices
 import MapKit
-import RecorderCore
 import RunSpace
 import SwiftUI
 import TrackFiles
 
 struct HistoryView: View {
     let model: AccountModel
-    let showAccount: () -> Void
+    let runs: RunModel
+    let signIn: () -> Void
     let showRecording: () -> Void
 
     var body: some View {
         List {
-            if !model.pendingForAccount.isEmpty {
-                Section("Pending upload") {
-                    ForEach(model.pendingForAccount) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(item.startedAt, format: .dateTime.month().day().hour().minute())
-                            Text(model.runIssues[item.id] ?? "Waiting for your account to confirm the save.")
-                                .font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                    Button("Retry uploads") { model.kick() }
-                }
+            if !model.unsynced.isEmpty {
+                Section { UnsyncedRunsLink(model: model, runs: runs, signIn: signIn) }
+                    .listRowBackground(RunStyle.wash)
             }
             if let issue = model.pendingIssue { Text(issue).foregroundStyle(.secondary) }
             Section {
-                if model.account == nil {
+                if model.account == nil, !model.history.isEmpty {
+                    Text("These are the runs on this iPhone. Sign in to see the rest.")
+                        .foregroundStyle(.secondary)
+                    if model.isConfigured {
+                        Button("Sign in", action: signIn).accessibilityIdentifier("history.signIn")
+                    }
+                } else if model.account == nil {
                     ContentUnavailableView {
                         Label("Your activities", systemImage: "figure.run")
                     } description: {
-                        Text("Sign in from Account to see your saved runs.")
+                        Text(model.isConfigured
+                             ? "Sign in to see the runs saved in your account."
+                             : "The Better Run server is not configured for this build.")
                     } actions: {
-                        Button("Open Account", action: showAccount)
-                            .buttonStyle(.borderedProminent)
+                        if model.isConfigured {
+                            Button("Sign in", action: signIn)
+                                .buttonStyle(.borderedProminent)
+                                .tint(RunStyle.action)
+                                .accessibilityIdentifier("history.signIn")
+                        }
                     }
                     .listRowBackground(Color.clear)
                 } else if let issue = model.historyIssue {
@@ -47,24 +50,25 @@ struct HistoryView: View {
                     } actions: {
                         Button("Open Record", action: showRecording)
                             .buttonStyle(.borderedProminent)
+                            .tint(RunStyle.action)
                     }
                     .listRowBackground(Color.clear)
                 } else if model.history.isEmpty {
                     ProgressView("Loading activities…")
                         .listRowBackground(Color.clear)
                 }
-                ForEach(model.history, id: \.key) { run in
+                ForEach(model.history, id: \.run.key) { entry in
                     NavigationLink {
-                        SavedRunView(model: model, run: run, account: model.account)
+                        SavedRunView(model: model, run: entry.run, account: model.account)
                     } label: {
-                        HistoryActivity(activity: run.activity)
+                        HistoryActivity(activity: entry.run.activity, isOnlyOnPhone: entry.isOnlyOnPhone)
                     }
                     .buttonStyle(.plain)
                     .navigationLinkIndicatorVisibility(.hidden)
                     .listRowInsets(.init(top: 6, leading: 0, bottom: 6, trailing: 0))
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("history.run.\(run.key)")
+                    .accessibilityIdentifier("history.run.\(entry.run.key)")
                 }
                 if model.missesPublicRuns {
                     Text("Your public activities couldn’t be loaded. Pull down to try again.")
@@ -88,10 +92,12 @@ struct HistoryView: View {
 
 private struct HistoryActivity: View {
     let activity: ActivityRecord
+    let isOnlyOnPhone: Bool
     private let route: [CLLocationCoordinate2D]
 
-    init(activity: ActivityRecord) {
+    init(activity: ActivityRecord, isOnlyOnPhone: Bool) {
         self.activity = activity
+        self.isOnlyOnPhone = isOnlyOnPhone
         route = activity.coordinates
     }
 
@@ -130,6 +136,14 @@ private struct HistoryActivity: View {
                         Text(date)
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
+                    if isOnlyOnPhone {
+                        // A Label here would take the list's wide icon spacing.
+                        HStack(spacing: 6) {
+                            Image(systemName: "iphone").accessibilityHidden(true)
+                            Text("Only on this iPhone")
+                        }
+                        .font(.subheadline.weight(.medium)).foregroundStyle(.orange)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
@@ -146,88 +160,6 @@ private struct HistoryActivity: View {
     }
 }
 
-struct AccountView: View {
-    let model: AccountModel
-    @AppStorage("atprotoHandle") private var handle = ""
-    @Environment(\.webAuthenticationSession) private var webAuthentication
-    @State private var selectedImport: RunRecord?
-
-    var body: some View {
-        List {
-            Section {
-                if model.account != nil {
-                    Label(model.owner?.handle ?? "Signed in", systemImage: "person.crop.circle.badge.checkmark")
-                    Button("Sign out") { Task { await model.signOut() } }
-                        .disabled(model.accountBusy)
-                } else if model.isConfigured {
-                    TextField("Handle, like name.bsky.social", text: $handle)
-                        .textContentType(.username)
-                        .keyboardType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.go)
-                        .onSubmit(signIn)
-                        .accessibilityIdentifier("account.handle")
-                    Button(action: signIn) {
-                        if model.accountBusy { ProgressView().accessibilityLabel("Signing in") } else { Text("Sign in") }
-                    }
-                    .disabled(model.accountBusy || handle.isEmpty)
-                    .accessibilityIdentifier("account.signIn")
-                } else {
-                    Text("The Better Run server is not configured for this build.").foregroundStyle(.secondary)
-                }
-                if let issue = model.accountIssue { Text(issue).foregroundStyle(.secondary) }
-            } footer: {
-                if model.isConfigured {
-                    Text("Better Run uses your Bluesky or other AT Protocol account. Your runs are stored in its private space, not on a Better Run server. They stay there if you sign out. This iPhone keeps a copy too.")
-                }
-            }
-            if !model.unassigned.isEmpty {
-                Section {
-                    Text(model.account == nil
-                         ? "Sign in, then choose which recordings to add to History."
-                         : "Choose which recordings to add to History.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    ForEach(model.unassigned, id: \.id) { run in
-                        Button {
-                            selectedImport = run
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(run.startedAt, format: .dateTime.month().day().hour().minute())
-                                Text(model.runIssues[run.id] ?? "Import to this account")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
-                        .disabled(model.account == nil)
-                    }
-                } header: {
-                    Text("Recordings on this iPhone")
-                }
-            }
-        }
-        .navigationTitle("Account")
-        .task(id: model.account) { await model.refreshPending() }
-        .confirmationDialog("Import this recording to your signed-in account?", isPresented: Binding(
-            get: { selectedImport != nil },
-            set: { if !$0 { selectedImport = nil } }
-        ), titleVisibility: .visible, presenting: selectedImport) { run in
-            Button("Import run") { Task { await model.importRun(run) } }
-        }
-    }
-
-    private func signIn() {
-        let webAuthentication = webAuthentication
-        Task {
-            await model.signIn(handle: handle) { page, callback in
-                guard let host = callback.host() else { throw CancellationError() }
-                return try await webAuthentication.authenticate(using: page, callback: .https(host: host, path: callback.path()),
-                                                                additionalHeaderFields: [:])
-            }
-        }
-    }
-}
-
 struct SavedRunView: View {
     let model: AccountModel
     let run: RunSpace.Run
@@ -241,12 +173,17 @@ struct SavedRunView: View {
     @State private var confirmingDelete = false
     @State private var deleting = false
     @State private var deleteIssue: String?
+    @State private var uploadIssue: String?
 
     private var signedIn: Bool { account != nil && model.account == account }
+    /// Signed out, a run on this iPhone can still be read. Another account's can't.
+    private var isReadable: Bool { model.account == nil || model.account == account }
+    private var canDelete: Bool { signedIn && !run.isPublic }
+    private var isOnlyOnPhone: Bool { signedIn && model.history.contains { $0.run.key == run.key && $0.isOnlyOnPhone } }
 
     var body: some View {
         List {
-            if signedIn {
+            if isReadable {
                 if deleting || deleteIssue != nil {
                     Section {
                         if deleting {
@@ -257,6 +194,7 @@ struct SavedRunView: View {
                         }
                     }
                 }
+                if isOnlyOnPhone { onlyOnPhoneSection }
                 RunPage(activity: run.activity, track: loaded?.metrics,
                         stage: expectsTrack && failure == nil ? stage : .done, failure: failure)
             } else {
@@ -270,12 +208,12 @@ struct SavedRunView: View {
         .navigationTitle("Activity")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // Better Run only reads public records, so there may be nothing to do with one.
-            if signedIn, loaded != nil || !run.isPublic {
+            // Better Run only reads public records, and signed out it only reads.
+            if loaded != nil || canDelete {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         if let loaded { RunExportLink(track: loaded) }
-                        if !run.isPublic {
+                        if canDelete {
                             Button("Delete run", systemImage: "trash", role: .destructive) { confirmingDelete = true }
                         }
                     } label: {
@@ -290,17 +228,40 @@ struct SavedRunView: View {
             Button("Delete run", role: .destructive) { Task { await delete() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently removes the run and its track from your private runs and this iPhone.")
+            Text(isOnlyOnPhone
+                 ? "Your account doesn’t list this run, so this iPhone may have the last copy. Deleting it can’t be undone."
+                 : "This permanently removes the run and its track from your private runs and this iPhone.")
         }
         .task(id: attempt) { await load() }
         .task(id: attempt) { await trackLoading() }
+    }
+
+    private var onlyOnPhoneSection: some View {
+        Section {
+            Label("Only on this iPhone", systemImage: "iphone").font(.headline)
+            if let item = model.pendingForAccount.first(where: { $0.key == run.key }) {
+                if let issue = model.runIssues[item.id] {
+                    Text(issue).foregroundStyle(.secondary)
+                    Button("Retry upload") { model.kick() }
+                } else {
+                    ProgressView("Uploading…")
+                }
+            } else {
+                Text(uploadIssue ?? "This run isn’t in your account any more. It may have been deleted from another device.")
+                    .foregroundStyle(.secondary)
+                Button("Upload again") { Task { await uploadAgain() } }
+                    .accessibilityIdentifier("run.uploadAgain")
+                Button("Delete run", role: .destructive) { confirmingDelete = true }
+            }
+        }
+        .disabled(deleting)
     }
 
     /// A track that hasn't arrived yet. Runs without one are complete already.
     private var expectsTrack: Bool { run.hasTrack && !finished }
 
     private func load() async {
-        guard signedIn, expectsTrack else { return }
+        guard isReadable, expectsTrack else { return }
         failure = nil
         do {
             let result = try await model.track(for: run)
@@ -326,8 +287,13 @@ struct SavedRunView: View {
         }
     }
 
+    private func uploadAgain() async {
+        uploadIssue = nil
+        do { try await model.uploadAgain(run.key) } catch { uploadIssue = AccountModel.message(for: error) }
+    }
+
     private func delete() async {
-        guard signedIn, !deleting else { return }
+        guard canDelete, !deleting else { return }
         deleting = true
         deleteIssue = nil
         defer { deleting = false }

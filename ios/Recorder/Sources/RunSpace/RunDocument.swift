@@ -48,9 +48,11 @@ public struct RunFile: Sendable {
     }
 
     /// Converts the recording an early build saved, so it opens like any other run.
-    init(recording: Data) throws {
+    init(recording: Data) throws { try self.init(RunDocument(Self.inspection(recording)).file) }
+
+    static func inspection(_ recording: Data) throws -> RecordingInspection {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        try self.init(RunDocument(decoder.decode(RecordingInspection.self, from: recording)).file)
+        return try decoder.decode(RecordingInspection.self, from: recording)
     }
 }
