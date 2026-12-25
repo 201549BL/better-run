@@ -1,4 +1,5 @@
 import RecorderCore
+import RunSpace
 import SwiftUI
 
 /// The one row that History and Account show for runs that are only on this iPhone.
@@ -51,7 +52,7 @@ struct UnsyncedRunsView: View {
             await runs.refreshHistory()
             for item in model.unsynced where !Task.isCancelled { await runs.loadSummary(for: item.run) }
         }
-        .refreshable { await model.refreshPending(); model.kick() }
+        .refreshable { await model.syncNow() }
     }
 
     private var actions: some View {
@@ -66,14 +67,14 @@ struct UnsyncedRunsView: View {
                     }
                     .accessibilityIdentifier("unsynced.addAll")
                 }
-                if !model.pendingForAccount.isEmpty { Button("Retry uploads") { model.kick() } }
+                if !model.uploads.isEmpty { Button("Retry uploads") { Task { await model.syncNow() } } }
             }
         } footer: {
             if model.account != nil, !model.unassigned.isEmpty { Text("A run can’t move to another account once you add it.") }
         }
     }
 
-    private func row(_ item: AccountModel.UnsyncedRun) -> some View {
+    private func row(_ item: RunSync.UnsyncedRun) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(RunFormatting.date(item.run)).font(.headline)
             if let summary = runs.summaries[item.id]?.summary {
@@ -88,12 +89,12 @@ struct UnsyncedRunsView: View {
 private struct UnsyncedRunView: View {
     let model: AccountModel
     let runs: RunModel
-    let item: AccountModel.UnsyncedRun
+    let item: RunSync.UnsyncedRun
     @State private var detail: RunDetail?
     @State private var issue: String?
 
     /// Nil once the run has uploaded, which can happen while this is open.
-    private var current: AccountModel.UnsyncedRun? { model.unsynced.first { $0.id == item.id } }
+    private var current: RunSync.UnsyncedRun? { model.unsynced.first { $0.id == item.id } }
 
     var body: some View {
         List {
@@ -147,11 +148,11 @@ private struct UnsyncedRunView: View {
 }
 
 private extension AccountModel {
-    func syncStatus(_ item: UnsyncedRun) -> String {
+    func syncStatus(_ item: RunSync.UnsyncedRun) -> String {
         guard let destination = item.account else {
-            return runIssues[item.id] ?? "Not added to an account"
+            return issue(for: item.id) ?? "Not added to an account"
         }
-        if destination == account { return runIssues[item.id] ?? "Uploading…" }
+        if destination == account { return issue(for: item.id) ?? "Uploading…" }
         return destination == owner?.did
             ? "Uploads when you sign in again"
             : "Uploads when you sign in to the account it was recorded with"

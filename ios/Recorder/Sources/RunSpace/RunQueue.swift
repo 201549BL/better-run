@@ -2,11 +2,11 @@ import Atproto
 import Foundation
 import RecorderCore
 
-/// This phone's copies of an account's runs, and which of them still have to upload.
+/// This phone's copies of an account's runs, and what still has to happen to them.
 /// The recorder keeps the original until its upload has been read back. The track file stays
 /// here afterwards, so that History works offline, until the runner deletes the run.
 public actor RunQueue {
-    public struct Item: Codable, Identifiable, Sendable {
+    public struct Item: Identifiable, Sendable {
         public let id: RunID
         /// The run's record key. It is chosen when the upload is prepared and then kept, so that a retry can't
         /// create a second copy. Another app's key, if that app had already saved the same workout.
@@ -14,28 +14,86 @@ public actor RunQueue {
         /// The DID of the account that was signed in when the run started, or that imported it.
         public let account: String
         public let startedAt: Date
-        fileprivate var prepared: PreparedRun?
-        /// What an early build prepared or uploaded: the activity, and the compressed recording beside it.
-        fileprivate var upload: EarlyUpload?
-        fileprivate var generation: UUID?
-        fileprivate var revision: Int?
-        /// Nothing is left to upload: the account has the run, or the runner deleted it.
-        public fileprivate(set) var isDone = false
-        /// Optional, because items written by earlier builds don't have it.
-        fileprivate var isDeleted: Bool?
-        fileprivate var deleteRequested: Bool?
-        fileprivate var uploadsAgain: Bool?
-        /// The runner deleted this run, and the account hasn't confirmed it yet.
-        public var isDeleting: Bool { deleteRequested == true && isDeleted != true }
+        public fileprivate(set) var phase: Phase
+
+        /// This phone's copy of the run, once there is one.
+        fileprivate var copy: Copy? {
+            switch phase {
+            case .waiting(let copy): copy
+            case .uploaded(let copy), .uploadingAgain(let copy): copy
+            case .deleting, .deleted: nil
+            }
+        }
+
+        fileprivate var isUploadable: Bool {
+            switch phase {
+            case .waiting, .uploadingAgain: true
+            case .uploaded, .deleting, .deleted: false
+            }
+        }
+    }
+
+    public enum Phase: Sendable {
+        /// Not in the account yet, as far as this phone knows. It has a copy once an upload has been prepared.
+        case waiting(Copy?)
+        /// The account has it.
+        case uploaded(Copy)
         /// The account lost a run it once had, and the runner asked for this phone's copy to go back.
         /// The recorder's original is gone by then.
-        public var isUploadingAgain: Bool { uploadsAgain == true && !isDone }
+        case uploadingAgain(Copy)
+        /// The runner deleted it, and the account hasn't confirmed that yet. The keys are those of
+        /// every record of the workout that has to go, because another app may have saved it too.
+        case deleting(keys: Set<String>)
+        /// The account has confirmed the delete. What this phone has is still to be removed.
+        case deleted
+    }
+
+    /// What this phone keeps of a run once an upload has been prepared.
+    public struct Copy: Sendable {
+        fileprivate enum Content: Sendable {
+            /// The track file, and an early build's copy of the same run until this one has replaced it.
+            case prepared(PreparedRun, replacing: EarlyUpload?)
+            /// What an early build prepared or uploaded: the activity, and the compressed recording beside it.
+            case early(EarlyUpload)
+        }
+
+        fileprivate var content: Content
+        /// Which version of the recording it was made from. Nil if the build that made it didn't keep this.
+        fileprivate let generation: UUID?
+        fileprivate let revision: Int?
+
+        fileprivate var activity: ActivityRecord {
+            switch content {
+            case .prepared(let run, _): run.activity
+            case .early(let early): early.activity
+            }
+        }
+
+        fileprivate var early: EarlyUpload? {
+            switch content {
+            case .prepared(_, let early): early
+            case .early(let early): early
+            }
+        }
     }
 
     fileprivate struct EarlyUpload: Codable, Sendable {
         let activity: ActivityRecord
         let recordingSHA256: String
         let fileCID: String
+    }
+
+    /// What became of the recorder's original of a run that is finished with.
+    public enum Reclaimed: Equatable, Sendable {
+        case freed
+        /// The clock changed during this run, so the uploaded file may lack parts that only the recorder has.
+        case keptForItsDetail
+        /// The run was saved again after the upload, so the recorder has data the account doesn't.
+        case changedSinceUpload
+        /// The recorder is still using it. It can be freed later.
+        case inUse
+        /// The run isn't finished with yet.
+        case notDue
     }
 
     private let root: URL
@@ -53,7 +111,7 @@ public actor RunQueue {
     /// Runs whose upload details can't be read. Their recordings and track files are left alone.
     public func unreadableItems() throws -> [RunID] { try contents().unreadable }
 
-    private func contents() throws -> (items: [Item], unreadable: [RunID]) {
+    func contents() throws -> (items: [Item], unreadable: [RunID]) {
         var items: [Item] = [], unreadable: [RunID] = []
         for name in try FileManager.default.contentsOfDirectory(atPath: root.path) {
             guard let id = UUID(uuidString: name).map(RunID.init) else { continue }
@@ -62,6 +120,8 @@ public actor RunQueue {
         }
         return (items.sorted { $0.startedAt > $1.startedAt }, unreadable)
     }
+
+    // ── Uploads ──
 
     /// Assigns a run to an account. A run that already belongs to one stays there.
     public func add(_ run: RunRecord, account: String) throws {
@@ -75,121 +135,160 @@ public actor RunQueue {
             // the next one finds that record instead of making a second.
         }
         try Self.createDirectory(directory(run.id))
-        try write(Item(id: run.id, key: RecordKey.make(), account: account, startedAt: run.startedAt))
+        try write(Item(id: run.id, key: RecordKey.make(), account: account, startedAt: run.startedAt, phase: .waiting(nil)))
         try Self.synchronize(root)
     }
 
-    /// Uploads a saved run and returns once the host has it. Does nothing for an unfinished run.
+    /// Uploads a saved run and returns once the host has it. Returns false if there is nothing to upload:
+    /// the run is unfinished, or the runner deleted it.
     public func upload(_ id: RunID, to space: RunSpace, clientID: String, device: ActivityRecord.Device) async throws -> Bool {
-        guard let item = try load(id), !item.isDeleting else { return false }
-        if item.isDone { return true }
-        guard let run = try await prepare(item, clientID: clientID, device: device) else { return false }
+        guard let item = try load(id) else { return false }
+        switch item.phase {
+        case .deleting, .deleted: return false
+        case .uploaded: return true
+        case .waiting, .uploadingAgain: break
+        }
+        guard let (run, copy) = try await prepare(item, clientID: clientID, device: device) else { return false }
         let key = try await space.save(run, file: file(id), for: item.account)
-        guard var current = try load(id) else { return false }
+        // The runner may have deleted the run meanwhile. The delete then follows this upload.
+        guard var current = try load(id), current.isUploadable else { return false }
         current.key = key
-        current.isDone = true
-        current.uploadsAgain = nil
-        try write(current)
+        var uploaded = copy
         // A FIT file that couldn't hold the whole run doesn't replace the recording.
+        if !run.keepsRecording { uploaded.content = .prepared(run, replacing: nil) }
+        current.phase = .uploaded(uploaded)
+        try write(current)
+        // A leftover copy does no harm.
         if !run.keepsRecording { try? FileManager.default.removeItem(at: earlyFile(id)) }
         return true
     }
 
     /// Queues this phone's copy of a run that is no longer in the account.
     public func uploadAgain(key: String, account: String) throws -> RunID {
-        guard var item = try items().first(where: { $0.key == key && $0.account == account }), !item.isDeleting, item.isDeleted != true,
-              item.prepared?.matches(file(item.id)) ?? (earlyRecording(item) != nil) else { throw RunSpaceError.damaged }
-        guard item.isDone else { return item.id }
-        item.isDone = false
-        item.uploadsAgain = true
+        guard var item = try items().first(where: { $0.key == key && $0.account == account }), let copy = item.copy,
+              isIntact(copy, of: item.id) else { throw RunSpaceError.damaged }
+        guard case .uploaded = item.phase else { return item.id }
+        item.phase = .uploadingAgain(copy)
         try write(item)
         return item.id
     }
 
+    // ── Copies ──
+
     /// The runs that have been uploaded and that this phone has a copy of, newest first.
     /// Without an account, it returns every account's.
     public func savedCopies(account: String?) throws -> [RunSpace.Run] {
-        try items().filter { (account == nil || $0.account == account) && ($0.isDone || $0.isUploadingAgain) && !$0.isDeleting && $0.isDeleted != true }
-            .compactMap { item in (item.prepared?.activity ?? item.upload?.activity).map { .init(key: item.key, activity: $0) } }
+        try items().compactMap { item in
+            guard account == nil || item.account == account else { return nil }
+            switch item.phase {
+            case .uploaded(let copy), .uploadingAgain(let copy): return .init(key: item.key, activity: copy.activity)
+            case .waiting, .deleting, .deleted: return nil
+            }
+        }
     }
 
     /// The track from this phone's copy, or nil if there is none or it is damaged.
     public func file(for key: String, account: String?) throws -> RunFile? {
-        guard let item = try items().first(where: { $0.key == key && (account == nil || $0.account == account) }),
-              !item.isDeleting, item.isDeleted != true else { return nil }
-        if let prepared = item.prepared {
-            return prepared.matches(file(item.id)) ? try RunFile(Data(contentsOf: file(item.id))) : nil
+        guard let item = try items().first(where: { $0.key == key && (account == nil || $0.account == account) }) else { return nil }
+        switch item.copy?.content {
+        case .prepared(let run, _): return run.matches(file(item.id)) ? try RunFile(Data(contentsOf: file(item.id))) : nil
+        case .early(let early): return try earlyRecording(early, of: item.id).map { try RunFile(recording: $0) }
+        case nil: return nil
         }
-        return try earlyRecording(item).map { try RunFile(recording: $0) }
+    }
+
+    private func isIntact(_ copy: Copy, of id: RunID) -> Bool {
+        switch copy.content {
+        case .prepared(let run, _): run.matches(file(id))
+        case .early(let early): earlyRecording(early, of: id) != nil
+        }
     }
 
     /// The recording JSON an early build kept as this phone's copy, or nil if there is none or it is damaged.
-    private func earlyRecording(_ item: Item) -> Data? {
-        guard let upload = item.upload, let compressed = try? Data(contentsOf: earlyFile(item.id)),
-              PreparedRun.cid(compressed) == upload.fileCID else { return nil }
+    private func earlyRecording(_ early: EarlyUpload, of id: RunID) -> Data? {
+        guard let compressed = try? Data(contentsOf: earlyFile(id)), PreparedRun.cid(compressed) == early.fileCID else { return nil }
         return try? Gzip.decompress(compressed)
     }
 
-    /// Frees the recorder's original of a finished item, and this phone's copy too if the runner
-    /// deleted the run. Returns false if the recorder is still using it.
-    public func reclaim(_ id: RunID) async throws -> Bool {
-        guard let item = try load(id), item.isDone, !item.isDeleting else { return false }
-        // The clock changed during this run, so the uploaded file may lack parts that only the recorder has.
-        if item.prepared?.keepsRecording == true, item.isDeleted != true { return true }
-        if let saved = try await recorder.savedRuns().first(where: { $0.id == id }) {
-            // A run saved again since the upload has data the host doesn't.
-            if let revision = item.revision, saved.generation != item.generation || saved.revision != revision { return false }
-            guard try await recorder.retireSaved(id, generation: saved.generation, revision: saved.revision) else { return false }
+    // ── Deletes ──
+
+    /// Saves that the runner deleted a workout, which can have several records, before anything is sent.
+    /// If a reply is then lost, this phone doesn't upload it again, and `items` still lists what has to go.
+    public func requestDelete(of keys: Set<String>, account: String) throws {
+        for var item in try items() where item.account == account && keys.contains(item.key) {
+            switch item.phase {
+            case .waiting, .uploaded, .uploadingAgain: item.phase = .deleting(keys: keys)
+            case .deleting(let earlier): item.phase = .deleting(keys: earlier.union(keys))
+            case .deleted: continue
+            }
+            try write(item)
         }
-        if item.isDeleted == true { try remove(id) }
-        return true
     }
 
-    /// Deletes a run from the account, and lets `reclaim` remove this phone's copy. The request is saved
-    /// before it is sent: if the reply is lost, the run must not upload again, and the delete can be
-    /// repeated later. Safe to repeat until it succeeds.
-    public func delete(key: String, account: String, from space: RunSpace) async throws {
-        let id = try items().first { $0.key == key && $0.account == account }?.id
-        if let id, var item = try load(id) {
-            item.deleteRequested = true
+    /// The account no longer has any of these records. `reclaim` removes what this phone has of the workout.
+    public func confirmDelete(of keys: Set<String>, account: String) throws {
+        for var item in try items() where item.account == account && keys.contains(item.key) {
+            item.phase = .deleted
             try write(item)
         }
-        try await space.delete(key)
-        if let id, var item = try load(id) {
-            item.isDone = true
-            item.isDeleted = true
-            try write(item)
+    }
+
+    /// Frees the recorder's original of an uploaded run. For a deleted run, removes everything this phone has.
+    public func reclaim(_ id: RunID) async throws -> Reclaimed {
+        guard let item = try load(id) else { return .freed }
+        let original = try await recorder.savedRuns().first { $0.id == id }
+        switch item.phase {
+        case .waiting, .uploadingAgain, .deleting: return .notDue
+        case .uploaded(let copy):
+            guard let original else { return .freed }
+            if case .prepared(let run, _) = copy.content, run.keepsRecording { return .keptForItsDetail }
+            if let revision = copy.revision, original.generation != copy.generation || original.revision != revision {
+                return .changedSinceUpload
+            }
+            return try await retire(original) ? .freed : .inUse
+        case .deleted:
+            if let original, try await !retire(original) { return .inUse }
+            try remove(id)
+            return .freed
         }
+    }
+
+    private func retire(_ original: RunRecord) async throws -> Bool {
+        try await recorder.retireSaved(original.id, generation: original.generation, revision: original.revision)
     }
 
     /// Forgets a run that was discarded instead of saved.
     public func remove(_ id: RunID) throws {
-        guard try load(id) != nil else { return }
+        guard FileManager.default.fileExists(atPath: directory(id).path) else { return }
         try FileManager.default.removeItem(at: directory(id))
         try Self.synchronize(root)
     }
 
     /// Fixes what will be uploaded before the first attempt, so that every retry is identical.
-    private func prepare(_ item: Item, clientID: String, device: ActivityRecord.Device) async throws -> PreparedRun? {
-        let file = file(item.id)
-        if let prepared = item.prepared, prepared.matches(file) { return prepared }
+    private func prepare(_ item: Item, clientID: String, device: ActivityRecord.Device) async throws -> (PreparedRun, Copy)? {
+        let file = file(item.id), early = item.copy?.early
+        if let copy = item.copy, case .prepared(let run, _) = copy.content, run.matches(file) { return (run, copy) }
         // The recorder freed a run that uploads again, so an early build's copy is the only recording of it.
-        let early = item.isUploadingAgain ? earlyRecording(item) : nil
-        let inspection = if let early { try RunFile.inspection(early) } else { try await recorder.inspect(item.id) }
+        var recording: Data?
+        if case .uploadingAgain = item.phase { recording = early.flatMap { earlyRecording($0, of: item.id) } }
+        let inspection = if let recording { try RunFile.inspection(recording) } else { try await recorder.inspect(item.id) }
         guard inspection.run.state == .saved else { return nil }
         // A key already used in an attempt stays, because that attempt may have reached the account.
-        let key = item.prepared == nil && item.upload == nil ? RecordKey.make() : item.key
-        let prepared = try await Task.detached(priority: .utility) {
+        let key = item.copy == nil ? RecordKey.make() : item.key
+        let run = try await Task.detached(priority: .utility) {
             try PreparedRun(inspection: inspection, key: key, clientID: clientID, device: device, file: file,
-                            replacing: item.upload?.recordingSHA256)
+                            replacing: early?.recordingSHA256)
         }.value
-        guard var current = try load(item.id), !current.isDone, !current.isDeleting else { return nil }
+        let copy = Copy(content: .prepared(run, replacing: early), generation: inspection.run.generation, revision: inspection.run.revision)
+        guard var current = try load(item.id) else { return nil }
+        switch current.phase {
+        case .waiting: current.phase = .waiting(copy)
+        case .uploadingAgain: current.phase = .uploadingAgain(copy)
+        case .uploaded, .deleting, .deleted: return nil
+        }
         current.key = key
-        current.prepared = prepared
-        current.generation = inspection.run.generation
-        current.revision = inspection.run.revision
         try write(current)
-        return prepared
+        return (run, copy)
     }
 
     // ── Files ──
@@ -200,12 +299,12 @@ public actor RunQueue {
     private func itemFile(_ id: RunID) -> URL { directory(id).appendingPathComponent("item.json") }
 
     private func load(_ id: RunID) throws -> Item? {
-        do { return try JSONDecoder().decode(Item.self, from: Data(contentsOf: itemFile(id))) }
+        do { return try JSONDecoder().decode(StoredItem.self, from: Data(contentsOf: itemFile(id))).item }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
     }
 
     private func write(_ item: Item) throws {
-        try JSONEncoder().encode(item).write(to: itemFile(item.id), options: .atomic)
+        try JSONEncoder().encode(StoredItem(item)).write(to: itemFile(item.id), options: .atomic)
         try Self.synchronize(itemFile(item.id))
         try Self.synchronize(directory(item.id))
     }
@@ -223,5 +322,71 @@ public actor RunQueue {
         guard handle >= 0 else { throw AtprotoError.storage }
         defer { close(handle) }
         guard fsync(handle) == 0 else { throw AtprotoError.storage }
+    }
+}
+
+/// `item.json`, as every build has written it. Field and phase names must not change.
+private struct StoredItem: Codable {
+    enum Phase: String, Codable { case waiting, uploaded, uploadingAgain, deleting, deleted }
+
+    let id: RunID
+    let key: String
+    let account: String
+    let startedAt: Date
+    /// Missing in items from earlier builds, which had the flags below instead.
+    var phase: Phase?
+    /// The records to delete. Missing in items from earlier builds, which deleted only `key`.
+    var deletes: Set<String>?
+    var prepared: PreparedRun?
+    var generation: UUID?
+    var revision: Int?
+    var upload: RunQueue.EarlyUpload?
+    var isDone: Bool?
+    var isDeleted: Bool?
+    var deleteRequested: Bool?
+    var uploadsAgain: Bool?
+
+    init(_ item: RunQueue.Item) {
+        id = item.id; key = item.key; account = item.account; startedAt = item.startedAt
+        phase = switch item.phase {
+        case .waiting: .waiting
+        case .uploaded: .uploaded
+        case .uploadingAgain: .uploadingAgain
+        case .deleting: .deleting
+        case .deleted: .deleted
+        }
+        upload = item.copy?.early
+        if case .prepared(let run, _) = item.copy?.content { prepared = run }
+        generation = item.copy?.generation
+        revision = item.copy?.revision
+        if case .deleting(let keys) = item.phase { deletes = keys }
+    }
+
+    var item: RunQueue.Item {
+        get throws {
+            let content: RunQueue.Copy.Content? = if let prepared { .prepared(prepared, replacing: upload) } else { upload.map { .early($0) } }
+            let copy = content.map { RunQueue.Copy(content: $0, generation: generation, revision: revision) }
+            func needed() throws -> RunQueue.Copy {
+                guard let copy else {
+                    throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "An uploaded run without a copy"))
+                }
+                return copy
+            }
+            let phase: RunQueue.Phase = switch self.phase ?? earlierPhase {
+            case .waiting: .waiting(copy)
+            case .uploaded: .uploaded(try needed())
+            case .uploadingAgain: .uploadingAgain(try needed())
+            case .deleting: .deleting(keys: deletes ?? [key])
+            case .deleted: .deleted
+            }
+            return .init(id: id, key: key, account: account, startedAt: startedAt, phase: phase)
+        }
+    }
+
+    private var earlierPhase: Phase {
+        if isDeleted == true { return .deleted }
+        if deleteRequested == true { return .deleting }
+        if isDone == true { return .uploaded }
+        return uploadsAgain == true ? .uploadingAgain : .waiting
     }
 }

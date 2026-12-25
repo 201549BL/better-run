@@ -162,16 +162,14 @@ public actor AtprotoSession {
         parts.path = "/xrpc/\(method)"
         parts.percentEncodedQuery = Self.formEncoded(query)
         guard let url = parts.url else { throw AtprotoError.invalidResponse }
-        let response = try await transport.send(URLRequest(url: url), upload: nil, maximumBytes: maximumBytes)
-        // A host that asks for a sign-in here is refusing this call. It doesn't mean the session is over.
-        guard response.status != 401 else { throw AtprotoError.rejected(status: 401, name: nil) }
-        return try Self.checked(response)
+        return try Self.checked(await transport.send(URLRequest(url: url), upload: nil, maximumBytes: maximumBytes))
     }
 
+    /// A 401 that gets here refuses the call, not the session: the host was just asked with a new token, or
+    /// with none. `signedOut` always means that this device has no session left.
     private static func checked(_ response: AtprotoResponse) throws -> AtprotoResponse {
         switch response.status {
         case 200..<300: return response
-        case 401: throw AtprotoError.signedOut
         case 501: throw AtprotoError.unsupported
         case 408, 429, 500...: throw AtprotoError.unavailable
         default:

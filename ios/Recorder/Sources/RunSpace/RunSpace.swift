@@ -36,6 +36,9 @@ public struct RunSpace: Sendable {
             self.key = key; self.activity = activity; self.isPublic = isPublic
         }
 
+        /// Every record of the workout that Better Run may delete.
+        public var privateKeys: Set<String> { Set(([self] + copies).filter { !$0.isPublic }.map(\.key)) }
+
         private var trackHolder: Run? {
             let records = [self] + copies
             return records.first { $0.activity.file != nil } ?? records.first { !$0.isPublic && $0.activity.hasSeparateRecording }
@@ -309,7 +312,9 @@ public struct RunSpace: Sendable {
     private func put(_ collection: String, key: String, record: JSONValue, account: String) async throws {
         var body = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }.mapValues(JSONValue.string)
         body["record"] = record
-        _ = try await session.call("com.atproto.space.putRecord", body: .json(.object(body)))
+        let written = JSONValue.object(body)
+        // A cancelled write could still land after a delete that follows it, so this always waits for the reply.
+        _ = try await Task { try await session.call("com.atproto.space.putRecord", body: .json(written)) }.value
     }
 
     private func deleteRecord(_ collection: String, key: String, account: String) async throws {

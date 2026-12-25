@@ -26,7 +26,7 @@ struct AccountView: View {
                         .confirmationDialog("Sign out of Better Run?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
                             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
                         } message: {
-                            Text(model.pendingForAccount.isEmpty
+                            Text(model.uploads.isEmpty
                                  ? "Your runs stay in your account."
                                  : "Some runs haven’t uploaded yet. They stay on this iPhone, and upload when you sign in to this account again.")
                         }
@@ -34,7 +34,6 @@ struct AccountView: View {
             }
         }
         .navigationTitle("Account")
-        .task(id: model.account) { await model.refreshPending() }
     }
 
     private var signedIn: some View {

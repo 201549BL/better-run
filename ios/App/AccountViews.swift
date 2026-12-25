@@ -84,7 +84,7 @@ struct HistoryView: View {
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .background(RunStyle.background)
-        .refreshable { await model.reloadHistory(); await model.refreshPending(); model.kick() }
+        .refreshable { await model.reloadHistory(); await model.syncNow() }
         .task(id: model.account) { await model.reloadHistory() }
     }
 
@@ -180,7 +180,7 @@ struct SavedRunView: View {
     private var isReadable: Bool { model.account == nil || model.account == account }
     private var canDelete: Bool { signedIn && !run.isPublic }
     /// The runner deleted the run, but the reply was lost. The app keeps trying.
-    private var isWaitingToDelete: Bool { model.isDeleting(run.key) }
+    private var isWaitingToDelete: Bool { model.isDeleting(run) }
     private var isOnlyOnPhone: Bool { signedIn && model.history.contains { $0.run.key == run.key && $0.isOnlyOnPhone } }
 
     var body: some View {
@@ -191,9 +191,10 @@ struct SavedRunView: View {
                         if deleting {
                             ProgressView("Deleting run…")
                         } else if isWaitingToDelete {
-                            Text("Your account hasn’t confirmed that this run is deleted. Better Run tries again by itself.")
+                            Text(model.deleteIssue(run).map { "This run isn’t deleted yet. \($0)" }
+                                 ?? "Your account hasn’t confirmed that this run is deleted. Better Run tries again by itself.")
                                 .foregroundStyle(.secondary)
-                            Button("Try again now") { model.kick() }
+                            Button("Try again now") { Task { await model.syncNow() } }
                         } else if let deleteIssue {
                             Text(deleteIssue).foregroundStyle(.secondary)
                             Button("Try deleting again", role: .destructive) { confirmingDelete = true }
@@ -234,21 +235,29 @@ struct SavedRunView: View {
             Button("Delete run", role: .destructive) { Task { await delete() } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(isOnlyOnPhone
-                 ? "Your account doesn’t list this run, so this iPhone may have the last copy. Deleting it can’t be undone."
-                 : "This permanently removes the run and its track from your private runs and this iPhone.")
+            Text(deleteConsequence)
         }
         .task(id: attempt) { await load() }
         .task(id: attempt) { await trackLoading() }
     }
 
+    private var deleteConsequence: String {
+        if isOnlyOnPhone {
+            return "Your account doesn’t list this run, so this iPhone may have the last copy. Deleting it can’t be undone."
+        }
+        let removed = run.privateKeys.count == 1
+            ? "This permanently removes the run and its track from your private runs and this iPhone."
+            : "More than one app saved this run. This permanently removes all \(run.privateKeys.count) private copies and their tracks, also from this iPhone."
+        return run.copies.contains(where: \.isPublic) ? removed + " Your public copy stays." : removed
+    }
+
     private var onlyOnPhoneSection: some View {
         Section {
             Label("Only on this iPhone", systemImage: "iphone").font(.headline)
-            if let item = model.pendingForAccount.first(where: { $0.key == run.key }) {
-                if let issue = model.runIssues[item.id] {
+            if let item = model.uploads.first(where: { $0.key == run.key }) {
+                if let issue = model.issue(for: item.id) {
                     Text(issue).foregroundStyle(.secondary)
-                    Button("Retry upload") { model.kick() }
+                    Button("Retry upload") { Task { await model.syncNow() } }
                 } else {
                     ProgressView("Uploading…")
                 }
@@ -304,7 +313,7 @@ struct SavedRunView: View {
         deleteIssue = nil
         defer { deleting = false }
         do {
-            try await model.deleteRun(run.key)
+            try await model.deleteRun(run)
             dismiss()
         } catch is CancellationError {
         } catch { deleteIssue = "Better Run couldn’t confirm that the run was deleted." }

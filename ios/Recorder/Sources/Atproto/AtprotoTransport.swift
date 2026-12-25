@@ -3,7 +3,7 @@ import Foundation
 public enum AtprotoError: Error, Equatable, Sendable {
     /// Offline, timed out, rate limited, or the server is failing. Try again later.
     case unavailable
-    /// The session is over. The runner has to sign in again.
+    /// This device has no session, or the host ended it. The runner has to sign in again.
     case signedOut
     /// The runner's host can't do this, usually because it has no private spaces yet.
     case unsupported

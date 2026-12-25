@@ -78,6 +78,16 @@ import Testing
     #expect(try await session.account() == nil)
 }
 
+/// The runner still has a session, so the app must not say they are signed out.
+@Test func aHostThatRefusesANewTokenDoesNotEndTheSession() async throws {
+    let host = FakeHost()
+    let session = try await signedIn(host)
+    await host.configure { $0.refusals = ["com.atproto.space.getSpace": 401] }
+    await #expect(throws: AtprotoError.rejected(status: 401, name: "Refused")) { try await session.call("com.atproto.space.getSpace") }
+    #expect(await host.refreshes == 1)
+    #expect(try await session.account() == FakeHost.did)
+}
+
 @Test func signingOutForgetsTheSession() async throws {
     let store = MemoryStore()
     let session = try await signedIn(FakeHost(), store: store)
