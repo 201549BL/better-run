@@ -56,8 +56,9 @@ public struct TrackMetrics: Sendable {
     public let routeSegments: [RouteSegment]
     public let splits: [RunSplit]
     public let splitHeartRates: [Int: SplitHeartRate]
-    public let paceSpans: [RunPaceSpan]
-    public let heartRateSpans: [HeartRateSpan]
+    public let heartRateChart: RunChart?
+    public let paceChart: RunChart?
+    public let elevationChart: RunChart?
     public let bestEfforts: [RunBestEffort]
     public let elevation: RunElevation?
 
@@ -163,12 +164,13 @@ public struct TrackMetrics: Sendable {
         finishRoute()
 
         routeSegments = segments
-        heartRateSpans = heartRate
         splits = RunPerformance.splits(edges, activeSeconds: active)
         splitHeartRates = RunPerformance.splitHeartRates(splits, spans: heartRate)
-        paceSpans = RunPerformance.paceSpans(edges)
         bestEfforts = RunPerformance.bestEfforts(edges)
         elevation = RunElevation.calculate(edges: elevationEdges, splits: splits)
+        heartRateChart = .heartRate(heartRate, edges: edges, activeSeconds: active)
+        paceChart = .pace(edges)
+        elevationChart = .elevation(elevation, edges: edges)
     }
 
     private static func metres(_ start: RoutePoint, _ end: RoutePoint) -> Double {

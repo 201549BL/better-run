@@ -48,37 +48,6 @@ enum RunPerformance {
         return value.isFinite ? value : nil
     }
 
-    static func paceSpans(_ edges: [RunDistanceEdge]) -> [RunPaceSpan] {
-        var spans: [RunPaceSpan] = []
-        var segment: Int?
-        var start = 0.0
-        var end = 0.0
-        var distance = 0.0
-        func append() {
-            let seconds = end - start
-            guard seconds >= 10, distance >= 15 else { return }
-            let pace = seconds / distance * 1000
-            spans.append(RunPaceSpan(startActiveSeconds: start, endActiveSeconds: end, secondsPerKilometre: pace))
-        }
-        for edge in edges where edge.end > edge.start {
-            if segment != edge.segment || edge.start != end {
-                if segment != nil { append() }
-                start = edge.start
-                distance = 0
-                segment = edge.segment
-            }
-            end = edge.end
-            distance += edge.distance
-            if end - start >= 30 {
-                append()
-                start = end
-                distance = 0
-            }
-        }
-        append()
-        return spans
-    }
-
     static func splits(_ edges: [RunDistanceEdge], activeSeconds: Double) -> [RunSplit] {
         let totalDistance = edges.reduce(0) { $0 + $1.distance }
         var splits: [RunSplit] = []

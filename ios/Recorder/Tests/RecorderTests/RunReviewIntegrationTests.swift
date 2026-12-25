@@ -65,7 +65,7 @@ import SQLiteRecordingStore
     let metrics = RunMetricsCalculator.calculate(inspection)
     #expect(reviewMetrics.summary.distanceMetres == metrics.summary.distanceMetres)
     #expect(reviewMetrics.summary.activeSeconds == metrics.summary.activeSeconds)
-    #expect(reviewMetrics.paceSpans.count == metrics.paceSpans.count)
+    #expect(reviewMetrics.track == metrics.track)
     #expect(reviewMetrics.splitHeartRates.count == metrics.splitHeartRates.count)
     #expect(reviewMetrics.movement?.movingSeconds == metrics.movement?.movingSeconds)
     #expect(reviewMetrics.bestEfforts.count == metrics.bestEfforts.count)
@@ -85,9 +85,11 @@ import SQLiteRecordingStore
         #expect(abs(result.averageBPM - expectedBPM) < 0.001)
         #expect(abs(result.coveredActiveSeconds - expectedCoverage) < 0.001)
     }
-    #expect(!metrics.paceSpans.isEmpty)
-    #expect(metrics.paceSpans.allSatisfy { abs($0.secondsPerKilometre - 300) < 0.001 })
-    #expect(metrics.paceSpans.allSatisfy { $0.endActiveSeconds <= 300 || $0.startActiveSeconds >= 300 })
+    let drawn = TrackMetrics(try #require(metrics.track))
+    let pace = try #require(drawn.paceChart)
+    #expect(pace.averages.allSatisfy { abs(($0 ?? 0) - 300) < 0.001 })
+    // The belt was silent for a third of the first kilometre.
+    #expect(try #require(drawn.heartRateChart).lines.count == 2)
     let averageBPM = try #require(metrics.heartRate.averageBPM)
     let expectedAverage = (140.0 * 200 + 150 * 305) / 505
     #expect(abs(averageBPM - expectedAverage) < 0.001)
