@@ -14,6 +14,9 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -99,6 +102,7 @@ internal class AndroidChrome(
     }
     private var page = AndroidPage(AndroidTab.RECORD, true, null, false)
     private var layout = RecordingLayout.MAP
+    private var alert = ""
     private var systemInsets: WindowInsets? = null
     private var statusInset = 0
     private var navigationInset = 0
@@ -160,6 +164,12 @@ internal class AndroidChrome(
         gpsStatus.isClickable = needsSettings
         gpsStatus.isFocusable = needsSettings
         updateMapControls()
+    }
+
+    fun setRecordingAlert(message: String) {
+        if (alert == message) return
+        alert = message
+        updateRecordingRegions()
     }
 
     fun setDark(dark: Boolean) {
@@ -239,7 +249,7 @@ internal class AndroidChrome(
         val viewport = content.height
         val safeHeight = (viewport - statusInset - navigationInset).coerceAtLeast(0)
         val drawer = dp(124f) + min(dp(410f), (safeHeight * 0.49f).roundToInt())
-        val preferred = navigationInset + if (layout == RecordingLayout.DRAWER) drawer else dp(244f)
+        val preferred = navigationInset + if (layout == RecordingLayout.DRAWER) drawer else dp(244f) + alertHeight()
         val footer = if (viewport == 0) preferred else min(preferred, (viewport - statusInset - dp(62f)).coerceAtLeast(0))
         val runeHeight = if (showsRecordFooter) footer else LayoutParams.MATCH_PARENT
         (runeView.layoutParams as FrameLayout.LayoutParams).let { params ->
@@ -275,6 +285,16 @@ internal class AndroidChrome(
             }
         }
         if (content.width > 0) gpsStatus.maxWidth = (content.width - cutoutLeft - cutoutRight - dp(132f)).coerceAtLeast(dp(72f))
+    }
+
+    /** The room that Rune needs to draw the alert above the recording controls. */
+    private fun alertHeight(): Int {
+        val width = content.width - cutoutLeft - cutoutRight - dp(32f)
+        if (alert.isEmpty() || width <= 0) return 0
+        val paint = TextPaint().apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
+        }
+        return StaticLayout.Builder.obtain(alert, 0, alert.length, paint, width).build().height + dp(14f)
     }
 
     private fun updateMapControls() {

@@ -139,6 +139,12 @@ fn history(state: &State, p: &Palette) -> El {
             p,
         ));
     }
+    page = page.children(
+        history
+            .note
+            .as_deref()
+            .map(|note| card(p).child(p.text(note, 16.0, 400.0, p.secondary))),
+    );
     if let Some(issue) = &history.issue {
         page = page.child(
             card(p)
@@ -155,6 +161,9 @@ fn history(state: &State, p: &Palette) -> El {
     } else if history.runs.is_empty() {
         if !history.loaded || history.loading {
             return page.child(p.text("Loading activities…", 16.0, 400.0, p.secondary));
+        }
+        if history.note.is_some() {
+            return page;
         }
         return page.child(empty_history(
             "No saved runs yet",

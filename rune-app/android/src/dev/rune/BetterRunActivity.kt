@@ -152,6 +152,7 @@ class BetterRunActivity : RuneActivity() {
         if (chrome.showsRecordingCanvas && record != null) {
             recordingMap.update(record)
             chrome.setGpsStatus(record.optBoolean("gpsReady"), record.optBoolean("gpsSettings"))
+            chrome.setRecordingAlert(record.optString("alert"))
         }
         if (previousCanvas != chrome.showsRecordingCanvas || previousStats != chrome.showsExpandedStats) {
             updateBars(resources.configuration)

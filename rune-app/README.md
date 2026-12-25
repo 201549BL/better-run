@@ -57,10 +57,18 @@ rustup target add aarch64-linux-android
 
 The script builds `target/android/better-run-rune-arm64-v8a.apk` with a local debug key. For installation and launch, set `ANDROID_SERIAL` to a running ARM64 emulator or device from `adb devices` and add `--install`. Use the same pinned Rune checkout for the Android host and the Rust dependency.
 
+The recorder's rules that don't need Android are plain Kotlin in `android/src/com/betterrun/runepreview/recorder/`. Their tests run on your computer with the Kotlin compiler and JDK above:
+
+```sh
+./scripts/test-kotlin.sh
+```
+
 The default Vulkan driver crashed during renderer startup on the API 36 emulator used for this preview. Launching that emulator with `-gpu swiftshader -feature -Vulkan` let Rune use OpenGL ES.
 
 The Android interface follows the iPhone layout with Android system bars, tab navigation, back controls, permission prompts, and the document picker. The recording screen uses an interactive OpenStreetMap view with pan, zoom, recentering, and visible attribution. Rune renders the recording metrics, sensor drawer, History, Account, and run details.
 
 The Android app provides local recording, recovery, a local history, and raw JSON export. AT Protocol sign-in and cloud backup aren't built for Android yet. The recording service and Bluetooth permissions are specific to Android, so use a physical phone and a belt for hardware acceptance testing.
+
+When a write fails, the app holds new readings in memory and tries again by itself. After 1,000 readings or 1 MiB it stops listening until a write works, and says so on the recording screen. If SQLite can't read the recordings database, the app moves it to a `recordings-damaged-<UTC time>` folder in its private storage and starts a new one. It never deletes the damaged one.
 
 Mobile development uses build, install, and launch. The [migration research](../docs/rune-migration-research.md) records the desktop hot-patch measurements.

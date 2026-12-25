@@ -9,6 +9,7 @@ use super::State;
 use super::model::{Button, Recording};
 
 const FONT: Family = Family::Named("Roboto");
+const ALERT_GAP: f32 = 12.0;
 static INSTRUMENT: LazyLock<Color> = LazyLock::new(|| color("#131d1f"));
 static ACTION: LazyLock<Color> = LazyLock::new(|| color("#b8215e"));
 static MUTED: LazyLock<Color> = LazyLock::new(|| color("#939798"));
@@ -61,12 +62,16 @@ pub(super) fn page(state: &State, cx: &mut Cx<State>) -> El {
     }
     let [top, right, bottom, left] = cx.safe_area();
     let layout = state.record_layout;
+    let scale = cx.system_text_scale();
+    let alert_height = run.alert.as_deref().map_or(0.0, |message| {
+        let width = cx.window_size().0 - left - right - 32.0;
+        rune::text::measure(message, &[], alert_style(scale), Some(width)).1 + ALERT_GAP
+    });
     let drawer_details_height = if layout.stats() {
         ((cx.window_size().1 - top - bottom).max(0.0) * 0.49).min(410.0)
     } else {
-        (cx.window_size().1 - bottom - 124.0).max(0.0)
+        (cx.window_size().1 - bottom - 124.0 - alert_height).max(0.0)
     };
-    let scale = cx.system_text_scale();
     let mut view = col().key("record").w_full().h_full().pl(left).pr(right);
     if layout.stats() {
         view = view
@@ -84,6 +89,25 @@ pub(super) fn page(state: &State, cx: &mut Cx<State>) -> El {
         }
     }
     view.child(drawer(run, layout, bottom, drawer_details_height, scale))
+}
+
+fn alert(message: &str, scale: f32) -> El {
+    col()
+        .key("record-alert")
+        .w_full()
+        .px(16.0)
+        .pb(ALERT_GAP)
+        .child(
+            text(message)
+                .font(alert_style(scale))
+                .color(*PAUSED)
+                .role("alert")
+                .wrap(),
+        )
+}
+
+fn alert_style(scale: f32) -> TextStyle {
+    TextStyle::new(14.0 * scale, 500.0).family(FONT)
 }
 
 fn compact_stats(run: &Recording, width: f32, scale: f32) -> El {
@@ -351,6 +375,7 @@ fn drawer(run: &Recording, layout: Layout, bottom: f32, details_height: f32, sca
                         .fill(Color::WHITE.alpha(0.55)),
                 ),
         )
+        .children(run.alert.as_deref().map(|message| alert(message, scale)))
         .child(active_controls)
         .children(is_open.then(|| sensors(run, details_height, scale)))
 }
@@ -457,6 +482,7 @@ fn sensors(run: &Recording, height: f32, scale: f32) -> El {
         .children(
             run.notices
                 .iter()
+                .filter(|notice| run.alert.as_ref() != Some(*notice))
                 .map(|notice| typeface(notice, 14.0 * scale, 400.0, *PAUSED).wrap()),
         )
         .children(

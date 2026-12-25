@@ -18,6 +18,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.ParcelUuid
 import android.util.Base64
+import com.betterrun.runepreview.recorder.Mark
 import java.util.UUID
 
 internal data class Belt(val address: String, val name: String) {

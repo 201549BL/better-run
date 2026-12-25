@@ -2,9 +2,19 @@ package com.betterrun.runepreview
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.database.sqlite.SQLiteOpenHelper
 import android.os.SystemClock
+import com.betterrun.runepreview.recorder.DamagedRecordings
+import com.betterrun.runepreview.recorder.Mark
+import com.betterrun.runepreview.recorder.ReadRuns
+import com.betterrun.runepreview.recorder.Reading
+import com.betterrun.runepreview.recorder.StorageError
+import com.betterrun.runepreview.recorder.StorageFailure
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.TimeZone
@@ -15,22 +25,23 @@ internal fun json(vararg values: Pair<String, Any?>) = JSONObject().apply {
     values.forEach { (name, value) -> put(name, value) }
 }
 
-internal data class Mark(val utc: Double, val uptime: Double, val epoch: String) {
-    fun encode() = json("utc" to utc, "uptime" to uptime, "epoch" to epoch)
+private val processEpoch = UUID.randomUUID().toString()
 
-    companion object {
-        private val processEpoch = UUID.randomUUID().toString()
+internal fun Mark.Companion.now() = Mark(
+    System.currentTimeMillis() / 1000.0,
+    SystemClock.elapsedRealtimeNanos() / 1_000_000_000.0,
+    processEpoch,
+)
 
-        fun now() = Mark(
-            System.currentTimeMillis() / 1000.0,
-            SystemClock.elapsedRealtimeNanos() / 1_000_000_000.0,
-            processEpoch,
-        )
+internal fun Mark.encode() = json("utc" to utc, "uptime" to uptime, "epoch" to epoch)
 
-        fun decode(value: JSONObject) = Mark(
-            value.getDouble("utc"), value.getDouble("uptime"), value.getString("epoch"),
-        )
-    }
+private fun decodeMark(value: JSONObject) = Mark(
+    value.getDouble("utc"), value.getDouble("uptime"), value.getString("epoch"),
+)
+
+internal fun recordingEvent(kind: String, at: Mark): Reading {
+    val id = UUID.randomUUID().toString()
+    return Reading("events", id, json("id" to id, "at" to at.encode(), "kind" to kind, "detail" to "").toString(), at)
 }
 
 internal data class Run(val body: JSONObject) {
@@ -38,7 +49,7 @@ internal data class Run(val body: JSONObject) {
     val state: String get() = body.getString("state")
     val activeSeconds: Double get() = body.getDouble("activeSeconds")
     val startedAt: Double get() = body.getDouble("startedAt")
-    val checkpoint: Mark get() = Mark.decode(body.getJSONObject("checkpoint"))
+    val checkpoint: Mark get() = decodeMark(body.getJSONObject("checkpoint"))
     val source: JSONObject? get() = body.getJSONObject("heartRate").optJSONObject("source")?.getJSONObject("_0")
 
     fun next(state: String, at: Mark, activeFrom: Mark? = null, beginInterval: Boolean = false): Run {
@@ -64,12 +75,13 @@ internal data class Run(val body: JSONObject) {
         return Run(next)
     }
 
-    fun recover(): Run {
-        val next = next("interrupted", checkpoint)
+    /** Ends the active stretch at [at], the last moment something was recorded. */
+    fun interrupted(at: Mark, activeFrom: Mark? = null): Run {
+        val next = next("interrupted", at, activeFrom)
         val intervals = next.body.getJSONArray("intervals")
         if (intervals.length() > 0) {
             val last = intervals.getJSONObject(intervals.length() - 1)
-            if (!last.has("end")) last.put("end", checkpoint.utc)
+            if (!last.has("end")) last.put("end", at.utc)
         }
         return next
     }
@@ -92,9 +104,20 @@ internal data class Run(val body: JSONObject) {
     }
 }
 
-/** All writes are owned by the capture worker. Commit the evidence, checkpoint and run together. */
-internal class RecordingStore(context: Context) : SQLiteOpenHelper(context, "recordings.sqlite", null, 1) {
+/**
+ * All writes are owned by the capture worker. Commit the evidence, checkpoint and run together.
+ *
+ * Android's own error handler deletes a damaged database. Here it's set aside, and [onDamaged] is told.
+ */
+internal class RecordingStore private constructor(
+    context: Context, private val damaged: DamagedRecordings, private val errors: DatabaseErrorHandler,
+) : SQLiteOpenHelper(context, FILE, null, 1, errors) {
+    constructor(context: Context, damaged: DamagedRecordings, onDamaged: () -> Unit) :
+        this(context, damaged, DatabaseErrorHandler { keep(it, damaged, onDamaged) })
+
     init { setWriteAheadLoggingEnabled(true) }
+
+    val hasDamagedRecordings get() = damaged.exist()
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -126,33 +149,22 @@ internal class RecordingStore(context: Context) : SQLiteOpenHelper(context, "rec
         error("Unsupported recording database upgrade $oldVersion to $newVersion")
     }
 
-    fun latest(): Run? = readableDatabase.rawQuery("SELECT body FROM runs ORDER BY sequence DESC LIMIT 1", null).use {
-        if (it.moveToFirst()) Run(JSONObject(it.getString(0))) else null
-    }
-
-    fun saved(): List<Run> = readableDatabase.rawQuery("SELECT body FROM runs WHERE state = 'saved' ORDER BY sequence DESC", null).use {
-        buildList { while (it.moveToNext()) add(Run(JSONObject(it.getString(0)))) }
-    }
-
-    fun inspect(id: String): JSONObject? {
-        val run = readableDatabase.rawQuery("SELECT body FROM runs WHERE id = ?", arrayOf(id)).use {
-            if (it.moveToFirst()) JSONObject(it.getString(0)) else return null
+    /** Newest first. A newer run that is finished doesn't hide an older one that isn't. */
+    fun unfinished(): ReadRuns<Run> = storage(::getReadableDatabase) { db ->
+        readRuns(db, "state NOT IN ('saved', 'discarded')") { id ->
+            // Working out where it stopped reads every field that recovery needs.
+            requireNotNull(run(db, id)).also { it.interrupted(it.checkpoint) }
         }
-        val result = json("run" to run)
-        for (kind in listOf("locations", "heartRates", "events", "checkpoints")) {
-            val rows = JSONArray()
-            readableDatabase.rawQuery(
-                "SELECT body FROM evidence WHERE run_id = ? AND kind = ? ORDER BY sequence", arrayOf(id, kind),
-            ).use { while (it.moveToNext()) rows.put(JSONObject(it.getString(0))) }
-            result.put(kind, rows)
-        }
-        return result
     }
 
-    fun commit(run: Run, observation: Pair<String, JSONObject>? = null, event: String? = null, checkpoint: Boolean = false) {
-        val db = writableDatabase
-        db.beginTransaction()
-        try {
+    fun <T> saved(read: (JSONObject) -> T): ReadRuns<T> = storage(::getReadableDatabase) { db ->
+        readRuns(db, "state = 'saved'") { id -> read(requireNotNull(inspect(db, id))) }
+    }
+
+    fun inspect(id: String): JSONObject? = storage(::getReadableDatabase) { db -> inspect(db, id) }
+
+    fun commit(run: Run, readings: List<Reading>, checkpoint: Boolean) = storage(::getWritableDatabase) { db ->
+        transaction(db) {
             val changes = ContentValues().apply {
                 put("state", run.state)
                 put("body", run.body.toString())
@@ -161,33 +173,116 @@ internal class RecordingStore(context: Context) : SQLiteOpenHelper(context, "rec
                 changes.put("id", run.id)
                 db.insertOrThrow("runs", null, changes)
             }
-            if (observation != null) {
-                val (kind, body) = observation
-                insertEvidence(db, run.id, kind, body.getString("id"), body)
-            }
-            if (event != null) {
-                val id = UUID.randomUUID().toString()
-                insertEvidence(db, run.id, "events", id, json("id" to id, "at" to Mark.now().encode(), "kind" to event, "detail" to ""))
-            }
+            for (reading in readings) insertEvidence(db, run.id, reading.kind, reading.id, reading.body)
             if (checkpoint) {
-                val mark = run.checkpoint.encode()
-                insertEvidence(db, run.id, "checkpoints", run.body.getInt("revision").toString(), json(
-                    "at" to mark, "state" to run.state, "activeSeconds" to run.activeSeconds,
-                ))
+                val body = json("at" to run.checkpoint.encode(), "state" to run.state, "activeSeconds" to run.activeSeconds)
+                insertEvidence(db, run.id, "checkpoints", run.body.getInt("revision").toString(), body.toString())
             }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
-    private fun insertEvidence(db: SQLiteDatabase, run: String, kind: String, id: String, body: JSONObject) {
+    private fun run(db: SQLiteDatabase, id: String): Run? =
+        db.rawQuery("SELECT body FROM runs WHERE id = ?", arrayOf(id)).use {
+            if (it.moveToFirst()) Run(JSONObject(it.getString(0))) else null
+        }
+
+    private fun inspect(db: SQLiteDatabase, id: String): JSONObject? {
+        val result = json("run" to (run(db, id) ?: return null).body)
+        for (kind in listOf("locations", "heartRates", "events", "checkpoints")) {
+            val rows = JSONArray()
+            db.rawQuery(
+                "SELECT body FROM evidence WHERE run_id = ? AND kind = ? ORDER BY sequence", arrayOf(id, kind),
+            ).use { while (it.moveToNext()) rows.put(JSONObject(it.getString(0))) }
+            result.put(kind, rows)
+        }
+        return result
+    }
+
+    private fun <T> readRuns(db: SQLiteDatabase, condition: String, read: (String) -> T): ReadRuns<T> {
+        val ids = db.rawQuery("SELECT id FROM runs WHERE $condition ORDER BY sequence DESC", null).use {
+            buildList { while (it.moveToNext()) add(it.getString(0)) }
+        }
+        val runs = ids.mapNotNull { id ->
+            try {
+                read(id)
+            } catch (error: SQLiteDatabaseCorruptException) {
+                throw error
+            } catch (_: Exception) {
+                null // Whatever is wrong with this run, it's counted and the others are still read.
+            }
+        }
+        return ReadRuns(runs, unreadable = ids.size - runs.size)
+    }
+
+    /** Runs one whole operation. If the database turns out to be damaged, it runs once more on the new one. */
+    private fun <T> storage(open: () -> SQLiteDatabase, work: (SQLiteDatabase) -> T): T = try {
+        try {
+            attempt(open, work)
+        } catch (_: SQLiteDatabaseCorruptException) {
+            attempt(open, work)
+        }
+    } catch (error: SQLiteFullException) {
+        throw StorageError(StorageFailure.FULL, error)
+    } catch (error: SQLiteException) {
+        throw StorageError(StorageFailure.UNAVAILABLE, error)
+    }
+
+    private fun <T> attempt(open: () -> SQLiteDatabase, work: (SQLiteDatabase) -> T): T {
+        val db = open()
+        try {
+            return work(db)
+        } catch (error: SQLiteDatabaseCorruptException) {
+            // Android tells the handler about damage found by a statement, but not by BEGIN or COMMIT.
+            if (db.isOpen) errors.onCorruption(db)
+            throw error
+        }
+    }
+
+    private fun transaction(db: SQLiteDatabase, work: () -> Unit) {
+        db.beginTransaction()
+        try {
+            work()
+            db.setTransactionSuccessful()
+        } catch (error: Exception) {
+            try {
+                db.endTransaction()
+            } catch (second: RuntimeException) {
+                // SQLite rolls back by itself when storage is full, and then there's nothing left to end.
+                error.addSuppressed(second)
+            }
+            throw error
+        }
+        db.endTransaction()
+    }
+
+    private fun insertEvidence(db: SQLiteDatabase, run: String, kind: String, id: String, body: String) {
         val values = ContentValues().apply {
             put("run_id", run)
             put("kind", kind)
             put("id", id)
-            put("body", body.toString())
+            put("body", body)
         }
         db.insertWithOnConflict("evidence", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+    }
+
+    companion object {
+        const val FILE = "recordings.sqlite"
+
+        /**
+         * The files move before the database closes. SQLite leaves the files of a moved database alone when it
+         * closes. Otherwise it would copy the -wal into the damaged file and delete it.
+         */
+        private fun keep(db: SQLiteDatabase, damaged: DamagedRecordings, onDamaged: () -> Unit) {
+            val kept = damaged.setAside() != null
+            if (db.isOpen) {
+                try {
+                    if (db.inTransaction()) db.endTransaction()
+                } catch (_: SQLiteException) {
+                    // A damaged database may not roll back. Nothing more is written to it either way.
+                }
+                db.close()
+            }
+            if (kept) onDamaged()
+        }
     }
 }

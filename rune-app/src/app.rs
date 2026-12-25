@@ -324,6 +324,84 @@ mod tests {
 
     use super::*;
 
+    /// Draws what the Android host sent, and returns the text on screen.
+    fn android_screen(snapshot: &str, layout: android_record::Layout) -> String {
+        let snapshot: Snapshot = serde_json::from_str(snapshot).unwrap();
+        let mut runtime = preview_app().headless_runtime((402.0, 800.0), Env::default());
+        runtime.state.tab = snapshot.android_tab.map(Tab::from).unwrap();
+        runtime.state.snapshot = Arc::new(snapshot);
+        runtime.state.record_layout = layout;
+        runtime.frame(0.0);
+        runtime.accessibility_json().to_string()
+    }
+
+    fn android_history(history: &str) -> String {
+        android_screen(
+            &format!(r#"{{"androidTab":"history","history":{history}}}"#),
+            android_record::Layout::Map,
+        )
+    }
+
+    const SAVED_RUN: &str = r#"{"id":"1","date":"December 25, 2026","distance":"5.00 km","pace":"5:00 /km","activeTime":"0:25:00"}"#;
+
+    #[test]
+    fn android_history_that_failed_to_load_is_not_shown_as_empty() {
+        let failed = android_history(
+            r#"{"local":true,"loaded":false,"issue":"The runs couldn’t be read.","runs":[]}"#,
+        );
+        assert!(failed.contains("The runs couldn’t be read."));
+        assert!(failed.contains("Try again"));
+        assert!(!failed.contains("No saved runs yet"));
+
+        let empty = android_history(r#"{"local":true,"loaded":true,"runs":[]}"#);
+        assert!(empty.contains("No saved runs yet"));
+    }
+
+    #[test]
+    fn android_history_shows_the_runs_beside_one_that_failed() {
+        let screen = android_history(&format!(
+            r#"{{"local":true,"loaded":true,"issue":"One run couldn’t be read.","runs":[{SAVED_RUN}]}}"#
+        ));
+        assert!(screen.contains("One run couldn’t be read."));
+        assert!(screen.contains("5.00 km"));
+    }
+
+    #[test]
+    fn android_history_says_that_older_runs_are_in_a_damaged_file() {
+        let note = "Some older recordings are in a damaged file.";
+        let empty = android_history(&format!(
+            r#"{{"local":true,"loaded":true,"note":"{note}","runs":[]}}"#
+        ));
+        assert!(empty.contains(note));
+        assert!(!empty.contains("No saved runs yet"));
+
+        let newer = android_history(&format!(
+            r#"{{"local":true,"loaded":true,"note":"{note}","runs":[{SAVED_RUN}]}}"#
+        ));
+        assert!(newer.contains(note));
+        assert!(newer.contains("5.00 km"));
+    }
+
+    #[test]
+    fn android_storage_alert_shows_with_the_drawer_closed() {
+        let recording = r#"{"androidTab":"record","record":{"state":"recording","alert":"This phone’s storage is full.",
+            "notices":["This phone’s storage is full.","Another notice."],"actions":[{"kind":"pause","label":"Pause","enabled":true}]}}"#;
+        for layout in [
+            android_record::Layout::Map,
+            android_record::Layout::Stats,
+            android_record::Layout::Drawer,
+            android_record::Layout::StatsDrawer,
+        ] {
+            let screen = android_screen(recording, layout);
+            assert!(screen.contains("This phone’s storage is full."));
+            assert_eq!(
+                screen.contains("Another notice."),
+                layout.id() == "drawer" || layout == android_record::Layout::StatsDrawer
+            );
+            assert!(screen.contains("Pause"));
+        }
+    }
+
     #[test]
     fn navigates_between_record_history_and_the_selected_run() {
         let mut runtime = preview_app().headless_runtime((402.0, 800.0), Env::default());

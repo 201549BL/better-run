@@ -2,6 +2,10 @@ package com.betterrun.runepreview
 
 import android.location.Location
 import android.util.Base64
+import com.betterrun.runepreview.recorder.ActiveInterval
+import com.betterrun.runepreview.recorder.ActiveTime
+import com.betterrun.runepreview.recorder.Fix
+import com.betterrun.runepreview.recorder.RunProgress
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -30,54 +34,35 @@ internal fun runDate(run: Run): String = SimpleDateFormat("MMMM d, yyyy · HH:mm
 internal fun action(kind: String, label: String, enabled: Boolean = true, style: String? = null) =
     json("kind" to kind, "label" to label, "enabled" to enabled, "style" to style)
 
+internal fun runProgress(): RunProgress {
+    val result = FloatArray(1)
+    return RunProgress { from, to ->
+        Location.distanceBetween(from.latitude, from.longitude, to.latitude, to.longitude, result)
+        result[0].toDouble()
+    }
+}
+
 internal class LocalRunMetrics(archive: JSONObject) {
     private val run = Run(archive.getJSONObject("run"))
-    private val intervals = objects(run.body.getJSONArray("intervals"))
-    private val edgeDistance = FloatArray(1)
-    private val route = JSONArray()
-    private val splits = JSONArray()
-    private val readings: List<Int>
-    private var metres: Double? = null
-
-    init {
-        var splitElapsed = 0.0
-        var total = 0.0
-        var nextKilometre = 1000
-        var lastFix: JSONObject? = null
-        var lastInterval: JSONObject? = null
-        var segment: JSONArray? = null
-        for (fix in objects(archive.getJSONArray("locations")).sortedBy { it.getDouble("observedAt") }) {
-            val time = fix.getDouble("observedAt")
-            val interval = activeInterval(time)
-            val good = fix.getDouble("horizontalAccuracy") in 0.0..30.0 && interval != null
-            val previous = lastFix
-            if (good && previous != null && interval === lastInterval) {
-                val previousTime = previous.getDouble("observedAt")
-                val dt = time - previousTime
-                val edge = edge(previous, fix, dt)
-                if (edge != null) {
-                    val currentSegment = segment ?: JSONArray().also { it.put(point(previous)); route.put(it) }
-                    currentSegment.put(point(fix))
-                    segment = currentSegment
-                    if (total + edge >= nextKilometre) {
-                        val crossingTime = previousTime + dt * (nextKilometre - total) / edge
-                        val crossing = activeTime(interval, crossingTime)
-                        splits.put(metric("${nextKilometre / 1000} km", duration(crossing - splitElapsed)))
-                        nextKilometre += 1000
-                        splitElapsed = crossing
-                    }
-                    total += edge
-                    metres = total
-                } else segment = null
-            } else segment = null
-            lastFix = fix.takeIf { good }
-            lastInterval = interval
-        }
-        readings = objects(archive.getJSONArray("heartRates")).mapNotNull {
-            val receipt = it.getJSONObject("delivered").getDouble("utc")
-            if (activeInterval(receipt) == null) null else heartRate(Base64.decode(it.getJSONObject("evidence").getString("packet"), Base64.DEFAULT))
-        }
+    private val active = ActiveTime(objects(run.body.getJSONArray("intervals")).map {
+        ActiveInterval(
+            it.getDouble("start"), it.optDouble("end", run.checkpoint.utc), it.getDouble("seconds"), it.getBoolean("clockAmbiguous"),
+        )
+    })
+    private val readings = objects(archive.getJSONArray("heartRates")).mapNotNull {
+        val receipt = it.getJSONObject("delivered").getDouble("utc")
+        if (active.at(receipt) == null) null else heartRate(Base64.decode(it.getJSONObject("evidence").getString("packet"), Base64.DEFAULT))
     }
+
+    /** Resuming the run continues from this. */
+    val progress = runProgress().apply {
+        addSaved(objects(archive.getJSONArray("locations")).map {
+            Fix(it.getDouble("latitude"), it.getDouble("longitude"), it.getDouble("horizontalAccuracy"), it.getDouble("observedAt"))
+        }, active)
+    }
+    private val metres = progress.metres
+    private val route = routeJson(progress.route)
+    private val splits = JSONArray(progress.kilometres.map { metric("${it.number} km", duration(it.seconds)) })
 
     fun summary() = json(
         "id" to run.id, "date" to runDate(run), "distance" to distance(metres),
@@ -120,27 +105,6 @@ internal class LocalRunMetrics(archive: JSONObject) {
             .put("isReview", reviewing)
     }
 
-    private fun activeInterval(at: Double) = intervals.singleOrNull {
-        at >= it.getDouble("start") && at <= it.optDouble("end", run.checkpoint.utc)
-    }?.takeUnless { it.getBoolean("clockAmbiguous") }
-
-    private fun activeTime(interval: JSONObject, at: Double): Double {
-        val offset = intervals.takeWhile { it !== interval }.sumOf { it.getDouble("seconds") }
-        val start = interval.getDouble("start")
-        val span = interval.optDouble("end", run.checkpoint.utc) - start
-        if (span <= 0) return offset
-        return offset + (at - start) / span * interval.getDouble("seconds")
-    }
-
-    private fun edge(previous: JSONObject, current: JSONObject, duration: Double): Double? {
-        if (duration <= 0 || duration > 15.0) return null
-        Location.distanceBetween(previous.getDouble("latitude"), previous.getDouble("longitude"),
-            current.getDouble("latitude"), current.getDouble("longitude"), edgeDistance)
-        val value = edgeDistance[0].toDouble()
-        return value.takeIf { it.isFinite() && it <= duration * 12.0 }
-    }
-
-    private fun point(fix: JSONObject) = json("lat" to fix.getDouble("latitude"), "lon" to fix.getDouble("longitude"))
     private fun metric(label: String, value: String) = json("label" to label, "value" to value)
     private fun objects(array: JSONArray) = (0 until array.length()).map(array::getJSONObject)
 }

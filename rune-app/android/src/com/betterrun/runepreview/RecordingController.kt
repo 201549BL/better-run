@@ -9,6 +9,17 @@ import android.location.LocationManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import com.betterrun.runepreview.recorder.Capture
+import com.betterrun.runepreview.recorder.DamagedRecordings
+import com.betterrun.runepreview.recorder.Fix
+import com.betterrun.runepreview.recorder.HeldReadings
+import com.betterrun.runepreview.recorder.Mark
+import com.betterrun.runepreview.recorder.Reading
+import com.betterrun.runepreview.recorder.RunHistory
+import com.betterrun.runepreview.recorder.RunProgress
+import com.betterrun.runepreview.recorder.StorageError
+import com.betterrun.runepreview.recorder.StorageFailure
+import com.betterrun.runepreview.recorder.storageNotice
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicReference
@@ -18,7 +29,7 @@ import java.util.concurrent.atomic.AtomicReference
 internal class RecordingController private constructor(private val context: Context) {
     private val worker = Handler(HandlerThread("Better Run recorder").apply { start() }.looper)
     private val locations = context.getSystemService(LocationManager::class.java)
-    private val store = RecordingStore(context)
+    private val store = RecordingStore(context, DamagedRecordings(context.getDatabasePath(RecordingStore.FILE)), ::recordingsDamaged)
     private val belts = HeartRateCapture(context, worker, ::publish, ::heartRateReceived)
     private var run: Run? = null
     private var activeFrom: Mark? = null
@@ -32,13 +43,21 @@ internal class RecordingController private constructor(private val context: Cont
     private var issue: String? = null
     private var pendingStart: String? = null
     private var detailID: String? = null
-    private var saved = JSONArray()
+    private var history = RunHistory<JSONObject>()
+    private var damagedNote: String? = null
     private var detail: JSONObject? = null
     private var service: RecordingService? = null
-    private var pendingObservation: Triple<String, JSONObject, Mark>? = null
-    private var liveMetres: Double? = null
-    private var lastLiveFix: Location? = null
-    private val liveDisplay = LiveRunDisplay()
+
+    /** False until the app has looked for a run that was never finished. A new run can't start before that. */
+    private var recovered = false
+    private val held = HeldReadings()
+
+    /** Why the last write failed. Null as soon as one works. */
+    private var storageFailure: StorageFailure? = null
+    private var damage: String? = null
+
+    /** Null when the saved readings couldn't be read, because then the distance so far is unknown. */
+    private var progress: RunProgress? = null
     private var lastCheckpoint: Mark? = null
     private val export = AtomicReference<Pair<String, String>?>(null)
     @Volatile var snapshot = "{}"
@@ -65,7 +84,7 @@ internal class RecordingController private constructor(private val context: Cont
             try {
                 dispatchOnWorker(command)
             } catch (error: Exception) {
-                issue = error.message ?: "The recording action could not finish."
+                report(error, "The recording action could not finish.")
             }
             publish()
         }
@@ -85,23 +104,25 @@ internal class RecordingController private constructor(private val context: Cont
             val now = Mark.now()
             try {
                 if (command == "resume") {
-                    val resumed = requireNotNull(run).next("recording", now, beginInterval = true)
+                    val current = requireNotNull(run)
+                    val resumed = current.next("recording", now, beginInterval = true)
                     resumed.body.put("generation", java.util.UUID.randomUUID().toString())
-                    commit(resumed, event = "resume", checkpoint = true)
+                    if (progress == null) progress = savedMetrics(current.id)?.progress
+                    commit(resumed, event = "resume")
                 } else {
                     val source = if (command == "startWithoutHeartRate") null else belts.chosen?.source()
-                    commit(Run.start(now, source), event = "recording", checkpoint = true)
-                    liveMetres = null
+                    commit(Run.start(now, source), event = "recording")
+                    progress = runProgress()
+                    damage = null
                 }
-                activeFrom = now
+                beginStretch(now)
                 captureFrom = now
-                lastLiveFix = null
                 detailID = null
                 detail = null
                 issue = null
                 syncSensors()
             } catch (error: Exception) {
-                issue = error.message ?: "Could not begin recording."
+                report(error, "Could not begin recording.")
                 instance.stopSelf()
             }
             publish()
@@ -120,32 +141,70 @@ internal class RecordingController private constructor(private val context: Cont
         worker.post {
             if (service !== instance) return@post
             service = null
-            if (captureActive) {
-                activeFrom = null
-                captureFrom = null
-                try {
-                    commit(requireNotNull(run).recover(), event = "interrupted", checkpoint = true)
-                } catch (error: Exception) {
-                    issue = error.message ?: "Could not mark the run interrupted."
-                }
-            }
+            if (captureActive) interrupt(held.lastReceived ?: requireNotNull(run).checkpoint)
             syncSensors()
             publish()
         }
     }
 
+    /** Opens a run that was never finished, whatever was recorded after it. */
     private fun recover() {
-        try {
-            run = store.latest()
-            val latest = run
-            if (latest?.state in setOf("recording", "paused")) {
-                commit(requireNotNull(latest).recover(), event = "interrupted", checkpoint = true)
+        recovered = false
+        val found = try {
+            store.unfinished().runs.firstOrNull()
+        } catch (_: StorageError) {
+            return // The notice says so, and the next tick tries again.
+        }
+        recovered = true
+        if (found == null) return
+        val saved = savedMetrics(found.id)
+        run = found
+        progress = saved?.progress
+        if (captureActive) interrupt(found.checkpoint)
+        if (found.state == "reviewing" && saved != null) showDetail(found.id, saved)
+    }
+
+    /**
+     * The interruption has already happened, so it shows even if it can't be saved yet. If the app stops before
+     * that, the next launch finds the run at its last checkpoint and gets here again.
+     */
+    private fun interrupt(at: Mark) {
+        run = requireNotNull(run).interrupted(at, activeFrom)
+        activeFrom = null
+        captureFrom = null
+        held.hold(recordingEvent("interrupted", Mark.now()))
+        saveHeld(at, checkpoint = true)
+    }
+
+    private fun savedMetrics(id: String): LocalRunMetrics? = try {
+        store.inspect(id)?.let(::LocalRunMetrics)
+    } catch (_: Exception) {
+        null // The run can still be resumed or saved. Its distance shows as unavailable.
+    }
+
+    /**
+     * The store has set a damaged database aside. The runs it held can't be listed any more, but the open run is
+     * written to the new one. Otherwise it could be neither reviewed nor discarded.
+     */
+    private fun recordingsDamaged() {
+        damage = DamagedRecordings.NOTICE
+        worker.post {
+            run?.takeIf { hasUnfinishedRun() }?.let { current ->
+                saveHeld(captureMark(current), checkpoint = true)
+                if (current.state == "reviewing") savedMetrics(current.id)?.let {
+                    issue = null
+                    showDetail(current.id, it)
+                }
             }
             refreshHistory()
-            if (run?.state == "reviewing") showDetail(requireNotNull(run).id)
-        } catch (error: Exception) {
-            issue = error.message ?: "Could not reopen local recordings."
+            publish()
         }
+    }
+
+    /** A failed write has a notice of its own, which goes away when a write works. */
+    private fun report(error: Exception, fallback: String) {
+        if (error is StorageError && storageFailure != null) return
+        issue = error.message ?: fallback
     }
 
     private fun dispatchOnWorker(command: JSONObject) {
@@ -176,7 +235,7 @@ internal class RecordingController private constructor(private val context: Cont
             "pause" -> pause()
             "resume", "resumeRun" -> resume()
             "finish", "reviewRun" -> review()
-            "retry" -> { flushObservation(); syncSensors(); issue = null }
+            "retry" -> { issue = null; run?.let { saveHeld(captureMark(it)) } }
             "discardInterrupted", "discardRun" -> discard()
             "saveRun" -> save()
             "openRun" -> showDetail(id)
@@ -200,6 +259,7 @@ internal class RecordingController private constructor(private val context: Cont
         val resuming = command == "resume"
         if (!resuming) {
             require(!hasUnfinishedRun()) { "Finish or discard the current run first." }
+            require(recovered) { "Better Run hasn’t been able to look for an unfinished run yet." }
             require(gpsReady) { "Wait for an accurate GPS fix." }
             if (command == "start" && belts.chosen != null) {
                 require(belts.ready) { "Wait for the belt or start without heart rate." }
@@ -218,35 +278,33 @@ internal class RecordingController private constructor(private val context: Cont
 
     private fun pause() {
         requireState("recording")
-        flushObservation()
-        commit(requireNotNull(run).next("paused", Mark.now(), activeFrom), event = "pause", checkpoint = true)
+        commit(requireNotNull(run).next("paused", Mark.now(), activeFrom), event = "pause")
         activeFrom = null
-        lastLiveFix = null
     }
 
     private fun resume() {
         val current = requireState("paused", "interrupted", "reviewing")
-        flushObservation()
         if (current.state == "paused" && service != null) {
             val now = Mark.now()
-            commit(requireNotNull(run).next("recording", now, beginInterval = true), event = "resume", checkpoint = true)
-            activeFrom = now
-            lastLiveFix = null
+            commit(current.next("recording", now, beginInterval = true), event = "resume")
+            beginStretch(now)
             return
         }
         startService("resume")
     }
 
+    private fun beginStretch(at: Mark) {
+        activeFrom = at
+        progress?.endStretch()
+    }
+
     private fun review() {
         val current = requireState("recording", "paused", "interrupted", "reviewing")
         if (current.state != "reviewing") {
-            flushObservation()
-            val last = requireNotNull(run)
-            val stopAt = if (last.state == "interrupted") last.checkpoint else Mark.now()
-            commit(last.next("reviewing", stopAt, activeFrom), event = "reviewing", checkpoint = true)
+            val stopAt = if (current.state == "interrupted") current.checkpoint else Mark.now()
+            commit(current.next("reviewing", stopAt, activeFrom), event = "reviewing")
             activeFrom = null
             captureFrom = null
-            lastLiveFix = null
             service?.stopSelf()
             syncSensors()
         }
@@ -255,19 +313,20 @@ internal class RecordingController private constructor(private val context: Cont
 
     private fun save() {
         val current = requireState("reviewing")
-        commit(current.next("saved", current.checkpoint), event = "saved", checkpoint = true)
+        commit(current.next("saved", current.checkpoint), event = "saved")
         detailID = null
         detail = null
+        recover()
         refreshHistory()
         syncSensors()
     }
 
     private fun discard() {
         val current = requireState("reviewing", "interrupted")
-        commit(current.next("discarded", current.checkpoint), event = "discarded", checkpoint = true)
-        pendingObservation = null
+        commit(current.next("discarded", current.checkpoint), event = "discarded")
         detailID = null
         detail = null
+        recover()
         syncSensors()
     }
 
@@ -277,24 +336,48 @@ internal class RecordingController private constructor(private val context: Cont
         return current
     }
 
-    private fun commit(next: Run, observation: Pair<String, JSONObject>? = null, event: String? = null, checkpoint: Boolean = false) {
-        store.commit(next, observation, event, checkpoint)
+    /**
+     * Everything held goes into the same write as [next], so no state or checkpoint is ever saved ahead of a
+     * reading that came before it. If the write fails, the run stays as it was and the readings stay held.
+     */
+    private fun commit(next: Run, event: String? = null, checkpoint: Boolean = true) {
+        val stopped = held.isFull
+        val last = listOfNotNull(event?.let { recordingEvent(it, Mark.now()) })
+        try {
+            held.save { readings -> store.commit(next, readings + last, checkpoint) }
+        } catch (error: StorageError) {
+            storageFailure = error.failure
+            throw error
+        }
+        storageFailure = null
         run = next
         if (checkpoint) lastCheckpoint = next.checkpoint
+        if (stopped) syncSensors()
     }
+
+    /** Runs for every new reading and every tick, so a failed write is tried again without anyone asking. */
+    private fun saveHeld(at: Mark, checkpoint: Boolean = checkpointDue(at)) {
+        val current = run ?: return
+        try {
+            commit(current.next(current.state, at, activeFrom), checkpoint = checkpoint)
+        } catch (_: StorageError) {
+            // The notice says so, and what is held goes into the next write.
+        }
+    }
+
+    /** An interrupted run ends at its checkpoint, whenever it's saved. */
+    private fun captureMark(current: Run) = if (captureActive) Mark.now() else current.checkpoint
 
     private val ticker = object : Runnable {
         override fun run() {
+            if (!recovered) {
+                recover()
+                if (recovered) refreshHistory()
+            }
             val current = run
-            if (captureActive && captureFrom != null && pendingObservation == null && current != null) {
-                val now = Mark.now()
-                if (checkpointDue(now)) {
-                    try {
-                        commit(current.next(current.state, now, activeFrom), checkpoint = true)
-                    } catch (error: Exception) {
-                        issue = error.message ?: "Could not checkpoint the recording."
-                    }
-                }
+            if (current != null && (captureActive || !held.isEmpty)) {
+                val at = captureMark(current)
+                if (!held.isEmpty || checkpointDue(at)) saveHeld(at)
             }
             publish()
             worker.postDelayed(this, 1000L)
@@ -303,7 +386,7 @@ internal class RecordingController private constructor(private val context: Cont
 
     private fun syncSensors() {
         val preview = foreground && page == "record" && !hasUnfinishedRun()
-        val running = captureActive && captureFrom != null && pendingObservation == null
+        val running = captureActive && captureFrom != null && !held.isFull
         val gps = permissionGPS && (running || preview)
         if (gps != locationAttached) {
             try {
@@ -341,7 +424,8 @@ internal class RecordingController private constructor(private val context: Cont
                     "course" to location.bearing.toDouble().takeIf { location.hasBearing() && it.isFinite() },
                     "source" to location.provider,
                 )
-                if (acceptObservation("locations", evidence, now) && current.state == "recording") addLiveFix(location)
+                if (current.state == "recording") addLiveFix(location, now)
+                accept(Reading("locations", evidence.getString("id"), evidence.toString(), now))
             }
             publish()
         }
@@ -349,46 +433,28 @@ internal class RecordingController private constructor(private val context: Cont
         override fun onProviderDisabled(provider: String) { lastFix = null; publish() }
     }
 
-    private fun addLiveFix(location: Location) {
-        if (location.accuracy !in 0f..30f || location.elapsedRealtimeNanos / 1_000_000_000.0 < (activeFrom?.uptime ?: Double.MAX_VALUE)) {
-            lastLiveFix = null
-            return
-        }
-        val previous = lastLiveFix
-        if (previous != null) {
-            val delta = (location.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1_000_000_000.0
-            val metres = previous.distanceTo(location).toDouble()
-            if (delta > 0 && delta <= 15.0 && metres <= delta * 12.0) liveMetres = (liveMetres ?: 0.0) + metres
-        }
-        lastLiveFix = location
+    private fun addLiveFix(location: Location, now: Mark) {
+        if (location.elapsedRealtimeNanos / 1_000_000_000.0 < (activeFrom?.uptime ?: Double.MAX_VALUE)) return
+        val fix = Fix(location.latitude, location.longitude, location.accuracy.toDouble(), location.time / 1000.0)
+        progress?.add(fix, activeSeconds(now))
     }
 
     private fun heartRateReceived(belt: Belt, packet: ByteArray, received: Mark) {
         if (captureActive && captureFrom != null && belt.source().getString("id") == run?.source?.getString("id")) {
-            acceptObservation("heartRates", HeartRateCapture.evidence(belt, packet, received), received)
+            val evidence = HeartRateCapture.evidence(belt, packet, received)
+            accept(Reading("heartRates", evidence.getString("id"), evidence.toString(), received))
         }
         publish()
     }
 
-    private fun acceptObservation(kind: String, body: JSONObject, received: Mark): Boolean {
-        if (pendingObservation != null) return false
-        pendingObservation = Triple(kind, body, received)
-        return try {
-            flushObservation()
-            true
-        } catch (error: Exception) {
-            issue = error.message ?: "Local storage is unavailable. Capture is paused until you retry."
+    /** The reading is held before anything is written, so a failed write can't lose it. */
+    private fun accept(reading: Reading) {
+        held.hold(reading)
+        saveHeld(reading.received)
+        if (held.isFull) {
+            held.hold(recordingEvent("captureStopped", reading.received))
             syncSensors()
-            false
         }
-    }
-
-    private fun flushObservation() {
-        val (kind, body, received) = pendingObservation ?: return
-        val current = requireNotNull(run)
-        val updated = current.next(current.state, received, activeFrom)
-        commit(updated, kind to body, checkpoint = checkpointDue(received))
-        pendingObservation = null
     }
 
     private fun checkpointDue(at: Mark): Boolean {
@@ -397,12 +463,21 @@ internal class RecordingController private constructor(private val context: Cont
     }
 
     private fun refreshHistory() {
-        saved = JSONArray(store.saved().mapNotNull { stored -> store.inspect(stored.id)?.let { LocalRunMetrics(it).summary() } })
+        history = try {
+            val saved = store.saved { LocalRunMetrics(it).summary() }
+            RunHistory(saved.runs, saved.unreadable + store.unfinished().unreadable)
+        } catch (_: StorageError) {
+            history.readFailed()
+        }
+        damagedNote = DamagedRecordings.HISTORY_NOTE.takeIf { store.hasDamagedRecordings }
     }
 
     private fun showDetail(id: String) {
-        val archive = requireNotNull(store.inspect(id)) { "This recording could not be reopened." }
-        detail = LocalRunMetrics(archive).detail()
+        showDetail(id, requireNotNull(savedMetrics(id)) { "This recording could not be reopened." })
+    }
+
+    private fun showDetail(id: String, metrics: LocalRunMetrics) {
+        detail = metrics.detail()
         detailID = id
     }
 
@@ -441,25 +516,35 @@ internal class RecordingController private constructor(private val context: Cont
         else -> "No belt selected"
     }
 
+    private fun activeSeconds(now: Mark): Double {
+        val current = run ?: return 0.0
+        val from = activeFrom ?: return current.activeSeconds
+        val intervals = current.body.getJSONArray("intervals")
+        val committed = intervals.getJSONObject(intervals.length() - 1).getDouble("seconds")
+        return current.activeSeconds - committed + (now.uptime - from.uptime).coerceAtLeast(0.0)
+    }
+
+    private fun currentStorageNotice() = storageFailure?.let {
+        storageNotice(it, when {
+            captureActive && held.isFull -> Capture.STOPPED
+            captureActive -> Capture.RUNNING
+            held.hasObservations -> Capture.ENDED
+            else -> Capture.IDLE
+        })
+    } ?: "Better Run can’t open the runs on this phone yet. It keeps trying. If storage is full, free some space.".takeUnless { recovered }
+
     private fun publish() {
         val current = run
         val state = current?.state?.takeUnless { it == "saved" || it == "discarded" } ?: "ready"
-        val now = Mark.now()
-        val runningSeconds = activeFrom?.let { (now.uptime - it.uptime).coerceAtLeast(0.0) } ?: 0.0
-        val intervals = current?.body?.getJSONArray("intervals")
-        val committedActiveInterval = if (state == "recording" && intervals != null && intervals.length() > 0) {
-            intervals.getJSONObject(intervals.length() - 1).getDouble("seconds")
-        } else 0.0
-        val active = (current?.activeSeconds ?: 0.0) - committedActiveInterval + runningSeconds
-        val showLiveRun = state == "recording" || state == "paused"
-        val liveDistance = if (showLiveRun) liveMetres ?: 0.0 else 0.0
-        liveDisplay.update(current?.id?.takeIf { showLiveRun }, lastLiveFix, liveDistance, active)
+        val active = activeSeconds(Mark.now())
+        val shown = progress.takeUnless { state == "ready" }
+        val live = shown.takeIf { state == "recording" || state == "paused" }
         val mapFix = lastFix?.takeIf { permissionGPS && it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
         val controls = JSONArray()
         when (state) {
             "ready" -> {
-                if (belts.chosen == null || belts.ready) controls.put(action("start", "Start", gpsReady, "primary"))
-                else controls.put(action("startWithoutHeartRate", "Start without heart rate", gpsReady, "primary"))
+                if (belts.chosen == null || belts.ready) controls.put(action("start", "Start", gpsReady && recovered, "primary"))
+                else controls.put(action("startWithoutHeartRate", "Start without heart rate", gpsReady && recovered, "primary"))
                 if (!permissionGPS) controls.put(action("findGps", "Allow location"))
                 else if (locations?.isProviderEnabled(LocationManager.GPS_PROVIDER) == false) controls.put(action("findGps", "Turn on location"))
                 controls.put(action("browseBelts", "Find heart-rate belts"))
@@ -471,12 +556,12 @@ internal class RecordingController private constructor(private val context: Cont
                 .put(action("discardInterrupted", "Discard run", style = "destructive"))
             "reviewing" -> controls.put(action("reviewRun", "Review run", style = "primary"))
         }
-        if (pendingObservation != null) controls.put(action("retry", "Retry saving samples"))
-        if (liveMetres != null && state == "recording") controls.put(action("recordMap", "Recording map"))
+        if (storageFailure != null && !held.isEmpty) controls.put(action("retry", "Retry saving samples"))
+        if (shown?.metres != null && state == "recording") controls.put(action("recordMap", "Recording map"))
         if (state != "reviewing") controls.put(action("diagnostics", "Recording diagnostics"))
-        val notices = JSONArray()
-        issue?.let { notices.put(it) }
-        if (pendingObservation != null) notices.put("Capture is paused while local storage is unavailable.")
+        val storageNotice = currentStorageNotice()
+        val alert = storageNotice ?: damage
+        val notices = JSONArray(listOfNotNull(storageNotice, damage, issue))
         val stateTitle = when (state) {
             "recording" -> "Recording"
             "paused" -> "Paused"
@@ -487,29 +572,32 @@ internal class RecordingController private constructor(private val context: Cont
         val record = json(
             "state" to state, "stateTitle" to stateTitle, "busy" to (pendingStart != null),
             "activeTime" to duration(if (state == "ready") 0.0 else active),
-            "distance" to distance(liveMetres.takeUnless { state == "ready" }),
-            "pace" to pace(liveMetres.takeUnless { state == "ready" }, active), "gpsStatus" to gpsStatus(),
+            "distance" to distance(shown?.metres), "pace" to pace(shown?.metres, active), "gpsStatus" to gpsStatus(),
             "gpsReady" to gpsReady, "gpsSettings" to (!permissionGPS || locations?.isProviderEnabled(LocationManager.GPS_PROVIDER) == false),
             "gpsAccuracy" to mapFix?.takeIf { gpsReady }?.let { "${it.accuracy.toInt()} m" },
-            "location" to mapFix?.let(::locationPoint), "route" to liveDisplay.route(),
+            "location" to mapFix?.let { json("lat" to it.latitude, "lon" to it.longitude) }, "route" to live?.let(::liveRoute),
             "beltStatus" to beltStatus(), "beltName" to belts.chosen?.name,
             "heartRate" to belts.lastReading?.first?.takeIf { belts.ready }?.let { "$it bpm" },
             "browsingBelts" to belts.browsing, "beltIssue" to belts.issue,
             "candidates" to JSONArray(belts.found.map(Belt::describe)), "canSelectBelt" to !hasUnfinishedRun(),
-            "notices" to notices, "actions" to controls, "splits" to liveDisplay.splits(liveDistance, active),
-            "splitPace" to liveDisplay.splitPace(liveDistance, active),
+            "alert" to alert, "notices" to notices, "actions" to controls,
+            "splits" to live?.let { liveSplits(it, active) }, "splitPace" to live?.let { liveSplitPace(it, active) },
         )
-        val history = json("signedIn" to false, "loading" to false, "loaded" to true, "hasMore" to false,
-            "local" to true, "runs" to saved, "pending" to JSONArray())
+        val historyPage = json("signedIn" to false, "loading" to false, "loaded" to history.loaded, "hasMore" to false,
+            "local" to true, "runs" to JSONArray(history.runs), "pending" to JSONArray(),
+            "issue" to history.issue, "note" to damagedNote)
         val account = json("configured" to false, "signedIn" to false, "busy" to false, "challengeReady" to false,
             "note" to "Android recordings stay on this device. Cloud backup needs Sign in with Apple for Android.",
             "unassigned" to JSONArray())
-        snapshot = json("record" to record, "history" to history, "account" to account, "detail" to detail).toString()
+        // A review covers the recording screen, so it shows the alert too.
+        if (state == "reviewing" && detailID == current?.id) detail?.put("issue", alert)
+        snapshot = json("record" to record, "history" to historyPage, "account" to account, "detail" to detail).toString()
     }
 
     init {
         worker.post {
             recover()
+            refreshHistory()
             publish()
             worker.postDelayed(ticker, 1000L)
         }

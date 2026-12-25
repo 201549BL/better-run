@@ -69,6 +69,8 @@ pub(super) struct Recording {
     pub heart_rate: Option<String>,
     pub belt_issue: Option<String>,
     pub candidates: Vec<Belt>,
+    /// Shown even when the drawer is closed, because the runner may need to act.
+    pub alert: Option<String>,
     pub notices: Vec<String>,
     pub actions: Vec<Button>,
     pub splits: Vec<Metric>,
@@ -89,6 +91,8 @@ pub(super) struct History {
     pub loaded: bool,
     pub has_more: bool,
     pub issue: Option<String>,
+    /// Something to know about older runs that trying again can't change.
+    pub note: Option<String>,
     pub pending_issue: Option<String>,
     pub runs: Vec<Activity>,
     pub pending: Vec<Pending>,
