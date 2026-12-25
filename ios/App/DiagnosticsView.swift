@@ -16,9 +16,10 @@ struct DiagnosticsView: View {
                     LabeledContent("Committed GPS observations", value: "\(snapshot.gpsCount)")
                     LabeledContent("Committed HR observations", value: "\(snapshot.hrCount)")
                     LabeledContent("Pending raw observations", value: "\(snapshot.pendingCount)")
-                    if snapshot.captureStoppedForBacklog {
+                    if let stop = snapshot.captureStop {
                         Text(run.state.unfinished ? "Capture stopped. Retained data can be retried from Record." : "Capture was previously stopped to protect retained data.")
                             .foregroundStyle(.orange)
+                        Text(String(describing: stop)).font(.caption.monospaced()).textSelection(.enabled)
                     }
                     NavigationLink("Read committed raw recording") { CurrentRawRecordingView(model: model) }
                 }
@@ -41,14 +42,14 @@ struct DiagnosticsView: View {
                     LabeledContent("Largest checkpoint spacing", value: String(format: "%.3f s", snapshot.largestCheckpointSpacing))
                     Text("Target commits are every 2 seconds, with delivered data durable within 5 seconds. These measurements describe local persistence.")
                         .font(.caption).foregroundStyle(.secondary)
-                    if let issue = snapshot.storageError { Text(issue).foregroundStyle(.red) }
+                    if let issue = snapshot.issue { Text(String(describing: issue)).foregroundStyle(.red) }
                 }
             }
             Section("Bluetooth") {
                 let link = model.capture.heartRateSnapshot
                 Text(link.phase.rawValue)
                 if let source = link.source { Text("Selected belt \(source.name)\n\(source.id)").font(.caption).textSelection(.enabled) }
-                if let issue = link.issue { Text(issue).foregroundStyle(.orange) }
+                if let problem = link.problem { Text(String(describing: problem)).foregroundStyle(.orange) }
                 LabeledContent("Packets / usable readings", value: "\(link.packetCount) / \(link.usableReadingCount)")
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     let reading = link.latest
@@ -63,7 +64,7 @@ struct DiagnosticsView: View {
                 Button("Record battery observation") { model.batteryObservation() }
                 Text(model.protection).font(.caption.monospaced()).textSelection(.enabled)
                 if let issue = model.issue { Text(issue).foregroundStyle(.red) }
-                if let issue = model.capture.platformError { Text(issue).foregroundStyle(.orange) }
+                if let failure = model.capture.locationFailure { Text("GPS \(String(describing: failure))").foregroundStyle(.orange) }
             }
             Section("Optional HealthKit workout") {
                 Text(model.capture.workoutStatus)

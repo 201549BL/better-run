@@ -39,13 +39,14 @@ final class RunModel {
     let recorder: Recorder?
     var snapshot: RecorderSnapshot?
     var currentMetrics: RunMetrics?
-    var currentReadIssue: String?
+    /// Why distance and pace are missing for the current run.
+    private(set) var resultsIssue: String?
     var history: [RunRecord] = []
     var summaries: [RunID: SavedRunSummary] = [:]
-    var summaryIssues: [RunID: String] = [:]
-    var historyIssue: String?
-    var historyLoaded = false
-    var issue: String?
+    /// Why the last thing the runner asked for didn't happen.
+    private(set) var issue: String?
+    /// Whether `issue` is about saving, which can start to work again by itself.
+    private var issueIsAboutSaving = false
     var busy = false
     let protection: String
     private var started = false
@@ -61,7 +62,7 @@ final class RunModel {
         self.account = account
         self.recorder = recorder
         self.protection = protection
-        issue = storageError.map { "Local storage could not open: \($0.localizedDescription)" }
+        issue = storageError.map(RecordingMessage.open)
         UIDevice.current.isBatteryMonitoringEnabled = true
     }
 
@@ -87,13 +88,11 @@ final class RunModel {
             return
         }
         started = true; busy = true
-        do {
-            try await recorder.open()
-            await account.boot()
-            if await recorder.snapshot().run?.state == .finishing {
-                try await recorder.prepareReview()
-            }
-        } catch { issue = error.localizedDescription }
+        do { try await recorder.open() } catch { failed(error, RecordingMessage.open) }
+        await account.boot()
+        if await recorder.snapshot().run?.state == .finishing {
+            do { try await recorder.prepareReview() } catch { failed(error, RecordingMessage.finish) }
+        }
         let recovered = await recorder.snapshot()
         receive(recovered)
         if RecoveryNotice.requested || recovered.run?.state == .interrupted {
@@ -105,10 +104,11 @@ final class RunModel {
         Task { [weak self] in
             for await value in await recorder.snapshots() { self?.receive(value) }
         }
-        Task { [weak self] in
+        Task {
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
-                do { try await recorder.checkpoint() } catch { self?.issue = error.localizedDescription }
+                // The snapshot says what isn't saved, and stops saying so when it is.
+                try? await recorder.checkpoint()
             }
         }
         Task { [weak self] in
@@ -137,13 +137,14 @@ final class RunModel {
                 }
             }
         }
+        if issueIsAboutSaving, snapshot?.issue != nil, value.issue == nil { issue = nil; issueIsAboutSaving = false }
         snapshot = value
         refreshRunActivity()
         let revision = value.run.map(RunRevision.init)
         guard desiredCurrent != revision else { return }
         desiredCurrent = revision
         metricsTask?.cancel()
-        currentReadIssue = nil
+        resultsIssue = nil
         guard let revision, let recorder else { currentMetrics = nil; return }
         metricsTask = Task { [weak self] in
             do {
@@ -156,7 +157,7 @@ final class RunModel {
                 self.refreshRunActivity()
             } catch {
                 guard !Task.isCancelled, let self, self.desiredCurrent == revision else { return }
-                self.currentReadIssue = error.localizedDescription
+                self.resultsIssue = RecordingMessage.results(error)
             }
         }
         account.captureChanged(value.run)
@@ -166,17 +167,23 @@ final class RunModel {
         runActivity.refresh(snapshot: snapshot, summary: liveSummary)
     }
 
-    func action(_ operation: @escaping @MainActor (Recorder) async throws -> Void) {
+    /// Does what the runner asked for. `message` says it in their words if it fails.
+    func action(_ message: @escaping (any Error) -> String, _ operation: @escaping @MainActor (Recorder) async throws -> Void) {
         guard let recorder, !busy else { return }
-        busy = true; issue = nil
+        busy = true; issue = nil; issueIsAboutSaving = false
         Task {
-            do { try await operation(recorder) } catch { issue = error.localizedDescription }
+            do { try await operation(recorder) } catch { failed(error, message) }
             busy = false
         }
     }
 
+    private func failed(_ error: any Error, _ message: (any Error) -> String) {
+        issue = message(error)
+        issueIsAboutSaving = error is StoreError
+    }
+
     func startSelected() {
-        action { recorder in
+        action(RecordingMessage.start) { recorder in
             let source = try self.capture.reserveSelectedSource()
             defer { self.capture.releaseSelectedSource() }
             let owner = self.account.owner
@@ -187,7 +194,7 @@ final class RunModel {
     }
 
     func startGPS() {
-        action { recorder in
+        action(RecordingMessage.start) { recorder in
             let owner = self.account.owner
             try await recorder.start(heartRate: .gpsOnly)
             await self.account.captureBegan(recorder.snapshot().run, owner: owner)
@@ -196,7 +203,7 @@ final class RunModel {
     }
 
     func retry() {
-        action { recorder in
+        action(RecordingMessage.retry) { recorder in
             try await recorder.retry()
             try await self.capture.retryDelivery()
             try await recorder.checkpoint()
@@ -210,13 +217,11 @@ final class RunModel {
         do {
             let records = try await recorder.savedRuns()
             guard request == historyRequest else { return }
-            history = records; historyLoaded = true; historyIssue = nil
+            history = records
             let revisions = Dictionary(uniqueKeysWithValues: records.map { ($0.id, RunRevision($0)) })
             summaries = summaries.filter { revisions[$0.key]?.matches($0.value.source) == true }
-            summaryIssues = summaryIssues.filter { revisions[$0.key] != nil }
         } catch {
-            guard request == historyRequest else { return }
-            historyIssue = error.localizedDescription
+            // `RunSync` reads the same recordings, and reports it when it can't.
         }
     }
 
@@ -232,10 +237,9 @@ final class RunModel {
                 return SavedRunSummary(source: metrics.source, summary: metrics.summary, bestEfforts: metrics.bestEfforts)
             }.value
             guard !Task.isCancelled, history.contains(where: { RunRevision($0) == revision }), revision.matches(summary.source) else { return }
-            summaries[run.id] = summary; summaryIssues[run.id] = nil
+            summaries[run.id] = summary
         } catch {
-            guard !Task.isCancelled, history.contains(where: { RunRevision($0) == revision }) else { return }
-            summaryIssues[run.id] = error.localizedDescription
+            // Its row then shows only the date. Opening the run says what is wrong.
         }
     }
 
@@ -256,7 +260,6 @@ final class RunModel {
         try Task.checkCancellation()
         if history.contains(where: { RunRevision($0).matches(metrics.source) }) {
             summaries[id] = SavedRunSummary(source: metrics.source, summary: metrics.summary, bestEfforts: metrics.bestEfforts)
-            summaryIssues[id] = nil
         }
         return try await Task.detached(priority: .userInitiated) {
             let document = try RunDocument(inspection, metrics: metrics)
@@ -273,14 +276,15 @@ final class RunModel {
     func foreground() {
         if started { refreshRunActivity() }
         Task { await account.foreground() }
-        if currentReadIssue != nil { retryResults() }
+        if resultsIssue != nil { retryResults() }
         Task { await refreshHistory() }
     }
 
     func batteryObservation() {
         guard let recorder else { return }
         Task {
-            await recorder.recordEvent(kind: "battery", detail: "level=\(UIDevice.current.batteryLevel), state=\(UIDevice.current.batteryState.rawValue), lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled)")
+            await recorder.recordEvent(kind: .battery, detail: "level=\(UIDevice.current.batteryLevel), state=\(UIDevice.current.batteryState.rawValue), lowPower=\(ProcessInfo.processInfo.isLowPowerModeEnabled)")
+            // The checkpoint every two seconds tries again.
             try? await recorder.checkpoint()
         }
     }

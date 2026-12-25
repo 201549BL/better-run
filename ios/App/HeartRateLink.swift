@@ -35,6 +35,22 @@ struct HeartRateAttemptContext: Equatable {
     let intent: HeartRateIntent
 }
 
+/// Why the belt can't be heard.
+enum HeartRateProblem {
+    case noPermission, bluetoothOff, unsupported, notReady
+    /// It is connected, but offers no heart rate.
+    case noHeartRate
+    case notConnected(cause: String)
+
+    /// Bluetooth says when it is back. Everything else needs another attempt.
+    var reconnects: Bool {
+        switch self {
+        case .noPermission, .bluetoothOff, .unsupported, .notReady: false
+        case .noHeartRate, .notConnected: true
+        }
+    }
+}
+
 struct HeartRateLinkSnapshot {
     enum Phase: String {
         case idle = "Heart-rate capture is off"
@@ -57,14 +73,14 @@ struct HeartRateLinkSnapshot {
     var latest: HRObservation?
     var packetCount = 0
     var usableReadingCount = 0
-    var issue: String?
+    var problem: HeartRateProblem?
 }
 
 enum HeartRateLinkEvent {
     case phase(HeartRateLinkSnapshot.Phase)
     case candidate(HeartRateLinkSnapshot.Candidate)
     case packet(HeartRateEnvelope)
-    case unavailable(String, reconnect: Bool)
+    case unavailable(HeartRateProblem)
     case restart
 }
 
@@ -76,7 +92,7 @@ final class HeartRateLink {
     private(set) var intent = HeartRateIntent.off
     private(set) var currentContext: HeartRateAttemptContext?
     var onPacket: ((HeartRateEnvelope) -> Void)?
-    var onAvailability: ((String, UUID?) -> Void)?
+    var onProblem: ((HeartRateProblem, UUID?) -> Void)?
     private let clock: any RecordingClock
     private let nativeEnabled: Bool
     private let preferences: UserDefaults
@@ -109,7 +125,7 @@ final class HeartRateLink {
         guard self.intent != intent else { return }
         closeAttempt()
         self.intent = intent
-        snapshot.source = intent.source; snapshot.latest = nil; snapshot.issue = nil
+        snapshot.source = intent.source; snapshot.latest = nil; snapshot.problem = nil
         if intent == .off { snapshot.phase = .idle; return }
         snapshot.packetCount = 0; snapshot.usableReadingCount = 0
         beginAttempt()
@@ -125,7 +141,7 @@ final class HeartRateLink {
         switch event {
         case .phase(let phase):
             snapshot.phase = phase
-            if phase == .listening { snapshot.issue = nil }
+            if phase == .listening { snapshot.problem = nil }
         case .candidate(let candidate):
             guard intent == .browse, !snapshot.candidates.contains(where: { $0.id == candidate.id }), snapshot.candidates.count < 32 else { return }
             snapshot.candidates.append(candidate)
@@ -138,10 +154,10 @@ final class HeartRateLink {
             snapshot.packetCount += 1
             if observation.bpm != nil { snapshot.usableReadingCount += 1 }
             if case .record = intent { onPacket?(envelope) }
-        case .unavailable(let detail, let reconnect):
-            snapshot.phase = .unavailable; snapshot.issue = detail; snapshot.latest = nil
-            onAvailability?(detail, intent.generation)
-            if reconnect { scheduleReconnect() }
+        case .unavailable(let problem):
+            snapshot.phase = .unavailable; snapshot.problem = problem; snapshot.latest = nil
+            onProblem?(problem, intent.generation)
+            if problem.reconnects { scheduleReconnect() }
         case .restart:
             closeAttempt()
             beginAttempt()
@@ -217,9 +233,13 @@ private final class HeartRateNativeAttempt: NSObject, @preconcurrency CBCentralM
         emit(.phase(phase), context)
     }
 
-    private func unavailable(_ detail: String, reconnect: Bool = true) {
+    private func unavailable(_ problem: HeartRateProblem) {
         phase = .unavailable
-        emit(.unavailable(detail, reconnect: reconnect), context)
+        emit(.unavailable(problem), context)
+    }
+
+    private func notConnected(_ step: String, _ error: (any Error)?) {
+        unavailable(.notConnected(cause: step + (error.map { ": \($0)" } ?? "")))
     }
 
     private func connect(_ peripheral: CBPeripheral, central: CBCentralManager) {
@@ -235,17 +255,14 @@ private final class HeartRateNativeAttempt: NSObject, @preconcurrency CBCentralM
         guard central.state == .poweredOn else {
             peripheral?.delegate = nil
             peripheral = nil; service = nil; measurement = nil
-            let detail: String
             switch central.state {
-            case .unauthorized: detail = "Bluetooth access is unavailable. Enable it in Settings."
-            case .poweredOff: detail = "Bluetooth is off. GPS continues; the selected belt will reconnect when Bluetooth returns."
-            case .unsupported: detail = "Bluetooth Low Energy is unavailable on this device."
-            case .resetting: detail = "Bluetooth is resetting. GPS continues."
-            case .unknown: detail = "Waiting for Bluetooth state."
-            case .poweredOn: return
-            @unknown default: detail = "Bluetooth reported an unknown state."
+            case .unauthorized: unavailable(.noPermission)
+            case .poweredOff: unavailable(.bluetoothOff)
+            case .unsupported: unavailable(.unsupported)
+            case .resetting, .unknown: unavailable(.notReady)
+            case .poweredOn: break
+            @unknown default: unavailable(.notReady)
             }
-            unavailable(detail, reconnect: false)
             return
         }
         if operated { emit(.restart, context); return }
@@ -285,19 +302,19 @@ private final class HeartRateNativeAttempt: NSObject, @preconcurrency CBCentralM
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: (any Error)?) {
         guard active, central === self.central, peripheral === self.peripheral else { return }
-        unavailable("Selected belt connection failed. \(error?.localizedDescription ?? "Trying the same belt again.")")
+        notConnected("connecting", error)
     }
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: (any Error)?) {
         guard active, central === self.central, peripheral === self.peripheral else { return }
-        unavailable("Selected belt disconnected. \(error?.localizedDescription ?? "Trying the same belt again.")")
+        notConnected("disconnected", error)
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: (any Error)?) {
         guard active, peripheral === self.peripheral, phase == .discovering else { return }
-        if let error { unavailable("Heart-rate service discovery failed. \(error.localizedDescription)"); return }
+        if let error { notConnected("finding the heart-rate service", error); return }
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else {
-            unavailable("The selected belt has no heart-rate service."); return
+            unavailable(.noHeartRate); return
         }
         self.service = service
         peripheral.discoverCharacteristics([measurementID], for: service)
@@ -305,9 +322,9 @@ private final class HeartRateNativeAttempt: NSObject, @preconcurrency CBCentralM
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: (any Error)?) {
         guard active, peripheral === self.peripheral, service === self.service, phase == .discovering else { return }
-        if let error { unavailable("Heart-rate measurement discovery failed. \(error.localizedDescription)"); return }
+        if let error { notConnected("finding the measurement", error); return }
         guard let measurement = service.characteristics?.first(where: { $0.uuid == measurementID }), measurement.properties.contains(.notify) else {
-            unavailable("The selected belt has no notifying heart-rate measurement."); return
+            unavailable(.noHeartRate); return
         }
         self.measurement = measurement
         setPhase(.subscribing)
@@ -317,8 +334,8 @@ private final class HeartRateNativeAttempt: NSObject, @preconcurrency CBCentralM
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: (any Error)?) {
         guard active, peripheral === self.peripheral, characteristic === measurement,
               [.subscribing, .listening].contains(phase) else { return }
-        if let error { unavailable("Heart-rate subscription failed. \(error.localizedDescription)"); return }
-        guard characteristic.isNotifying else { unavailable("Heart-rate notifications stopped."); return }
+        if let error { notConnected("subscribing", error); return }
+        guard characteristic.isNotifying else { notConnected("notifications stopped", nil); return }
         setPhase(.listening)
     }
 
@@ -331,7 +348,7 @@ private final class HeartRateNativeAttempt: NSObject, @preconcurrency CBCentralM
               characteristic === measurement, characteristic.service === service,
               service?.uuid == serviceID, characteristic.uuid == measurementID,
               [.subscribing, .listening].contains(phase) else { return }
-        if let error { unavailable("Heart-rate notification failed. \(error.localizedDescription)"); return }
+        if let error { notConnected("receiving", error); return }
         guard let source = callbackContext.intent.source else { return }
         let envelope = HeartRateEnvelope(id: observationID, packet: characteristic.value ?? Data(), source: source,
                                          received: received, generation: callbackContext.intent.generation, attempt: callbackContext.id)

@@ -1,6 +1,6 @@
 {
   "syncCommit": "b2d891345b8d4feba8314848ce5b98e9f46a77a2",
-  "sourceMappingReview": "Reviewed 25 December 2026. Finish and review share closeRecording. Its finishing and reviewing states, CompleteReview and ResumeReview are in the model. Retirement after an upload, discard events and the platform's own failure messages are outside the modeled save boundary. Where the app keeps its preferences doesn't affect it either.",
+  "sourceMappingReview": "Reviewed 25 December 2026. Finish and review share closeRecording. Its finishing and reviewing states, CompleteReview and ResumeReview are in the model. Typed errors, stop reasons and event names don't change what is committed or when. Recorder.checkpoint now also skips a settled run that has nothing pending, which the model already allows. Retirement after an upload, discard events and the platform's own failure messages are outside the modeled save boundary. Where the app keeps its preferences doesn't affect it either.",
   "property": "Visible saved implies durable saved state and all eligible observations accepted before the stop fence are durable.",
   "invariant": "SavedMeansDurable",
   "sources": [
@@ -18,7 +18,7 @@
         "transition",
         "persist"
       ],
-      "sha256": "25128db8d85cfe3ea2b596a99f33916a8406d06606148380d964d448ff2be9a8"
+      "sha256": "c13c2f9cba4d3586e6dbf4b9071204c9fa51f5923f04b5ebac8aeb60388b43f6"
     },
     {
       "path": "Recorder/Sources/RecorderCore/CaptureDeliveryQueue.swift",
@@ -29,15 +29,27 @@
       "sha256": "0b3084cd5d0074f21d83ec39d206ab95ca8ca3cb37bb0fe9d0d20cad015c7313"
     },
     {
-      "path": "Recorder/Sources/RecorderCore/Models.swift",
+      "path": "Recorder/Sources/RecorderCore/RecordingStore.swift",
       "functions": [
-        "RecordingStore.commit",
+        "RecordingStore.commit"
+      ],
+      "sha256": "a1b3ea8deb5af63b122db900be10fb5a7e085b714be52586515c5e2f013fb909"
+    },
+    {
+      "path": "Recorder/Sources/RecorderCore/CaptureDriver.swift",
+      "functions": [
         "CaptureDriver.stop",
-        "CaptureDriver.drain",
+        "CaptureDriver.drain"
+      ],
+      "sha256": "47b904dc7edf0b93432d1a792a032202b6c1f37baccdfe44e2a733988ea8fa45"
+    },
+    {
+      "path": "Recorder/Sources/RecorderCore/Observations.swift",
+      "functions": [
         "GPSObservation",
         "HRObservation"
       ],
-      "sha256": "41337b412c751e454f6eb9d7746736fd2adb8252fa3fb75796c9bcd97a9f8893"
+      "sha256": "bde20ab28e0819bd1b79d89561294ecf5fa303f122eee30d2a538bf095b6c440"
     },
     {
       "path": "Recorder/Sources/SQLiteRecordingStore/SQLiteStore.swift",
@@ -45,7 +57,7 @@
         "commit",
         "inspect"
       ],
-      "sha256": "f749b822f5ad887647ccd8f06721bfd9cf0db1a1ec42e21aee11abd040a24acc"
+      "sha256": "8d33567666fbfa0dd8f81866c0fcd9af149277c9a8d9eeac63375b1551e9873e"
     },
     {
       "path": "App/AppleCapture.swift",
@@ -56,7 +68,7 @@
         "enqueue",
         "receive"
       ],
-      "sha256": "ed0a130257ca06064314ef2d35535c740b01d5f084703dc9eac97805a23e6c73"
+      "sha256": "f3bcb23f38aadba6e3bf2da89d92cd5e8152d852fc9233d1267f22ba3f522ddd"
     }
   ],
   "model": {
@@ -95,7 +107,7 @@
       "Earlier fences caused by backlog or ordinary-drain errors are omitted, allowing extra acceptance until the Finish fence. This overapproximates acceptance for this safety property.",
       "Cursor bytes, timestamps and frozen cutoff are checked in Swift, not represented in the TLA+ invariant.",
       "A resumed run gets a new generation. Between resume and the commit of its new interval, Recorder.ingest drops that generation's evidence, because it belongs to no active interval. The model treats it as not eligible.",
-      "Recorder.checkpoint writes nothing while reviewing with nothing pending. The model lets that checkpoint commit an empty payload, which changes nothing it tracks.",
+      "Recorder.checkpoint writes nothing for an interrupted, reviewing or saved run with nothing pending. The model lets that checkpoint commit an empty payload, which changes nothing it tracks.",
       "No checkpoint revision, diagnostics, native platform delivery, process crash, or independent active worker is modeled.",
       "Saved history, explicit-ID inspection and current inspection/status reads are synchronous observations only; they stutter with respect to modeled state. Their ordering/coherence is tested separately, not formally proved here."
     ],

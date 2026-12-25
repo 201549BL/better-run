@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0474EE445D049BC8E41FF9AA /* RoutePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9FE3C89B4CE28F6795C70B4 /* RoutePreview.swift */; };
+		0C1AEC0AA874CABF036C5B5B /* RecordingMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD9F103A20DD7C569FC7FF3 /* RecordingMessage.swift */; };
 		0E17EA6F6C87D2693BB37051 /* Atproto in Frameworks */ = {isa = PBXBuildFile; productRef = 87DDE3A7C8ABAC1B2F023431 /* Atproto */; };
 		0EF1C4091F5FC50279350BC4 /* AccountMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD037CDB58364218BEEDD175 /* AccountMessage.swift */; };
 		2B11FA622AF83D8EC09894CD /* BetterRunApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC65B24964D45D7AE8B72432 /* BetterRunApp.swift */; };
@@ -94,6 +95,7 @@
 		531CAE36D5536E3346A9AC5E /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		5CBF224C382266507DA96B9F /* RunActivityWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RunActivityWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CC00882ED46909F6942CC60 /* RunDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunDetailView.swift; sourceTree = "<group>"; };
+		5DD9F103A20DD7C569FC7FF3 /* RecordingMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingMessage.swift; sourceTree = "<group>"; };
 		62BF0A45FCF0FB09B2C9112F /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
 		655B07D824BCDCCF74B5E5BC /* AccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
 		6F943EC6A24ABDB870ED27C0 /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
@@ -199,6 +201,7 @@
 				D7A3E508F90CDC9461579AB4 /* HeartRateLink.swift */,
 				A9DC39F3C631E0E6A3F5DBFB /* Info.plist */,
 				72A3723463FB99FF2148DE11 /* RawRecordingView.swift */,
+				5DD9F103A20DD7C569FC7FF3 /* RecordingMessage.swift */,
 				B1A9F6708A9A086758E26A68 /* RecordView.swift */,
 				A9FE3C89B4CE28F6795C70B4 /* RoutePreview.swift */,
 				5CC00882ED46909F6942CC60 /* RunDetailView.swift */,
@@ -395,6 +398,7 @@
 				F608B95A200A1441EAFA27EC /* HeartRateLink.swift in Sources */,
 				C4B09BE4A5EF984137653DBF /* RawRecordingView.swift in Sources */,
 				F5D4A114079C41255FBE93DF /* RecordView.swift in Sources */,
+				0C1AEC0AA874CABF036C5B5B /* RecordingMessage.swift in Sources */,
 				0474EE445D049BC8E41FF9AA /* RoutePreview.swift in Sources */,
 				4DDB58C35A4EC2D81E1FF573 /* RunActivityAttributes.swift in Sources */,
 				9C7583655277934682D352F4 /* RunDetailView.swift in Sources */,

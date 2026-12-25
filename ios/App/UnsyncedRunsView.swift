@@ -109,7 +109,7 @@ private struct UnsyncedRunView: View {
                 RunPage(activity: detail.activity, track: detail.track.metrics)
             } else if let issue {
                 Section {
-                    Text("Run details could not load. \(issue)").foregroundStyle(.secondary)
+                    Text(issue).foregroundStyle(.secondary)
                     Button("Retry details") { Task { await load() } }
                 }
             } else {
@@ -143,7 +143,7 @@ private struct UnsyncedRunView: View {
         issue = nil
         do { detail = try await runs.detail(item.id, reusing: nil) }
         catch is CancellationError {}
-        catch { issue = error.localizedDescription }
+        catch { issue = RecordingMessage.details(error) }
     }
 }
 

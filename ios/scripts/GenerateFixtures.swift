@@ -59,9 +59,9 @@ import CryptoKit
             ("hr/resumed", 15.5, [24, 120, 3, 0, 0, 4])
         ]
         bluetooth.heartRates = packets.map { HRObservation(id: $0.0, packet: Data($0.2), delivered: mark($0.1), source: belt) }
-        var pause = RecordingEvent(at: mark(10), kind: "pause", detail: "Synthetic pause\nRaw evidence stays intact.")
+        var pause = RecordingEvent(at: mark(10), kind: .pause, detail: "Synthetic pause\nRaw evidence stays intact.")
         pause.id = uuid(500)
-        var resume = RecordingEvent(at: mark(15), kind: "resume", detail: "")
+        var resume = RecordingEvent(at: mark(15), kind: .resume, detail: "")
         resume.id = uuid(501)
         bluetooth.events = [pause, resume]
         bluetooth.checkpoints = [TimingCheckpoint(at: mark(10), state: .paused, activeSeconds: 10),
@@ -71,7 +71,7 @@ import CryptoKit
         late.run.revision = 11
         late.locations.append(GPSObservation(id: "gps/late", observedAt: start.addingTimeInterval(9.75),
                                             delivered: mark(21), latitude: 0.00019, longitude: 0, horizontalAccuracy: 5))
-        var lateEvent = RecordingEvent(at: mark(21), kind: "lateArrival", detail: "Synthetic late GPS before the frozen finish.")
+        var lateEvent = RecordingEvent(at: mark(21), kind: .lateArrival, detail: "Synthetic late GPS before the frozen finish.")
         lateEvent.id = uuid(502)
         late.events.append(lateEvent)
         var empty = recording(4, format: 2, heartRate: .gpsOnly)

@@ -15,7 +15,7 @@ public enum RunMetricsCalculator {
         if (distance ?? 0) < RunPerformance.minimumPaceDistance { issues.insert(.insufficientDistance) }
         if timeline.valid, path.coveredSeconds < (timeline.activeSeconds ?? 0) { issues.insert(.locationGap) }
         let clockAmbiguous = issues.contains(.ambiguousClock)
-            || inspection.events.contains { $0.kind == "wallClockChanged" }
+            || inspection.events.contains { $0.kind == .wallClockChanged }
         if clockAmbiguous { issues.insert(.ambiguousClock) }
         let elapsed = inspection.run.endedAt.flatMap { end -> Double? in
             let seconds = end.timeIntervalSince(inspection.run.startedAt)
@@ -248,7 +248,7 @@ public enum RunMetricsCalculator {
                 return
             }
             let groups = Dictionary(grouping: dated, by: { $0.observedAt.timeIntervalSinceReferenceDate })
-            let errors = inspection.events.filter { $0.kind == "gpsError" }
+            let errors = inspection.events.filter { $0.kind == .gpsError }
             var previous: (fix: GPSObservation, piece: ActivePiece, elevation: ElevationFix?)?
             var points: [RoutePoint] = []
             var segments: [RouteSegment] = []
@@ -394,7 +394,7 @@ public enum RunMetricsCalculator {
         if dated.count != bluetooth.count { issues.insert(.invalidEvidence) }
         let packets = Dictionary(grouping: dated, by: { $0.start.timeIntervalSinceReferenceDate })
         let packetTimes = dated.count == bluetooth.count ? packets.keys.sorted() : []
-        let unavailable = inspection.events.filter { $0.kind == "bluetoothUnavailable" }.map(\.at)
+        let unavailable = inspection.events.filter { $0.kind == .bluetoothUnavailable }.map(\.at)
         let unavailableTimes = unavailable.map { $0.utc.timeIntervalSinceReferenceDate }.filter(\.isFinite).sorted()
         let receiptCutoffs = Dictionary(grouping: (bluetooth.map(\.delivered) + unavailable).filter {
             $0.utc.timeIntervalSinceReferenceDate.isFinite && $0.uptime.isFinite && $0.uptime >= 0

@@ -13,7 +13,7 @@ struct RunReviewView: View {
 
     var body: some View {
         List {
-            if let failure = model.issue ?? model.snapshot?.storageError {
+            if let failure = model.issue ?? model.snapshot?.issue.map(RecordingMessage.unsaved) {
                 Text(failure).foregroundStyle(.red)
             }
             if let detail {
@@ -23,7 +23,7 @@ struct RunReviewView: View {
             }
             if let issue {
                 Section {
-                    Text("Run details could not load. \(issue)").foregroundStyle(.red)
+                    Text(issue).foregroundStyle(.red)
                     Button("Retry details") { Task { await load() } }
                 }
             }
@@ -57,7 +57,7 @@ struct RunReviewView: View {
                 Button("Discard", role: .destructive) { confirmDiscard = true }
                     .buttonStyle(RecordActionStyle(primary: false))
                     .accessibilityIdentifier("record.discard")
-                Button("Save") { model.action { try await $0.finish() } }
+                Button("Save") { model.action(RecordingMessage.save) { try await $0.finish() } }
                     .buttonStyle(RecordActionStyle())
                     .accessibilityIdentifier("record.save")
             }
@@ -69,7 +69,7 @@ struct RunReviewView: View {
         .alert("Discard this run?", isPresented: $confirmDiscard) {
             Button("Cancel", role: .cancel) {}
             Button("Discard run", role: .destructive) {
-                model.action { try await $0.discard() }
+                model.action(RecordingMessage.discard) { try await $0.discard() }
             }
         } message: {
             Text("This run won’t appear in History.")
@@ -85,7 +85,7 @@ struct RunReviewView: View {
             detail = result
         } catch {
             guard !Task.isCancelled else { return }
-            issue = error.localizedDescription
+            issue = RecordingMessage.details(error)
         }
     }
 }

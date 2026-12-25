@@ -1,29 +1,5 @@
 import Foundation
 
-public struct RunID: Hashable, Codable, Sendable, CustomStringConvertible {
-    public let value: UUID
-    public init(_ value: UUID = UUID()) { self.value = value }
-    public var description: String { value.uuidString }
-}
-
-public struct TimeMark: Codable, Sendable, Equatable {
-    public var utc: Date
-    public var uptime: Double
-    public var epoch: UUID
-    public init(utc: Date, uptime: Double, epoch: UUID) {
-        self.utc = utc; self.uptime = uptime; self.epoch = epoch
-    }
-}
-
-public protocol RecordingClock: Sendable { func now() -> TimeMark }
-public struct SystemRecordingClock: RecordingClock {
-    private let epoch = UUID()
-    public init() {}
-    public func now() -> TimeMark {
-        TimeMark(utc: Date(), uptime: ProcessInfo.processInfo.systemUptime, epoch: epoch)
-    }
-}
-
 public struct CaptureSource: Codable, Hashable, Sendable {
     public var id: String
     public var name: String
@@ -48,36 +24,7 @@ public struct CaptureSource: Codable, Hashable, Sendable {
         return uuid
     }
 }
-public enum HeartRateChoice: Codable, Sendable, Equatable {
-    case source(CaptureSource)
-    case gpsOnly
-    public var source: CaptureSource? { if case .source(let value) = self { value } else { nil } }
-}
-public enum RunState: String, Codable, Sendable {
-    case starting, recording, paused, finishing, reviewing, saving, saved, interrupted, discarded
-    public var unfinished: Bool { self != .saved && self != .discarded }
-}
-public struct ActiveInterval: Codable, Sendable {
-    public var start: Date
-    public var end: Date?
-    public var seconds: Double
-    public var clockAmbiguous: Bool
-}
-public struct RunRecord: Codable, Sendable {
-    public var id: RunID
-    public var generation: UUID
-    public var state: RunState
-    public var startedAt: Date
-    public var endedAt: Date?
-    public var localOffsetSeconds: Int
-    public var appVersion: String
-    public var formatVersion: Int = 2
-    public var heartRate: HeartRateChoice
-    public var activeSeconds: Double
-    public var intervals: [ActiveInterval]
-    public var checkpoint: TimeMark
-    public var revision: Int
-}
+
 public struct GPSObservation: Codable, Sendable {
     public var id: String
     public var observedAt: Date
@@ -99,6 +46,7 @@ public struct GPSObservation: Codable, Sendable {
         self.course = course; self.source = source
     }
 }
+
 public struct HRObservation: Codable, Sendable {
     public enum Evidence: Sendable {
         case healthKit(sampleID: UUID, seriesIndex: Int?, start: Date, end: Date, bpm: Double)
@@ -186,106 +134,6 @@ public struct HRObservation: Codable, Sendable {
             try values.encode(start, forKey: .start); try values.encode(end, forKey: .end); try values.encode(bpm, forKey: .bpm)
         case .bluetoothReceipt(let packet):
             try values.encode(BluetoothEvidence(kind: .bluetoothReceipt, packet: packet), forKey: .evidence)
-        }
-    }
-}
-public struct RecordingEvent: Codable, Sendable {
-    public var id = UUID()
-    public var at: TimeMark
-    public var kind: String
-    public var detail: String
-    public init(at: TimeMark, kind: String, detail: String = "") { self.at = at; self.kind = kind; self.detail = detail }
-}
-public struct TimingCheckpoint: Codable, Sendable {
-    public var at: TimeMark
-    public var state: RunState
-    public var activeSeconds: Double
-}
-public struct RecordingInspection: Codable, Sendable {
-    public var run: RunRecord
-    public var locations: [GPSObservation]
-    public var heartRates: [HRObservation]
-    public var events: [RecordingEvent]
-    public var checkpoints: [TimingCheckpoint]
-    public var cursor: Data?
-    public init(run: RunRecord, locations: [GPSObservation], heartRates: [HRObservation], events: [RecordingEvent], checkpoints: [TimingCheckpoint], cursor: Data?) {
-        self.run = run; self.locations = locations; self.heartRates = heartRates
-        self.events = events; self.checkpoints = checkpoints; self.cursor = cursor
-    }
-    public func activity(at date: Date) -> String {
-        if run.intervals.contains(where: { $0.clockAmbiguous && date >= min($0.start, $0.end ?? date) && date <= max($0.start, $0.end ?? date) }) { return "clock ambiguous" }
-        return run.intervals.contains(where: { !$0.clockAmbiguous && date >= $0.start && ($0.end == nil || date < $0.end!) }) ? "active" : "outside active interval"
-    }
-    public func json() throws -> Data {
-        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .secondsSince1970
-        return try encoder.encode(self)
-    }
-    private enum CodingKeys: String, CodingKey { case run, locations, heartRates, events, checkpoints, cursor }
-    public func encode(to encoder: any Encoder) throws {
-        if run.formatVersion < 2 && heartRates.contains(where: { $0.timeBasis == .bluetoothReceipt }) {
-            throw RecorderError.incompatibleEvidenceVersion
-        }
-        var values = encoder.container(keyedBy: CodingKeys.self)
-        try values.encode(run, forKey: .run); try values.encode(locations, forKey: .locations)
-        try values.encode(heartRates, forKey: .heartRates); try values.encode(events, forKey: .events)
-        try values.encode(checkpoints, forKey: .checkpoints); try values.encodeIfPresent(cursor, forKey: .cursor)
-    }
-}
-public struct RecordingCommit: Sendable {
-    public var run: RunRecord
-    public var locations: [GPSObservation]
-    public var heartRates: [HRObservation]
-    public var events: [RecordingEvent]
-    public var checkpoint: TimingCheckpoint
-    public var cursor: Data?
-}
-public protocol RecordingStore: AnyObject {
-    func commit(_ batch: RecordingCommit) throws -> StoreReceipt
-    func latest() throws -> RunRecord?
-    func savedRuns() throws -> [RunRecord]
-    func inspect(_ id: RunID) throws -> RecordingInspection
-}
-public struct StoreReceipt: Sendable {
-    public var gpsCount: Int
-    public var hrCount: Int
-    public init(gpsCount: Int, hrCount: Int) { self.gpsCount = gpsCount; self.hrCount = hrCount }
-}
-public protocol CaptureDriver: Sendable {
-    func start(run: RunRecord, cursor: Data?) async throws
-    func stop(at: Date, generation: UUID) async
-    // Drain retained delivered observations for this generation, or throw so saving stays incomplete.
-    func drain(generation: UUID) async throws
-}
-public struct NoCaptureDriver: CaptureDriver {
-    public init() {}
-    public func start(run: RunRecord, cursor: Data?) async throws {}
-    public func stop(at: Date, generation: UUID) async {}
-    public func drain(generation: UUID) async throws {}
-}
-public struct RecorderSnapshot: Sendable {
-    public var run: RunRecord?
-    public var liveActiveSeconds: Double
-    public var gpsCount: Int
-    public var hrCount: Int
-    public var lastGPS: GPSObservation?
-    public var lastHR: HRObservation?
-    public var pendingCount: Int
-    public var lastCommit: Date?
-    public var lastPersistenceDelay: Double
-    public var worstPersistenceDelay: Double
-    public var largestCheckpointSpacing: Double
-    public var storageError: String?
-    public var captureStoppedForBacklog: Bool
-}
-public enum RecorderError: Error, LocalizedError {
-    case invalidState, backlogFull, staleCallback, incompatibleEvidenceVersion
-    public var errorDescription: String? {
-        switch self {
-        case .invalidState: "This action is unavailable in the current recording state."
-        case .backlogFull: "Storage backlog reached 10,000 observations. Capture stopped. Retry saving before continuing."
-        case .staleCallback: "Capture completed for an obsolete recording generation."
-        case .incompatibleEvidenceVersion: "Bluetooth receipt evidence requires recording format 2."
         }
     }
 }

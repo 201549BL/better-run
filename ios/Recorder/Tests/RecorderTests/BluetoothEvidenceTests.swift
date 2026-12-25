@@ -70,14 +70,13 @@ import SQLiteRecordingStore
     var inspection = try #require(await f.recorder.inspect())
     #expect(inspection.run.formatVersion == 2)
     inspection.run.formatVersion = 1
-    let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .secondsSince1970
-    let legacy = try decoder.decode(RecordingInspection.self, from: inspection.json())
+    let legacy = try RecordingInspection(json: inspection.json())
     #expect(legacy.run.formatVersion == 1 && legacy.run.heartRate == .gpsOnly)
     #expect(legacy.locations[0].observedAt == f.clock.now().utc)
     let source = CaptureSource.bluetooth(peripheral: UUID(), name: "Belt")
     inspection.heartRates = [HRObservation(id: "packet", packet: Data([0, 80]), delivered: f.clock.now(), source: source)]
-    #expect(throws: RecorderError.self) { try inspection.json() }
-    #expect(throws: RecorderError.self) { try JSONEncoder().encode(inspection) }
+    #expect(throws: EncodingError.self) { try inspection.json() }
+    #expect(throws: EncodingError.self) { try JSONEncoder().encode(inspection) }
     inspection.run.formatVersion = 2
     let json = try #require(JSONSerialization.jsonObject(with: inspection.json()) as? [String: Any])
     let heartRate = try #require((json["heartRates"] as? [[String: Any]])?.first)

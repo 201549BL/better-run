@@ -30,7 +30,7 @@ struct RecordView: View {
     @State private var gpsCheckStartedAt: Date?
     @ScaledMetric(relativeTo: .largeTitle) private var timerSize = 72
     private var state: RunState? { model.snapshot?.run?.state }
-    private var backlog: Bool { model.snapshot?.captureStoppedForBacklog == true && !model.ready }
+    private var backlog: Bool { model.snapshot?.captureStop != nil && !model.ready }
     private var unavailable: Bool { model.busy || model.recorder == nil }
     private var showsPreparation: Bool { model.ready }
     private var shouldRestoreBelt: Bool {
@@ -50,8 +50,8 @@ struct RecordView: View {
         return Date.now.timeIntervalSince(gpsCheckStartedAt) < 8
     }
     private var hasNotices: Bool {
-        model.issue != nil || model.snapshot?.storageError != nil
-            || model.capture.platformError != nil || model.currentReadIssue != nil
+        model.issue != nil || model.snapshot?.issue != nil
+            || model.capture.locationFailure != nil || model.resultsIssue != nil
     }
     private var latestMetrics: RunMetrics? {
         guard let run = model.snapshot?.run, let metrics = model.currentMetrics,
@@ -130,7 +130,7 @@ struct RecordView: View {
         }
         .alert("Discard this interrupted recording?", isPresented: $confirmDiscard) {
             Button("Cancel", role: .cancel) {}
-            Button("Discard interrupted recording", role: .destructive) { model.action { try await $0.discard() } }
+            Button("Discard interrupted recording", role: .destructive) { model.action(RecordingMessage.discard) { try await $0.discard() } }
         } message: {
             Text("It will leave recovery and will not appear in saved history. Raw evidence remains in local storage.")
         }
@@ -505,7 +505,7 @@ struct RecordView: View {
                             }
                         }
                     }
-                    if let issue = model.capture.heartRateSnapshot.issue { notice(issue, color: .orange) }
+                    if let problem = model.capture.heartRateSnapshot.problem { notice(RecordingMessage.heartRate(problem), color: .orange) }
                     if backlog { Text(stateExplanation).font(.footnote).foregroundStyle(.orange) }
                     if hasNotices { notices }
                     diagnosticsLink
@@ -592,11 +592,11 @@ struct RecordView: View {
 
     @ViewBuilder private var notices: some View {
         if let issue = model.issue { notice(issue, color: .red) }
-        if let issue = model.snapshot?.storageError { notice("Local save needs attention. \(issue)", color: .red) }
-        if let issue = model.capture.platformError { notice(issue, color: .orange) }
-        if let issue = model.currentReadIssue {
+        if let issue = model.snapshot?.issue { notice(RecordingMessage.unsaved(issue), color: .red) }
+        if let failure = model.capture.locationFailure { notice(RecordingMessage.location(failure), color: .orange) }
+        if let issue = model.resultsIssue {
             VStack(alignment: .leading, spacing: 12) {
-                notice("Results could not load. \(issue)", color: .orange)
+                notice(issue, color: .orange)
                 Button("Retry results") { model.retryResults() }
                     .buttonStyle(.bordered).controlSize(.large)
             }
@@ -674,8 +674,8 @@ struct RecordView: View {
     private var saving: some View {
         VStack(alignment: .leading, spacing: 24) {
             stateLabel
-            if model.snapshot?.storageError == nil { ProgressView().controlSize(.large).padding(.top, 40) }
-            Text(model.snapshot?.storageError == nil ? "Saving your run." : "Your run hasn't\nfinished saving.")
+            if model.snapshot?.issue == nil { ProgressView().controlSize(.large).padding(.top, 40) }
+            Text(model.snapshot?.issue == nil ? "Saving your run." : "Your run hasn't\nfinished saving.")
                 .font(.largeTitle.bold())
             Text(stateExplanation).font(.subheadline).foregroundStyle(.secondary)
             savedMetrics
@@ -722,7 +722,7 @@ struct RecordView: View {
                 .font(.caption).foregroundStyle(.secondary)
         }
         if state == .interrupted { finishButton }
-        if model.snapshot?.storageError != nil || state == .saving || (state == .finishing && !model.busy) || backlog {
+        if model.snapshot?.issue != nil || state == .saving || (state == .finishing && !model.busy) || backlog {
             Button { model.retry() } label: { Label("Retry local save and retained data", systemImage: "arrow.clockwise").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).accessibilityIdentifier("record.retry").disabled(unavailable)
         }
@@ -750,9 +750,9 @@ struct RecordView: View {
                     confirmStartWithoutBelt = true
                 }
             } else if recordingPaused {
-                model.action { try await $0.resume() }
+                model.action(RecordingMessage.resume) { try await $0.resume() }
             } else {
-                model.action { try await $0.pause() }
+                model.action(RecordingMessage.pause) { try await $0.pause() }
             }
         } label: {
             HStack(spacing: 7) {
@@ -769,18 +769,18 @@ struct RecordView: View {
         .disabled(unavailable || state == .starting || state == .finishing
                   || ((starting || needsGPSForResume) && !model.capture.usableFix)
                   || (state == .reviewing && model.legacyHeartRate)
-                  || (recordingPaused && backlog && model.snapshot?.storageError != nil))
+                  || (recordingPaused && backlog && model.snapshot?.issue != nil))
     }
 
     private var resumeButton: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             Button(state == .interrupted ? "Resume interrupted run" : "Resume", systemImage: "play.fill") {
-                model.action { try await $0.resume() }
+                model.action(RecordingMessage.resume) { try await $0.resume() }
             }
             .buttonStyle(RecordActionStyle(onInstrument: canShowRecordingMap,
                                            minimumHeight: canShowRecordingMap ? 62 : 52))
             .accessibilityIdentifier("record.resume")
-            .disabled(unavailable || (backlog && model.snapshot?.storageError != nil) || ((state == .interrupted || backlog) && !model.capture.usableFix))
+            .disabled(unavailable || (backlog && model.snapshot?.issue != nil) || ((state == .interrupted || backlog) && !model.capture.usableFix))
         }
     }
 
@@ -789,7 +789,7 @@ struct RecordView: View {
             if state == .reviewing {
                 reviewPresented = true
             } else {
-                model.action { try await $0.prepareReview() }
+                model.action(RecordingMessage.finish) { try await $0.prepareReview() }
             }
         }
         .buttonStyle(RecordActionStyle(primary: model.legacyHeartRate, onInstrument: canShowRecordingMap,
@@ -866,7 +866,7 @@ struct RecordView: View {
                 .runCard()
                 findBelts(title: "Choose a different belt")
                 Button("Forget belt") {
-                    model.action { _ in try model.capture.forgetHeartRateBelt() }
+                    model.action(RecordingMessage.belt) { _ in try model.capture.forgetHeartRateBelt() }
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -881,7 +881,7 @@ struct RecordView: View {
                 }
                 ForEach(snapshot.candidates) { candidate in
                     Button {
-                        model.action { _ in try model.capture.previewHeartRate(candidate.source) }
+                        model.action(RecordingMessage.belt) { _ in try model.capture.previewHeartRate(candidate.source) }
                     } label: {
                         HStack(spacing: 12) {
                             Label(candidate.source.name, systemImage: "heart")
@@ -918,7 +918,7 @@ struct RecordView: View {
 
     private func findBelts(title: String) -> some View {
         Button(title) {
-            model.action { _ in model.capture.prepareLocation(); try model.capture.browseHeartRate() }
+            model.action(RecordingMessage.belt) { _ in model.capture.prepareLocation(); try model.capture.browseHeartRate() }
         }
         .buttonStyle(RecordActionStyle())
         .disabled(unavailable)
@@ -938,8 +938,8 @@ struct RecordView: View {
         case .starting: return "Starting recording"
         case .recording: return "Recording"
         case .paused: return "Paused"
-        case .saving: return model.snapshot?.storageError == nil ? "Saving locally" : "Save needs attention"
-        case .finishing: return model.snapshot?.storageError == nil ? "Finishing" : "Finish needs attention"
+        case .saving: return model.snapshot?.issue == nil ? "Saving locally" : "Save needs attention"
+        case .finishing: return model.snapshot?.issue == nil ? "Finishing" : "Finish needs attention"
         case .reviewing: return "Review run"
         case .interrupted: return "Recording interrupted"
         }

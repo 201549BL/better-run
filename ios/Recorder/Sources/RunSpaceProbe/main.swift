@@ -45,9 +45,7 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().
 defer { try? FileManager.default.removeItem(at: file) }
 
 func prepare(_ path: String) async throws -> (RecordingInspection, PreparedRun) {
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .secondsSince1970
-    let inspection = try decoder.decode(RecordingInspection.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+    let inspection = try RecordingInspection(json: Data(contentsOf: URL(fileURLWithPath: path)))
     return (inspection, try PreparedRun(inspection: inspection, key: RecordKey.make(), clientID: await session.clientID(),
                                         device: .init(manufacturer: "Apple", model: importing ? "iPhone" : "Mac"), file: file))
 }

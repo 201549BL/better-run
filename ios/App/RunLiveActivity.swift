@@ -36,7 +36,7 @@ final class RunLiveActivity {
 
     func refresh(snapshot: RecorderSnapshot?, summary: LiveRunSummary?) {
         guard let snapshot, let run = snapshot.run, [.recording, .paused].contains(run.state),
-              !snapshot.captureStoppedForBacklog else {
+              snapshot.captureStop == nil else {
             desired = nil
             startFailedAt = nil
             schedule()

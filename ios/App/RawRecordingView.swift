@@ -21,7 +21,7 @@ struct CurrentRawRecordingView: View {
             do {
                 inspection = try await model.recorder?.inspect()
                 if inspection == nil { issue = "No current recording exists." }
-            } catch { issue = error.localizedDescription }
+            } catch { issue = RecordingMessage.details(error) }
         }
     }
 }
@@ -58,7 +58,7 @@ struct RawRecordingView: View {
                 }.value
                 guard !Task.isCancelled else { return }
                 exportURL = url
-            } catch { issue = "JSON export failed. \(error.localizedDescription)" }
+            } catch { issue = "JSON export failed. \(error)" }
         }
     }
 }
@@ -80,7 +80,7 @@ nonisolated enum RawRecordingText {
         lines += inspection.locations.suffix(30).map { "\($0.observedAt.ISO8601Format()) \($0.latitude),\($0.longitude) ±\($0.horizontalAccuracy)m received \($0.delivered.utc.ISO8601Format()) \(inspection.activity(at: $0.observedAt))" }
         lines += ["", "HR observations \(inspection.heartRates.count), usable readings \(inspection.heartRates.filter { $0.bpm != nil }.count)", "Largest HR gap by declared time basis \(largestGap(inspection.heartRates.map(\.start))) s"]
         lines += inspection.heartRates.suffix(30).map { "\(heartRate($0))\nsource=\($0.source.id), basis=\($0.timeBasis.rawValue), \(inspection.activity(at: $0.start))" }
-        lines += ["", "Events"] + inspection.events.suffix(50).map { "\($0.at.utc.ISO8601Format()) \($0.kind) \($0.detail)" }
+        lines += ["", "Events"] + inspection.events.suffix(50).map { "\($0.at.utc.ISO8601Format()) \($0.kind.rawValue) \($0.detail)" }
         return lines.joined(separator: "\n")
     }
     private static func largestGap(_ dates: [Date]) -> Double {

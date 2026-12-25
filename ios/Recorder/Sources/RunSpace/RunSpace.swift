@@ -1,6 +1,7 @@
 import Atproto
 import CryptoKit
 import Foundation
+import RecorderCore
 import TrackFiles
 
 public enum RunSpaceError: Error, Equatable, Sendable {
@@ -286,7 +287,7 @@ public struct RunSpace: Sendable {
         } else {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: file) }
-            var run = try PreparedRun(inspection: RunFile.inspection(recording), key: key, clientID: await session.clientID(),
+            var run = try PreparedRun(inspection: RecordingInspection(json: recording), key: key, clientID: await session.clientID(),
                                       device: old?.device ?? .init(manufacturer: "Apple", model: "iPhone"), file: file,
                                       replacing: PreparedRun.hex(SHA256.hash(data: recording)))
             if let old { run.activity.createdAt = old.createdAt }

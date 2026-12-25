@@ -2,23 +2,21 @@ import Foundation
 import CSQLite
 import RecorderCore
 
-public struct SQLiteError: Error, LocalizedError {
-    public var message: String
-    public var errorDescription: String? { message }
-}
-
-public final class SQLiteStore: SavedRecordingRetirement {
+public final class SQLiteStore: RecordingStore {
     private var database: OpaquePointer?
+    // Dates in the database are seconds since 2001, unlike the ones in an exported recording.
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
     public let url: URL
 
-    public init(url: URL) throws {
+    public init(url: URL) throws(StoreError) {
         self.url = url
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        #if os(iOS)
-        try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.deletingLastPathComponent().path)
-        #endif
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            #if os(iOS)
+            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: url.deletingLastPathComponent().path)
+            #endif
+        } catch { throw Self.fileError(error) }
         guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_CREATE | SQLITE_OPEN_READWRITE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK else { throw failure() }
         sqlite3_busy_timeout(database, 1500)
         try execute("PRAGMA journal_mode=WAL")
@@ -39,88 +37,68 @@ public final class SQLiteStore: SavedRecordingRetirement {
         try applyFileProtection()
     }
     deinit { sqlite3_close(database) }
-    public func commit(_ batch: RecordingCommit) throws -> StoreReceipt {
-        guard batch.run.formatVersion >= 2 || !batch.heartRates.contains(where: { $0.timeBasis == .bluetoothReceipt }) else {
-            throw RecorderError.incompatibleEvidenceVersion
-        }
-        try execute("BEGIN IMMEDIATE")
-        do {
+    public func commit(_ batch: RecordingCommit) throws(StoreError) -> StoreReceipt {
+        guard batch.run.canHold(batch.heartRates) else { throw .incompatibleEvidence }
+        return try transaction("BEGIN IMMEDIATE") { () throws(StoreError) in
             try write("INSERT INTO runs(id,state,started,body) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,body=excluded.body",
-                      [.text(batch.run.id.description), .text(batch.run.state.rawValue), .number(batch.run.startedAt.timeIntervalSince1970), .data(try encoder.encode(batch.run))])
+                      [.text(batch.run.id.description), .text(batch.run.state.rawValue), .number(batch.run.startedAt.timeIntervalSince1970), .data(try encode(batch.run))])
             for value in batch.locations {
-                try write("INSERT OR IGNORE INTO gps(run,id,observed,body) VALUES(?,?,?,?)", [.text(batch.run.id.description), .text(value.id), .number(value.observedAt.timeIntervalSince1970), .data(try encoder.encode(value))])
+                try write("INSERT OR IGNORE INTO gps(run,id,observed,body) VALUES(?,?,?,?)", [.text(batch.run.id.description), .text(value.id), .number(value.observedAt.timeIntervalSince1970), .data(try encode(value))])
             }
             for value in batch.heartRates {
-                try write("INSERT OR IGNORE INTO hr(run,id,observed,body) VALUES(?,?,?,?)", [.text(batch.run.id.description), .text(value.id), .number(value.start.timeIntervalSince1970), .data(try encoder.encode(value))])
+                try write("INSERT OR IGNORE INTO hr(run,id,observed,body) VALUES(?,?,?,?)", [.text(batch.run.id.description), .text(value.id), .number(value.start.timeIntervalSince1970), .data(try encode(value))])
             }
             for value in batch.events {
-                try write("INSERT OR IGNORE INTO events(run,id,body) VALUES(?,?,?)", [.text(batch.run.id.description), .text(value.id.uuidString), .data(try encoder.encode(value))])
+                try write("INSERT OR IGNORE INTO events(run,id,body) VALUES(?,?,?)", [.text(batch.run.id.description), .text(value.id.uuidString), .data(try encode(value))])
             }
-            try write("INSERT INTO checkpoints(run,body) VALUES(?,?)", [.text(batch.run.id.description), .data(try encoder.encode(batch.checkpoint))])
+            try write("INSERT INTO checkpoints(run,body) VALUES(?,?)", [.text(batch.run.id.description), .data(try encode(batch.checkpoint))])
             if let cursor = batch.cursor {
                 try write("INSERT INTO cursors(run,body) VALUES(?,?) ON CONFLICT(run) DO UPDATE SET body=excluded.body", [.text(batch.run.id.description), .data(cursor)])
             }
             try applyFileProtection()
-            let counts = StoreReceipt(gpsCount: try count("gps", run: batch.run.id), hrCount: try count("hr", run: batch.run.id))
-            try execute("COMMIT")
-            return counts
-        } catch {
-            try? execute("ROLLBACK")
-            throw error
+            return StoreReceipt(gpsCount: try count("gps", run: batch.run.id), hrCount: try count("hr", run: batch.run.id))
         }
     }
-    private func count(_ table: String, run: RunID) throws -> Int {
+    private func count(_ table: String, run: RunID) throws(StoreError) -> Int {
         let statement = try prepare("SELECT count(*) FROM \(table) WHERE run=?", [.text(run.description)])
         defer { sqlite3_finalize(statement) }
         guard sqlite3_step(statement) == SQLITE_ROW else { throw failure() }
         return Int(sqlite3_column_int64(statement, 0))
     }
-    public func latest() throws -> RunRecord? {
-        try rows("SELECT body FROM runs ORDER BY CASE WHEN state NOT IN ('saved','discarded') THEN 0 ELSE 1 END, started DESC LIMIT 1", []).first.map { try decoder.decode(RunRecord.self, from: $0) }
+    public func latest() throws(StoreError) -> RunRecord? {
+        try values("SELECT body FROM runs ORDER BY CASE WHEN state NOT IN ('saved','discarded') THEN 0 ELSE 1 END, started DESC LIMIT 1", []).first
     }
-    public func savedRuns() throws -> [RunRecord] {
-        try rows("SELECT body FROM runs WHERE state='saved' ORDER BY started DESC,id DESC", [])
-            .map { try decoder.decode(RunRecord.self, from: $0) }
+    public func savedRuns() throws(StoreError) -> [RunRecord] {
+        try values("SELECT body FROM runs WHERE state='saved' ORDER BY started DESC,id DESC", [])
     }
-    public func retireSaved(_ id: RunID, generation: UUID, revision: Int) throws -> Bool {
-        try execute("BEGIN IMMEDIATE")
-        do {
+    public func retireSaved(_ id: RunID, generation: UUID, revision: Int) throws(StoreError) -> Bool {
+        try transaction("BEGIN IMMEDIATE") { () throws(StoreError) in
             let args: [Binding] = [.text(id.description)]
-            if let body = try rows("SELECT body FROM runs WHERE id=?", args).first {
-                let run = try decoder.decode(RunRecord.self, from: body)
-                guard run.state == .saved, run.generation == generation, run.revision == revision else {
-                    try execute("COMMIT")
-                    return false
-                }
-                try write("DELETE FROM gps WHERE run=?", args)
-                try write("DELETE FROM hr WHERE run=?", args)
-                try write("DELETE FROM events WHERE run=?", args)
-                try write("DELETE FROM checkpoints WHERE run=?", args)
-                try write("DELETE FROM cursors WHERE run=?", args)
-                try write("DELETE FROM runs WHERE id=?", args)
-            }
-            try execute("COMMIT")
+            let stored: [RunRecord] = try values("SELECT body FROM runs WHERE id=?", args)
+            guard let run = stored.first else { return true }
+            guard run.state == .saved, run.generation == generation, run.revision == revision else { return false }
+            try write("DELETE FROM gps WHERE run=?", args)
+            try write("DELETE FROM hr WHERE run=?", args)
+            try write("DELETE FROM events WHERE run=?", args)
+            try write("DELETE FROM checkpoints WHERE run=?", args)
+            try write("DELETE FROM cursors WHERE run=?", args)
+            try write("DELETE FROM runs WHERE id=?", args)
             return true
-        } catch {
-            try? execute("ROLLBACK")
-            throw error
         }
     }
-    public func inspect(_ id: RunID) throws -> RecordingInspection {
-        try execute("BEGIN DEFERRED")
-        do {
+    public func inspect(_ id: RunID) throws(StoreError) -> RecordingInspection {
+        try transaction("BEGIN DEFERRED") { () throws(StoreError) in
             let args: [Binding] = [.text(id.description)]
-            guard let body = try rows("SELECT body FROM runs WHERE id=?", args).first else { throw SQLiteError(message: "Recording does not exist.") }
-            let result = RecordingInspection(
-                run: try decoder.decode(RunRecord.self, from: body),
-                locations: try rows("SELECT body FROM gps WHERE run=? ORDER BY observed,id", args).map { try decoder.decode(GPSObservation.self, from: $0) },
-                heartRates: try rows("SELECT body FROM hr WHERE run=? ORDER BY observed,id", args).map { try decoder.decode(HRObservation.self, from: $0) },
-                events: try rows("SELECT body FROM events WHERE run=? ORDER BY sequence", args).map { try decoder.decode(RecordingEvent.self, from: $0) },
-                checkpoints: try rows("SELECT body FROM checkpoints WHERE run=? ORDER BY sequence", args).map { try decoder.decode(TimingCheckpoint.self, from: $0) },
+            let stored: [RunRecord] = try values("SELECT body FROM runs WHERE id=?", args)
+            guard let run = stored.first else { throw .missing }
+            return RecordingInspection(
+                run: run,
+                locations: try values("SELECT body FROM gps WHERE run=? ORDER BY observed,id", args),
+                heartRates: try values("SELECT body FROM hr WHERE run=? ORDER BY observed,id", args),
+                events: try values("SELECT body FROM events WHERE run=? ORDER BY sequence", args),
+                checkpoints: try values("SELECT body FROM checkpoints WHERE run=? ORDER BY sequence", args),
                 cursor: try rows("SELECT body FROM cursors WHERE run=?", args).first)
-            try execute("COMMIT")
-            return result
-        } catch { try? execute("ROLLBACK"); throw error }
+        }
     }
     public func protectionDescription() throws -> [String: String] {
         var result: [String: String] = [:]
@@ -133,15 +111,17 @@ public final class SQLiteStore: SavedRecordingRetirement {
         }
         return result
     }
-    private func applyFileProtection() throws {
+    private func applyFileProtection() throws(StoreError) {
         #if os(iOS)
-        for path in [url.deletingLastPathComponent().path, url.path, url.path + "-wal", url.path + "-shm"] where FileManager.default.fileExists(atPath: path) {
-            try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: path)
-        }
+        do {
+            for path in [url.deletingLastPathComponent().path, url.path, url.path + "-wal", url.path + "-shm"] where FileManager.default.fileExists(atPath: path) {
+                try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: path)
+            }
+        } catch { throw Self.fileError(error) }
         #endif
     }
     private enum Binding { case text(String), number(Double), data(Data) }
-    private func prepare(_ sql: String, _ bindings: [Binding]) throws -> OpaquePointer {
+    private func prepare(_ sql: String, _ bindings: [Binding]) throws(StoreError) -> OpaquePointer {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw failure() }
         let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
@@ -157,11 +137,11 @@ public final class SQLiteStore: SavedRecordingRetirement {
         }
         return statement
     }
-    private func write(_ sql: String, _ bindings: [Binding]) throws {
+    private func write(_ sql: String, _ bindings: [Binding]) throws(StoreError) {
         let statement = try prepare(sql, bindings); defer { sqlite3_finalize(statement) }
         guard sqlite3_step(statement) == SQLITE_DONE else { throw failure() }
     }
-    private func rows(_ sql: String, _ bindings: [Binding]) throws -> [Data] {
+    private func rows(_ sql: String, _ bindings: [Binding]) throws(StoreError) -> [Data] {
         let statement = try prepare(sql, bindings); defer { sqlite3_finalize(statement) }
         var result: [Data] = []
         while true {
@@ -173,8 +153,39 @@ public final class SQLiteStore: SavedRecordingRetirement {
             }
         }
     }
-    private func execute(_ sql: String) throws {
+    private func values<Value: Decodable>(_ sql: String, _ bindings: [Binding]) throws(StoreError) -> [Value] {
+        let bodies = try rows(sql, bindings)
+        do { return try bodies.map { try decoder.decode(Value.self, from: $0) } }
+        catch { throw .damaged(cause: String(describing: error)) }
+    }
+    private func encode(_ value: some Encodable) throws(StoreError) -> Data {
+        do { return try encoder.encode(value) } catch { throw .failed(cause: String(describing: error)) }
+    }
+    private func transaction<Result>(_ begin: String, _ work: () throws(StoreError) -> Result) throws(StoreError) -> Result {
+        try execute(begin)
+        do {
+            let result = try work()
+            try execute("COMMIT")
+            return result
+        } catch {
+            // SQLite rolls back by itself if this fails, and the first failure is the one that matters.
+            try? execute("ROLLBACK")
+            throw error
+        }
+    }
+    private func execute(_ sql: String) throws(StoreError) {
         guard sqlite3_exec(database, sql, nil, nil, nil) == SQLITE_OK else { throw failure() }
     }
-    private func failure() -> SQLiteError { SQLiteError(message: database.map { String(cString: sqlite3_errmsg($0)) } ?? "SQLite could not open the recording database.") }
+    private func failure() -> StoreError {
+        guard let database else { return .failed(cause: "SQLite has no memory for a database.") }
+        let cause = "SQLite \(sqlite3_extended_errcode(database)): \(String(cString: sqlite3_errmsg(database)))"
+        return switch sqlite3_errcode(database) & 0xff {
+        case SQLITE_FULL: .full
+        case SQLITE_CORRUPT, SQLITE_NOTADB: .damaged(cause: cause)
+        default: .failed(cause: cause)
+        }
+    }
+    private static func fileError(_ error: any Error) -> StoreError {
+        (error as? CocoaError)?.code == .fileWriteOutOfSpace ? .full : .failed(cause: String(describing: error))
+    }
 }

@@ -16,9 +16,8 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
     private(set) var needsLocationSettings = false
     private(set) var workoutStatus = "An optional HealthKit workout starts with recording."
     private(set) var workoutIssue: String?
-    private var captureError: String?
-    private var locationError: String?
-    var platformError: String? { locationError ?? captureError }
+    /// Why iOS gives no position. Nil again once there is a good one.
+    private(set) var locationFailure: (any Error)?
     var heartRateSnapshot: HeartRateLinkSnapshot { heartRate.snapshot }
     private var captureRun: RunRecord?
     private var reservedSource: CaptureSource?
@@ -44,9 +43,9 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         super.init()
         configureLocation()
         heartRate.onPacket = { [weak self] envelope in self?.receive(envelope) }
-        heartRate.onAvailability = { [weak self] detail, generation in
+        heartRate.onProblem = { [weak self] problem, generation in
             guard let self, let generation else { return }
-            Task { await self.recorder?.recordEvent(kind: "bluetoothUnavailable", detail: detail, generation: generation) }
+            Task { await self.recorder?.recordEvent(kind: .bluetoothUnavailable, detail: String(describing: problem), generation: generation) }
         }
     }
 
@@ -93,7 +92,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
 
     func reserveSelectedSource() throws -> CaptureSource {
         guard captureRun == nil, let source = heartRate.snapshot.source, heartRate.previewIsFresh(source: source) else {
-            throw CaptureError.message("Select your belt and wait for a fresh, valid heart-rate preview.")
+            throw CaptureError.beltNotReady
         }
         reservedSource = source
         return source
@@ -111,14 +110,11 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         guard captureRun == nil, recorder != nil else { throw RecorderError.invalidState }
         if let source = run.heartRate.source {
             guard source.bluetoothPeripheralID != nil, run.formatVersion >= 2 else {
-                throw CaptureError.message("This recording used legacy HealthKit heart rate. Save its recorded portion, then start a new Bluetooth recording.")
+                throw CaptureError.oldHeartRate
             }
-            if run.state == .starting, reservedSource != source {
-                throw CaptureError.message("Select the belt again before starting a new recording.")
-            }
+            if run.state == .starting, reservedSource != source { throw CaptureError.beltNotReady }
         }
-        guard usableFix else { throw CaptureError.message("Enable precise location and wait for a fix within 50 metres and 10 seconds.") }
-        captureError = nil
+        guard usableFix else { throw CaptureError.noPosition }
         captureRun = run; reservedSource = nil
         location.stopUpdatingLocation(); location.delegate = nil
         location = CLLocationManager(); configureLocation()
@@ -148,14 +144,13 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
     }
 
     func drain(generation: UUID) async throws {
-        guard let recorder else { throw CaptureError.message("Recorder is not connected.") }
+        guard let recorder else { throw RecorderError.invalidState }
         try await deliveries.drain(to: recorder, generation: generation, durably: true)
     }
 
     func retryDelivery() async throws {
         guard let recorder, let generation = await recorder.snapshot().run?.generation else { return }
         try await drain(generation: generation)
-        captureError = nil
     }
 
     private func receive(_ envelope: HeartRateEnvelope) {
@@ -168,9 +163,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         let crossed = deliveries.enqueue(locations: locations, heartRates: heartRates, generation: generation)
         if crossed {
             fenceCapture(at: clock.now().utc, generation: generation)
-            let detail = "Capture stopped at the shared native queue limit of 1,000 observations or 1 MiB of packets. The complete callback is retained. Pause, retry storage, then resume."
-            captureError = detail
-            Task { await recorder?.captureStopped(detail: detail, generation: generation) }
+            Task { await recorder?.captureStopped(.queueFull, generation: generation) }
         }
         Task {
             guard let recorder else { return }
@@ -178,9 +171,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
             catch {
                 guard captureRun?.generation == generation else { return }
                 fenceCapture(at: clock.now().utc, generation: generation)
-                let detail = "Capture delivery is retained for retry. \(error.localizedDescription)"
-                captureError = detail
-                await recorder.captureStopped(detail: detail, generation: generation)
+                await recorder.captureStopped(.deliveryFailed(cause: String(describing: error)), generation: generation)
             }
         }
     }
@@ -216,7 +207,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         let received = clock.now()
         guard manager === location else { return }
         latestFix = locations.last
-        if usableFix { locationError = nil }
+        if usableFix { locationFailure = nil }
         guard let run = captureRun else { return }
         let values = locations.filter { CLLocationCoordinate2DIsValid($0.coordinate) }.map { value in
             let provenance = value.sourceInformation.map { "simulated=\($0.isSimulatedBySoftware), accessory=\($0.isProducedByAccessory)" }
@@ -233,9 +224,9 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
         guard manager === location else { return }
-        locationError = "GPS: \(error.localizedDescription)"
+        locationFailure = error
         guard let generation = captureRun?.generation else { return }
-        Task { await recorder?.recordEvent(kind: "gpsError", detail: error.localizedDescription, generation: generation) }
+        Task { await recorder?.recordEvent(kind: .gpsError, detail: error.localizedDescription, generation: generation) }
     }
 
     private func attachWorkout(_ session: HKWorkoutSession, generation: UUID) -> WorkoutContext {
@@ -273,7 +264,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
             context?.session.end()
             if let context { workouts.removeValue(forKey: ObjectIdentifier(context.session)) }
             workoutIssue = "HealthKit workout could not start. Local recording continues. \(error.localizedDescription)"
-            await recorder?.recordEvent(kind: "workoutStartError", detail: error.localizedDescription, generation: generation)
+            await recorder?.recordEvent(kind: .workoutStartError, detail: error.localizedDescription, generation: generation)
         }
     }
 
@@ -290,7 +281,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
             let context = attachWorkout(recovered, generation: run.generation)
             context.boundary = boundary
             workoutStatus = "Recovered an earlier HealthKit workout at the local checkpoint."
-            await recorder?.recordEvent(kind: "platformRecovery", detail: "Session state=\(recovered.state.rawValue), start=\(String(describing: recovered.startDate)), end=\(String(describing: recovered.endDate)). Local checkpoint is unchanged.", generation: run.generation)
+            await recorder?.recordEvent(kind: .platformRecovery, detail: "Session state=\(recovered.state.rawValue), start=\(String(describing: recovered.startDate)), end=\(String(describing: recovered.endDate)). Local checkpoint is unchanged.", generation: run.generation)
             if recovered.state == .stopped { await finalizeWorkout(context, at: boundary) }
             else if recovered.state == .ended { workouts.removeValue(forKey: ObjectIdentifier(recovered)) }
             else { recovered.stopActivity(with: boundary) }
@@ -304,10 +295,10 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
             try await context.collection?.value
             try await context.builder.endCollection(at: context.boundary ?? date)
             let workout = try await context.builder.finishWorkout()
-            await recorder?.recordEvent(kind: "healthKitFinalized", detail: workout?.uuid.uuidString ?? "No workout returned", generation: context.generation)
+            await recorder?.recordEvent(kind: .healthKitFinalized, detail: workout?.uuid.uuidString ?? "No workout returned", generation: context.generation)
         } catch {
             workoutIssue = "HealthKit finalization failed. Local saving is independent. \(error.localizedDescription)"
-            await recorder?.recordEvent(kind: "healthKitFinalizeError", detail: error.localizedDescription, generation: context.generation)
+            await recorder?.recordEvent(kind: .healthKitFinalizeError, detail: error.localizedDescription, generation: context.generation)
         }
         context.session.end()
         workouts.removeValue(forKey: ObjectIdentifier(context.session))
@@ -317,7 +308,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         Task { @MainActor in
             guard let context = self.workouts[ObjectIdentifier(workoutSession)] else { return }
             self.workoutStatus = "HealthKit state \(toState.rawValue) at \(date.ISO8601Format())."
-            await self.recorder?.recordEvent(kind: "workoutState", detail: "\(fromState.rawValue) to \(toState.rawValue) at \(date.ISO8601Format())", generation: context.generation)
+            await self.recorder?.recordEvent(kind: .workoutState, detail: "\(fromState.rawValue) to \(toState.rawValue) at \(date.ISO8601Format())", generation: context.generation)
             if toState == .stopped { await self.finalizeWorkout(context, at: date) }
             if toState == .ended { self.workouts.removeValue(forKey: ObjectIdentifier(workoutSession)) }
         }
@@ -327,7 +318,7 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         Task { @MainActor in
             guard let context = self.workouts[ObjectIdentifier(workoutSession)] else { return }
             self.workoutIssue = "HealthKit workout failed. Local recording continues. \(error.localizedDescription)"
-            await self.recorder?.recordEvent(kind: "workoutError", detail: error.localizedDescription, generation: context.generation)
+            await self.recorder?.recordEvent(kind: .workoutError, detail: error.localizedDescription, generation: context.generation)
         }
     }
 
@@ -335,7 +326,11 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {}
 }
 
-enum CaptureError: Error, LocalizedError {
-    case message(String)
-    var errorDescription: String? { switch self { case .message(let text): text } }
+enum CaptureError: Error {
+    /// The chosen belt sent no usable reading in the last seconds.
+    case beltNotReady
+    /// The run began in a version that read heart rate from HealthKit.
+    case oldHeartRate
+    /// There is no precise position from the last seconds.
+    case noPosition
 }

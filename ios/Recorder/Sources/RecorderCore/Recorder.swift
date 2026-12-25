@@ -12,10 +12,10 @@ public actor Recorder {
     private var pendingEvents: [RecordingEvent] = []
     private var pendingCursor: Data?
     private var cursor: Data?
-    private var error: String?
+    private var issue: RecordingIssue?
     private var busy = false
     private var resumingGeneration: UUID?
-    private var backlogStopped = false
+    private var captureStop: CaptureStop?
     private var gpsCount = 0
     private var hrCount = 0
     private var lastGPS: GPSObservation?
@@ -43,8 +43,17 @@ public actor Recorder {
         RecorderSnapshot(run: run, liveActiveSeconds: duration(at: clock.now()), gpsCount: gpsCount, hrCount: hrCount,
                          lastGPS: lastGPS, lastHR: lastHR, pendingCount: pendingGPS.count + pendingHR.count,
                          lastCommit: lastCommit, lastPersistenceDelay: lastDelay, worstPersistenceDelay: worstDelay,
-                         largestCheckpointSpacing: checkpointSpacing, storageError: error, captureStoppedForBacklog: backlogStopped)
+                         largestCheckpointSpacing: checkpointSpacing, issue: currentIssue, captureStop: captureStop)
     }
+    /// Whether something would be lost if the app stopped now.
+    private var hasUnsaved: Bool {
+        if !pendingGPS.isEmpty || !pendingHR.isEmpty || !pendingEvents.isEmpty || pendingCursor != nil { return true }
+        return switch run?.state {
+        case .starting, .recording, .paused, .finishing, .saving: true
+        case .interrupted, .reviewing, .saved, .discarded, nil: false
+        }
+    }
+    private var currentIssue: RecordingIssue? { hasUnsaved ? issue : nil }
     public func open() throws {
         guard run == nil else { return }
         guard var loaded = try store.latest() else { publish(); return }
@@ -59,7 +68,7 @@ public actor Recorder {
             }
             loaded.endedAt = loaded.endedAt ?? loaded.checkpoint.utc
             loaded.state = .interrupted
-            pendingEvents.append(RecordingEvent(at: clock.now(), kind: "interrupted", detail: "Recovered \(previous.rawValue) at last durable checkpoint; observations after it are not assumed."))
+            pendingEvents.append(RecordingEvent(at: clock.now(), kind: .init(.interrupted), detail: "Recovered \(previous.rawValue) at last durable checkpoint; observations after it are not assumed."))
             try persist(loaded, at: loaded.checkpoint)
         } else { run = loaded }
         publish()
@@ -77,8 +86,8 @@ public actor Recorder {
                                   endedAt: nil, localOffsetSeconds: TimeZone.current.secondsFromGMT(for: now.utc),
                                   appVersion: appVersion, heartRate: heartRate, activeSeconds: 0,
                                   intervals: [], checkpoint: now, revision: 0)
-        try transition(candidate, at: now, kind: "starting")
-        gpsCount = 0; hrCount = 0; lastGPS = nil; lastHR = nil; cursor = nil; backlogStopped = false
+        try transition(candidate, at: now, kind: .init(.starting))
+        gpsCount = 0; hrCount = 0; lastGPS = nil; lastHR = nil; cursor = nil; captureStop = nil
         publish()
         do {
             try await driver.start(run: candidate, cursor: nil)
@@ -86,13 +95,14 @@ public actor Recorder {
             let started = clock.now()
             current.state = .recording
             current.intervals.append(ActiveInterval(start: started.utc, end: nil, seconds: 0, clockAmbiguous: false))
-            try transition(current, at: started, kind: "recording")
+            try transition(current, at: started, kind: .init(.recording))
             activeStart = started
         } catch {
             await driver.stop(at: clock.now().utc, generation: candidate.generation)
             if var current = run, current.state == .starting {
                 current.state = .interrupted; current.endedAt = current.checkpoint.utc
-                pendingEvents.append(RecordingEvent(at: clock.now(), kind: "startFailed", detail: error.localizedDescription))
+                pendingEvents.append(RecordingEvent(at: clock.now(), kind: .startFailed, detail: String(describing: error)))
+                // The next checkpoint tries again.
                 try? persist(current, at: current.checkpoint)
             }
             throw error
@@ -102,13 +112,13 @@ public actor Recorder {
         guard !busy, var current = run, current.state == .recording else { throw RecorderError.invalidState }
         let now = clock.now()
         current = closing(current, at: now); current.state = .paused
-        try transition(current, at: now, kind: "pause", detail: "Raw capture continues during manual pause.")
+        try transition(current, at: now, kind: .pause, detail: "Raw capture continues during manual pause.")
         activeStart = nil; publish()
     }
     public func resume() async throws {
         guard !busy, var current = run, [.paused, .interrupted, .reviewing].contains(current.state) else { throw RecorderError.invalidState }
-        if backlogStopped && error != nil { throw RecorderError.backlogFull }
-        let needsCapture = current.state != .paused || backlogStopped
+        if captureStop != nil && currentIssue != nil { throw RecorderError.unsaved }
+        let needsCapture = current.state != .paused || captureStop != nil
         busy = true
         defer { resumingGeneration = nil; busy = false; publish() }
         if needsCapture {
@@ -133,18 +143,18 @@ public actor Recorder {
         current.state = .recording; current.endedAt = nil
         current.intervals.append(ActiveInterval(start: now.utc, end: nil, seconds: 0, clockAmbiguous: false))
         do {
-            try transition(current, at: now, kind: "resume", detail: needsCapture ? "New active interval after interruption; missing observations remain gaps." : "")
+            try transition(current, at: now, kind: .resume, detail: needsCapture ? "New active interval after interruption; missing observations remain gaps." : "")
         } catch {
             if needsCapture { await driver.stop(at: current.checkpoint.utc, generation: current.generation) }
             throw error
         }
-        activeStart = now; backlogStopped = false
+        activeStart = now; captureStop = nil
     }
     public func finish() async throws {
         if var current = run, current.state == .reviewing {
             guard !busy else { throw RecorderError.invalidState }
             current.state = .saved
-            try transition(current, at: current.checkpoint, kind: "saved", eventTime: clock.now())
+            try transition(current, at: current.checkpoint, kind: .init(.saved), eventTime: clock.now())
             publish()
             return
         }
@@ -169,22 +179,22 @@ public actor Recorder {
             let boundary = current.state == .interrupted ? current.checkpoint : clock.now()
             current = closing(current, at: boundary)
             current.endedAt = current.endedAt ?? boundary.utc; current.state = stopping
-            try transition(current, at: boundary, kind: stopping.rawValue)
+            try transition(current, at: boundary, kind: .init(stopping))
             activeStart = nil
         }
         publish()
         let generation = current.generation
         await driver.stop(at: current.endedAt!, generation: generation)
         do { try await driver.drain(generation: generation) }
-        catch { self.error = error.localizedDescription; throw error }
+        catch { issue = .notCollected(error); throw error }
         guard let afterStop = run, afterStop.generation == generation, afterStop.state == stopping else { throw RecorderError.staleCallback }
         current = afterStop; current.state = destination
-        try transition(current, at: current.checkpoint, kind: destination.rawValue, eventTime: clock.now())
+        try transition(current, at: current.checkpoint, kind: .init(destination), eventTime: clock.now())
     }
     public func discard() async throws {
         guard !busy, var current = run, [.interrupted, .reviewing].contains(current.state) else { throw RecorderError.invalidState }
         current.state = .discarded
-        try transition(current, at: current.checkpoint, kind: "discarded", detail: "Explicit action. Raw evidence retained for diagnostics.", eventTime: clock.now())
+        try transition(current, at: current.checkpoint, kind: .init(.discarded), detail: "Explicit action. Raw evidence retained for diagnostics.", eventTime: clock.now())
         await driver.stop(at: current.endedAt ?? current.checkpoint.utc, generation: current.generation)
         publish()
     }
@@ -200,24 +210,23 @@ public actor Recorder {
             current.state = .interrupted
             current.endedAt = current.checkpoint.utc
         }
-        if current.state == .saved && pendingGPS.isEmpty && pendingHR.isEmpty && pendingEvents.isEmpty { publish(); return }
-        if current.state == .reviewing && pendingGPS.isEmpty && pendingHR.isEmpty
-            && pendingEvents.isEmpty && pendingCursor == nil { return }
+        // Writing it again would only give the run a new revision.
+        guard hasUnsaved else { return }
         let mark = current.state == .recording || current.state == .paused || current.state == .starting ? clock.now() : current.checkpoint
         try persist(current, at: mark)
         publish()
     }
-    public func recordEvent(kind: String, detail: String, generation: UUID? = nil) {
+    public func recordEvent(kind: RecordingEvent.Kind, detail: String, generation: UUID? = nil) {
         // A saved run's revision is what the upload sealed, and a discarded run's pending events would land in the next run.
         guard let current = run, current.state != .saved, current.state != .discarded,
               generation == nil || current.generation == generation else { return }
         pendingEvents.append(RecordingEvent(at: clock.now(), kind: kind, detail: detail))
         if pendingEvents.count > 1000 { pendingEvents.removeFirst(pendingEvents.count - 1000) }
     }
-    public func captureStopped(detail: String, generation: UUID) {
-        guard let current = run, current.generation == generation, !backlogStopped else { return }
-        backlogStopped = true; error = detail
-        pendingEvents.append(RecordingEvent(at: clock.now(), kind: "captureStopped", detail: detail))
+    public func captureStopped(_ stop: CaptureStop, generation: UUID) {
+        guard let current = run, current.generation == generation, captureStop == nil else { return }
+        captureStop = stop; issue = .captureStopped(stop)
+        pendingEvents.append(RecordingEvent(at: clock.now(), kind: .captureStopped, detail: String(describing: stop)))
         publish()
         Task { await driver.stop(at: current.checkpoint.utc, generation: current.generation) }
     }
@@ -233,7 +242,7 @@ public actor Recorder {
         let validGPS = locations.filter { (ambiguousLiveWindow || $0.observedAt >= current.startedAt) && (captureEnd == nil || $0.observedAt <= captureEnd!) }
         let validHR = heartRates.filter { $0.source.id == current.heartRate.source?.id && (ambiguousLiveWindow || $0.start >= current.startedAt) && (captureEnd == nil || $0.end <= captureEnd!) }
         if pendingGPS.count + pendingHR.count + validGPS.count + validHR.count > Self.pendingObservationLimit {
-            backlogStopped = true; error = RecorderError.backlogFull.localizedDescription; publish()
+            captureStop = .unsavedLimit; issue = .captureStopped(.unsavedLimit); publish()
             Task { await driver.stop(at: current.checkpoint.utc, generation: current.generation) }
             throw RecorderError.backlogFull
         }
@@ -242,7 +251,7 @@ public actor Recorder {
         if let latest = validGPS.max(by: { $0.observedAt < $1.observedAt }), lastGPS == nil || latest.observedAt > lastGPS!.observedAt { lastGPS = latest }
         if let latest = validHR.max(by: { $0.end < $1.end }), lastHR == nil || latest.end > lastHR!.end { lastHR = latest }
         if current.state == .saved && (!validGPS.isEmpty || !validHR.isEmpty) {
-            pendingEvents.append(RecordingEvent(at: clock.now(), kind: "lateArrival", detail: "Raw data appended without extending the saved boundary."))
+            pendingEvents.append(RecordingEvent(at: clock.now(), kind: .lateArrival, detail: "Raw data appended without extending the saved boundary."))
             try checkpoint()
         }
         publish()
@@ -250,19 +259,18 @@ public actor Recorder {
     public func savedRuns() throws -> [RunRecord] { try store.savedRuns() }
     /// Retire local evidence only after a matching cloud receipt is durable.
     public func retireSaved(_ id: RunID, generation: UUID, revision: Int) throws -> Bool {
-        guard let retirement = store as? any SavedRecordingRetirement else { return false }
         let isCurrent = run?.id == id
         if isCurrent {
             guard !busy, let run, run.generation == generation, run.revision == revision,
                   run.state == .saved, pendingGPS.isEmpty, pendingHR.isEmpty,
                   pendingEvents.isEmpty else { return false }
         }
-        guard try retirement.retireSaved(id, generation: generation, revision: revision) else { return false }
+        guard try store.retireSaved(id, generation: generation, revision: revision) else { return false }
         if isCurrent {
             run = nil
             cursor = nil; pendingCursor = nil; activeStart = nil
             gpsCount = 0; hrCount = 0; lastGPS = nil; lastHR = nil
-            backlogStopped = false; error = nil
+            captureStop = nil; issue = nil
             publish()
         }
         return true
@@ -287,13 +295,18 @@ public actor Recorder {
         }
         return value
     }
-    private func transition(_ candidate: RunRecord, at mark: TimeMark, kind: String, detail: String = "", eventTime: TimeMark? = nil) throws {
+    private func transition(_ candidate: RunRecord, at mark: TimeMark, kind: RecordingEvent.Kind, detail: String = "", eventTime: TimeMark? = nil) throws {
         let event = RecordingEvent(at: eventTime ?? mark, kind: kind, detail: detail)
         pendingEvents.append(event)
         do { try persist(candidate, at: mark) }
-        catch { pendingEvents.removeAll { $0.id == event.id }; throw error }
+        catch {
+            // It didn't happen, so nothing of it is left to save.
+            pendingEvents.removeAll { $0.id == event.id }
+            publish()
+            throw error
+        }
     }
-    private func persist(_ input: RunRecord, at mark: TimeMark) throws {
+    private func persist(_ input: RunRecord, at mark: TimeMark) throws(StoreError) {
         var candidate = input
         let sameRun = run?.id == input.id
         if input.state == .recording, let activeStart, activeStart.epoch == mark.epoch {
@@ -306,7 +319,7 @@ public actor Recorder {
             checkpointSpacing = max(checkpointSpacing, spacing)
             if abs(mark.utc.timeIntervalSince(previous.utc) - spacing) > 2 {
                 if let i = candidate.intervals.indices.last, activeStart != nil { candidate.intervals[i].clockAmbiguous = true }
-                pendingEvents.append(RecordingEvent(at: mark, kind: "wallClockChanged", detail: "UTC and monotonic deltas differ. Observation activity membership may be ambiguous."))
+                pendingEvents.append(RecordingEvent(at: mark, kind: .wallClockChanged, detail: "UTC and monotonic deltas differ. Observation activity membership may be ambiguous."))
             }
         }
         candidate.checkpoint = mark; candidate.revision += 1
@@ -323,12 +336,12 @@ public actor Recorder {
             if candidate.state == .recording { activeStart = mark }
             pendingGPS.removeAll(); pendingHR.removeAll(); pendingEvents.removeAll(); pendingCursor = nil
             gpsCount = counts.gpsCount; hrCount = counts.hrCount
-            error = nil
+            issue = nil
             if [.starting, .recording, .paused, .finishing, .saving].contains(candidate.state) {
-                pendingEvents.append(RecordingEvent(at: receipt, kind: "durableReceipt", detail: "revision=\(candidate.revision), receiptToCommitSeconds=\(lastDelay), worstSeconds=\(worstDelay), largestCheckpointSpacingSeconds=\(checkpointSpacing). This receipt is written by the following transaction."))
+                pendingEvents.append(RecordingEvent(at: receipt, kind: .durableReceipt, detail: "revision=\(candidate.revision), receiptToCommitSeconds=\(lastDelay), worstSeconds=\(worstDelay), largestCheckpointSpacingSeconds=\(checkpointSpacing). This receipt is written by the following transaction."))
             }
         } catch {
-            self.error = error.localizedDescription; publish(); throw error
+            issue = .notSaved(error); publish(); throw error
         }
     }
 }

@@ -273,7 +273,7 @@ public actor RunQueue {
         // The recorder freed a run that uploads again, so an early build's copy is the only recording of it.
         var recording: Data?
         if case .uploadingAgain = item.phase { recording = early.flatMap { earlyRecording($0, of: item.id) } }
-        let inspection = if let recording { try RunFile.inspection(recording) } else { try await recorder.inspect(item.id) }
+        let inspection = if let recording { try RecordingInspection(json: recording) } else { try await recorder.inspect(item.id) }
         guard inspection.run.state == .saved else { return nil }
         // A key already used in an attempt stays, because that attempt may have reached the account.
         let key = item.copy == nil ? RecordKey.make() : item.key
