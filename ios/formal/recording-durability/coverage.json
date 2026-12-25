@@ -1,6 +1,6 @@
 {
   "syncCommit": "b2d891345b8d4feba8314848ce5b98e9f46a77a2",
-  "sourceMappingReview": "Reviewed 25 December 2026. Finish and review share closeRecording. Its finishing and reviewing states, CompleteReview and ResumeReview are in the model. Typed errors, stop reasons and event names don't change what is committed or when. Recorder.checkpoint now also skips a settled run that has nothing pending, which the model already allows. Retirement after an upload, discard events and the platform's own failure messages are outside the modeled save boundary. Where the app keeps its preferences doesn't affect it either.",
+  "sourceMappingReview": "Reviewed 25 December 2026. Finish and review share closeRecording. Its finishing and reviewing states, CompleteReview and ResumeReview are in the model. Typed errors, stop reasons and event names don't change what is committed or when. Recorder.checkpoint now also skips a settled run that has nothing pending, which the model already allows. Opening commits the interrupted state as before, now through transition, so a failed open leaves nothing pending, and a new run can't start until opening has worked. Retirement after an upload, discard events and the platform's own failure messages are outside the modeled save boundary. Where the app keeps its preferences doesn't affect it either.",
   "property": "Visible saved implies durable saved state and all eligible observations accepted before the stop fence are durable.",
   "invariant": "SavedMeansDurable",
   "sources": [
@@ -18,7 +18,7 @@
         "transition",
         "persist"
       ],
-      "sha256": "c13c2f9cba4d3586e6dbf4b9071204c9fa51f5923f04b5ebac8aeb60388b43f6"
+      "sha256": "853ba629aa8189d623b9846de3b6daebdacb741f33bd0cc0417e8c2df80231da"
     },
     {
       "path": "Recorder/Sources/RecorderCore/CaptureDeliveryQueue.swift",

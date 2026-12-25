@@ -293,6 +293,26 @@ actor StopGateDriver: CaptureDriver {
     #expect(result.run.endedAt == result.run.startedAt + 3)
 }
 
+/// A full iPhone can't mark the run as interrupted, so it can't be opened yet.
+@Test func aRunThatCouldNotBeOpenedIsFoundOnceThereIsSpace() async throws {
+    let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
+    f.clock.advance(8); try await f.recorder.checkpoint()
+    try f.sql("CREATE TRIGGER full BEFORE UPDATE ON runs BEGIN SELECT RAISE(ABORT,'full'); END;")
+    let reopened = Recorder(store: try SQLiteStore(url: f.url), clock: f.clock)
+    await #expect(throws: StoreError.self) { try await reopened.open() }
+    // Nothing waits to be saved, so nothing may say that it is tried again.
+    let failed = await reopened.snapshot()
+    #expect(failed.run == nil && failed.issue == nil && failed.gpsCount == 0)
+
+    // A new run can't take the place of the old one, even before anything has asked again.
+    try f.sql("DROP TRIGGER full;")
+    await #expect(throws: RecorderError.invalidState) { try await reopened.start(heartRate: .gpsOnly) }
+    let opened = await reopened.snapshot()
+    #expect(opened.run?.state == .interrupted && opened.run?.activeSeconds == 8)
+    let events = try #require(await reopened.inspect()).events
+    #expect(events.filter { $0.kind.rawValue == "interrupted" }.count == 1)
+}
+
 @Test func jsonExportPreservesFractionalObservationTimestamps() async throws {
     let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
     let observed = f.clock.now().utc + 0.123456

@@ -160,9 +160,16 @@ public actor RunSync {
         kick()
     }
 
-    /// Ends the session once nothing uses it any more. The runs stay on this phone.
+    /// The runs stay on this phone. This doesn't wait for the pass under way, because a request can take minutes
+    /// to end, and a relaunch before that would sign the runner in again. What is left of the pass can only act
+    /// as the account it began with. The next one starts when it has ended.
     public func signOut() async throws {
-        try await alone { try await session?.signOut() }
+        stopPasses()
+        Task {
+            await pass?.value
+            allowPasses()
+        }
+        try await session?.signOut()
     }
 
     // ── Passes ──
@@ -196,18 +203,24 @@ public actor RunSync {
         }
     }
 
-    /// Ends the pass under way, and starts one afterwards.
+    /// Waits for the pass under way to end, and starts one afterwards.
     private func alone(_ body: () async throws -> Void) async throws {
+        stopPasses()
+        defer { allowPasses() }
+        await pass?.value
+        try await body()
+    }
+
+    private func stopPasses() {
         pauses += 1
-        defer {
-            pauses -= 1
-            if pauses == 0 { kick() }
-        }
         retry?.cancel()
         retry = nil
         pass?.cancel()
-        await pass?.value
-        try await body()
+    }
+
+    private func allowPasses() {
+        pauses -= 1
+        if pauses == 0 { kick() }
     }
 
     /// Returns whether something failed that may work later.
@@ -268,7 +281,7 @@ public actor RunSync {
     }
 
     private func finishDelete(of keys: Set<String>, account: String, from space: RunSpace) async throws {
-        for key in keys.sorted() { try await space.delete(key) }
+        for key in keys.sorted() { try await space.delete(key, for: account) }
         try await queue.confirmDelete(of: keys, account: account)
     }
 

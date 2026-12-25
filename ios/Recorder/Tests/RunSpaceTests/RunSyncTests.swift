@@ -164,6 +164,25 @@ private func untilHolding(_ host: FakeHost) async { while await !host.isHolding 
         #expect(try await phone.shown().isPublic)
     }
 
+    /// History loads in pages, so a later delete can know fewer records of the workout than the first.
+    @Test func aSecondDeleteDoesNotForgetWhatTheFirstAskedFor() async throws {
+        let phone = try await Phone()
+        #expect(try await phone.upload())
+        let own = try #require(try await phone.queue.items().first).key, other = RecordKey.make()
+        await phone.host.overwrite(ActivityRecord.collection, other, try #require(await phone.host.records["\(ActivityRecord.collection)/\(own)"]))
+        try await phone.queue.requestDelete(of: [own, other], account: FakeHost.did)
+
+        try await phone.queue.requestDelete(of: [own], account: FakeHost.did)
+        try await phone.queue.confirmDelete(of: [own], account: FakeHost.did)
+        guard case .deleting(let left)? = try await phone.queue.items().first?.phase else { Issue.record("the delete was forgotten"); return }
+        #expect(left == [other])
+
+        let sync = try await phone.sync()
+        await sync.kick()
+        _ = try await sync.state { $0.items.isEmpty && $0.changes == 1 }
+        #expect(await phone.host.records["\(ActivityRecord.collection)/\(other)"] == nil)
+    }
+
     @Test func aRunOnlyTheAccountHasCanBeDeleted() async throws {
         let phone = try await Phone(finished: false)
         let key = RecordKey.make()
@@ -195,6 +214,29 @@ private func untilHolding(_ host: FakeHost) async { while await !host.isHolding 
         await sync.kick()
         _ = try await sync.state { $0.recorded.isEmpty }
         #expect(await phone.host.records.count == 1)
+    }
+
+    /// A write is never cancelled, so on a weak signal it can hold up the pass for minutes.
+    @Test func signingOutDuringAWriteIsRememberedAtOnce() async throws {
+        let phone = try await Phone(), store = MemoryStore()
+        let session = try await signedIn(phone.host, store: store), sync = try await phone.sync(session)
+        await phone.host.configure { $0.held = "putRecord" }
+        await sync.kick()
+        await untilHolding(phone.host)
+
+        try await sync.signOut()
+        #expect(store.read() == nil)
+        #expect(await phone.host.isHolding)
+
+        // The runner signs in again before the write has its reply. The next upload waits for that, and then
+        // finds the record instead of making a second copy.
+        try await session.signIn(handle: "runner.host.test") { _, callback in await phone.host.approve(callback) }
+        await sync.kick()
+        await phone.host.release()
+        let state = try await sync.state { $0.recorded.isEmpty }
+        #expect(state.issues.isEmpty)
+        #expect(await phone.host.records.count == 1)
+        #expect(await phone.host.calls.filter { $0 == "com.atproto.space.putRecord" }.count == 1)
     }
 
     @Test func anExpiredSessionLeavesTheRunsWaiting() async throws {

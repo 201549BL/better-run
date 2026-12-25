@@ -40,7 +40,7 @@ private func prepared(_ inspection: RecordingInspection, key: String = RecordKey
     try await space.save(run)
     #expect(try await space.list().runs == [.init(key: run.key, activity: run.activity)])
     #expect(try await space.file(for: .init(key: run.key, activity: run.activity))?.data == RunDocument(inspection).file)
-    try await space.delete(run.key)
+    try await space.delete(run.key, for: FakeHost.did)
     #expect(await host.records.isEmpty)
 }
 
@@ -224,7 +224,7 @@ private func saveEarly(_ inspection: RecordingInspection, on host: FakeHost, tit
     let run = try #require(try await space.list().runs.first)
     #expect(run.hasTrack)
     #expect(try await space.file(for: run)?.data == RunDocument(inspection).file)
-    try await space.delete(key)
+    try await space.delete(key, for: FakeHost.did)
     #expect(await host.records.isEmpty)
 }
 

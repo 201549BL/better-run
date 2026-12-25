@@ -21,5 +21,6 @@ nonisolated final class RunTrack: Sendable {
         try file.data.write(to: exportURL, options: .completeFileProtectionUnlessOpen)
     }
 
+    // iOS empties the temporary folder itself, so a leftover file does no harm.
     deinit { try? FileManager.default.removeItem(at: exportURL.deletingLastPathComponent()) }
 }

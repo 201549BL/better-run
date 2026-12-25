@@ -85,12 +85,12 @@ public struct RunSpace: Sendable {
     /// Creates the ring if the runner has none. Another app may have made it, so an existing
     /// ring's members and settings are left alone.
     public func prepare() async throws {
-        let space = try await address(account())
+        let account = try await account()
         do {
-            _ = try await session.call("com.atproto.space.getSpace", query: ["space": space])
+            _ = try await session.call("com.atproto.space.getSpace", as: account, query: ["space": address(account)])
         } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
             do {
-                _ = try await session.call("com.atproto.space.createSpace", body: .json(.object([
+                _ = try await session.call("com.atproto.space.createSpace", as: account, body: .json(.object([
                     "spaceType": .string(Self.ringType),
                     "skey": .string(Self.ringKey),
                     "policy": .object(["$type": .string("com.atproto.memberspace.policy")]),
@@ -108,12 +108,13 @@ public struct RunSpace: Sendable {
         let account = try await account()
         guard account == owner else { throw AtprotoError.signedOut }
         let existing = try await record(ActivityRecord.collection, key: run.key, account: account)
+        // A record that can't be read isn't this run, so it's a conflict below.
         let saved = try? existing?.value.decoded(as: ActivityRecord.self).sources?.first?.originalFileSha256
         guard existing == nil || saved == run.fileSHA256 || saved != nil && saved == run.replacedSHA256 else { throw RunSpaceError.conflict }
 
         struct Uploaded: Decodable { let blob: ActivityRecord.Blob }
         let blob = try decode(Uploaded.self, from: await session.call(
-            "com.atproto.repo.uploadBlob", body: .file(file, type: RunDocument.mimeType)
+            "com.atproto.repo.uploadBlob", as: account, body: .file(file, type: RunDocument.mimeType)
         )).blob
         guard blob.ref.link == run.fileCID else { throw RunSpaceError.damaged }
 
@@ -159,6 +160,7 @@ public struct RunSpace: Sendable {
         let ring = cursor == nil || cursor?.ring != nil ? try await ring(after: cursor?.ring, limit: limit) : Records()
         let found = await shared
         try Task.checkCancellation()
+        // The page says that the public runs are missing.
         let open = (try? found.get()) ?? Records()
         let next = Cursor(ring: ring.cursor, shared: open.cursor)
         return Page(runs: ring.runs + open.runs, ringKeys: ring.keys, cursor: next == Cursor(ring: nil, shared: nil) ? nil : next,
@@ -186,12 +188,13 @@ public struct RunSpace: Sendable {
             let cursor: String?
             let records: [Item]
         }
-        var query = try await repository(account())
+        let account = try await account()
+        var query = repository(account)
         query["collection"] = collection
         query["limit"] = String(limit)
         query["cursor"] = cursor
         do {
-            let page = try decode(Page.self, from: await session.call("com.atproto.space.listRecords", query: query))
+            let page = try decode(Page.self, from: await session.call("com.atproto.space.listRecords", as: account, query: query))
             return Records(runs: page.records.compactMap { item in
                 (try? item.value?.decoded(as: ActivityRecord.self)).map { Run(key: item.rkey, activity: $0) }
             }, keys: page.records.map(\.rkey), cursor: page.cursor)
@@ -244,7 +247,7 @@ public struct RunSpace: Sendable {
         } else {
             var query = repository(account)
             query["cid"] = file.ref.link
-            data = try await session.call("com.atproto.space.getBlob", query: query, maximumBytes: Self.maximumRecordingBytes).body
+            data = try await session.call("com.atproto.space.getBlob", as: account, query: query, maximumBytes: Self.maximumRecordingBytes).body
         }
         guard PreparedRun.cid(data) == file.ref.link else { throw RunSpaceError.damaged }
         return data
@@ -252,11 +255,10 @@ public struct RunSpace: Sendable {
 
     /// Deletes the activity, and first the recording an early build may have stored beside it, so an interrupted
     /// delete still shows in History and can be repeated.
-    /// Succeeds if they are already gone.
-    public func delete(_ key: String) async throws {
-        let account = try await account()
+    /// `owner` is the account it is deleted from, in case the runner has since switched. Succeeds if they are already gone.
+    public func delete(_ key: String, for owner: String) async throws {
         for collection in [Self.recordingCollection, ActivityRecord.collection] {
-            try await deleteRecord(collection, key: key, account: account)
+            try await deleteRecord(collection, key: key, account: owner)
         }
     }
 
@@ -286,6 +288,7 @@ public struct RunSpace: Sendable {
             guard try await file(for: Run(key: key, activity: old)) != nil else { throw RunSpaceError.damaged }
         } else {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            // The system empties the temporary folder itself.
             defer { try? FileManager.default.removeItem(at: file) }
             var run = try PreparedRun(inspection: RecordingInspection(json: recording), key: key, clientID: await session.clientID(),
                                       device: old?.device ?? .init(manufacturer: "Apple", model: "iPhone"), file: file,
@@ -310,7 +313,7 @@ public struct RunSpace: Sendable {
     private func record(_ collection: String, key: String, account: String) async throws -> Stored? {
         let query = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }
         do {
-            return try decode(Stored.self, from: await session.call("com.atproto.space.getRecord", query: query))
+            return try decode(Stored.self, from: await session.call("com.atproto.space.getRecord", as: account, query: query))
         } catch let error as AtprotoError where Self.isMissing(error) { return nil }
     }
 
@@ -319,13 +322,13 @@ public struct RunSpace: Sendable {
         body["record"] = record
         let written = JSONValue.object(body)
         // A cancelled write could still land after a delete that follows it, so this always waits for the reply.
-        _ = try await Task { try await session.call("com.atproto.space.putRecord", body: .json(written)) }.value
+        _ = try await Task { try await session.call("com.atproto.space.putRecord", as: account, body: .json(written)) }.value
     }
 
     private func deleteRecord(_ collection: String, key: String, account: String) async throws {
         let address = repository(account).merging(["collection": collection, "rkey": key]) { first, _ in first }
         do {
-            _ = try await session.call("com.atproto.space.deleteRecord", body: .json(.object(address.mapValues(JSONValue.string))))
+            _ = try await session.call("com.atproto.space.deleteRecord", as: account, body: .json(.object(address.mapValues(JSONValue.string))))
         } catch AtprotoError.rejected(_, name: "SpaceNotFound") {
         } catch let error as AtprotoError where Self.isMissing(error) {}
     }

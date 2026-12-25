@@ -57,7 +57,7 @@ func aHandleIsOnlyUnknownWhenBothPlacesAnswered(dns: Int, site: Int, expected: A
         for _ in 0..<8 {
             // The ring doesn't exist, so a call that gets through is told so.
             group.addTask { await #expect(throws: AtprotoError.rejected(status: 400, name: "SpaceNotFound")) {
-                try await session.call("com.atproto.space.getSpace", query: ["space": "none"])
+                try await session.call("com.atproto.space.getSpace", as: FakeHost.did, query: ["space": "none"])
             } }
         }
     }
@@ -99,9 +99,17 @@ func aHandleIsOnlyUnknownWhenBothPlacesAnswered(dns: Int, site: Int, expected: A
     let host = FakeHost()
     let session = try await signedIn(host)
     await host.configure { $0.refusals = ["com.atproto.space.getSpace": 401] }
-    await #expect(throws: AtprotoError.rejected(status: 401, name: "Refused")) { try await session.call("com.atproto.space.getSpace") }
+    await #expect(throws: AtprotoError.rejected(status: 401, name: "Refused")) { try await session.call("com.atproto.space.getSpace", as: FakeHost.did) }
     #expect(await host.refreshes == 1)
     #expect(try await session.account() == FakeHost.did)
+}
+
+/// The runner can switch accounts while something still works on the one before.
+@Test func workForAnotherAccountIsNotDoneAsThisOne() async throws {
+    let host = FakeHost(), session = try await signedIn(host)
+    let before = await host.calls
+    await #expect(throws: AtprotoError.signedOut) { try await session.call("com.atproto.space.getSpace", as: "did:plc:bbbbbbbbbbbbbbbbbbbbbbbb") }
+    #expect(await host.calls == before)
 }
 
 @Test func signingOutForgetsTheSession() async throws {
@@ -109,7 +117,7 @@ func aHandleIsOnlyUnknownWhenBothPlacesAnswered(dns: Int, site: Int, expected: A
     let session = try await signedIn(FakeHost(), store: store)
     try await session.signOut()
     #expect(store.read() == nil)
-    await #expect(throws: AtprotoError.signedOut) { try await session.call("com.atproto.space.listSpaces") }
+    await #expect(throws: AtprotoError.signedOut) { try await session.call("com.atproto.space.listSpaces", as: FakeHost.did) }
 }
 
 @Test(arguments: ["http://pds.host.test", "https://127.0.0.1", "https://localhost", "https://user@pds.host.test", "https://pds.host.test/path"])

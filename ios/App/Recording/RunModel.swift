@@ -43,14 +43,16 @@ final class RunModel {
     private(set) var resultsIssue: String?
     var history: [RunRecord] = []
     var summaries: [RunID: SavedRunSummary] = [:]
-    /// Why the last thing the runner asked for didn't happen.
+    /// Why the last thing the runner asked for didn't happen, or why the recordings aren't open.
     private(set) var issue: String?
-    /// Whether `issue` is about saving, which can start to work again by itself.
-    private var issueIsAboutSaving = false
+    /// Whether `issue` says that readings aren't saved. It ends when they are.
+    private var issueEndsWhenSaved = false
     var busy = false
     let protection: String
     private var gpsSearchStartedAt: Date?
     private var started = false
+    /// Whether the recordings from earlier launches have been read.
+    private var isOpen = false
     private var retiredGenerations: Set<UUID> = []
     private var desiredCurrent: RunRevision?
     private var historyRequest = 0
@@ -99,27 +101,20 @@ final class RunModel {
             return
         }
         started = true; busy = true
-        do { try await recorder.open() } catch { failed(error, RecordingMessage.open) }
         await account.boot()
-        if await recorder.snapshot().run?.state == .finishing {
-            do { try await recorder.prepareReview() } catch { failed(error, RecordingMessage.finish) }
-        }
-        let recovered = await recorder.snapshot()
-        receive(recovered)
-        if RecoveryNotice.requested || recovered.run?.state == .interrupted {
-            capture.beginWorkoutRecovery(for: recovered.run)
-            RecoveryNotice.requested = false
-        }
+        do { try await open(recorder) } catch { issue = RecordingMessage.open(error) }
         busy = false
         Task { [weak self] in await self?.account.foreground() }
         Task { [weak self] in
             for await value in await recorder.snapshots() { self?.receive(value) }
         }
-        Task {
+        Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(2)) } catch { return }
                 // The snapshot says what isn't saved, and stops saying so when it is.
                 try? await recorder.checkpoint()
+                // `issue` says that the recordings aren't open, until this works.
+                if let self, !self.isOpen, !self.busy { try? await self.open(recorder) }
             }
         }
         Task { [weak self] in
@@ -136,6 +131,22 @@ final class RunModel {
         }
     }
 
+    /// Reads what earlier launches recorded, and picks up a run that was cut short.
+    private func open(_ recorder: Recorder) async throws {
+        try await recorder.open()
+        isOpen = true
+        issue = nil
+        if await recorder.snapshot().run?.state == .finishing {
+            do { try await recorder.prepareReview() } catch { issue = RecordingMessage.finish(error) }
+        }
+        let recovered = await recorder.snapshot()
+        receive(recovered)
+        if RecoveryNotice.requested || recovered.run?.state == .interrupted {
+            capture.beginWorkoutRecovery(for: recovered.run)
+            RecoveryNotice.requested = false
+        }
+    }
+
     private func receive(_ value: RecorderSnapshot) {
         var value = value
         if let run = value.run {
@@ -148,7 +159,7 @@ final class RunModel {
                 }
             }
         }
-        if issueIsAboutSaving, snapshot?.issue != nil, value.issue == nil { issue = nil; issueIsAboutSaving = false }
+        if issueEndsWhenSaved, value.issue == nil { issue = nil }
         snapshot = value
         refreshRunActivity()
         let revision = value.run.map(RunRevision.init)
@@ -178,19 +189,15 @@ final class RunModel {
         runActivity.refresh(snapshot: snapshot, summary: liveSummary)
     }
 
-    /// Does what the runner asked for. `message` says it in their words if it fails.
+    /// Does what the runner asked for. `message` says it in their words if it fails, and stays until they ask for
+    /// something else, because it still hasn't happened when saving works again.
     func action(_ message: @escaping (any Error) -> String, _ operation: @escaping @MainActor (Recorder) async throws -> Void) {
         guard let recorder, !busy else { return }
-        busy = true; issue = nil; issueIsAboutSaving = false
+        busy = true; issue = nil; issueEndsWhenSaved = false
         Task {
-            do { try await operation(recorder) } catch { failed(error, message) }
+            do { try await operation(recorder) } catch { issue = message(error) }
             busy = false
         }
-    }
-
-    private func failed(_ error: any Error, _ message: (any Error) -> String) {
-        issue = message(error)
-        issueIsAboutSaving = error is StoreError
     }
 
     func startSelected() {
@@ -215,6 +222,7 @@ final class RunModel {
 
     func retry() {
         action(RecordingMessage.retry) { recorder in
+            self.issueEndsWhenSaved = true
             try await recorder.retry()
             try await self.capture.retryDelivery()
             try await recorder.checkpoint()

@@ -1,6 +1,8 @@
 # Refactor proposal
 
-Written 25 December 2026 against commit `b2d8913`. It compares the code with the four standards (structure, coding, errors, guarantees) and proposes nine steps, each its own pull request.
+Written 25 December 2026 against commit `b2d8913`. It compares the code with the four standards (structure, coding, errors, guarantees) and proposes nine steps, each a change of its own.
+
+**Status:** carried out the same day on this branch, one commit for each step. The three decisions at the end went as proposed. The text below describes the code before that, so its paths and line numbers are old.
 
 ## Verdict
 
@@ -139,5 +141,5 @@ A move-only change: `Main`, `Recording`, `History`, `RunPage`, `Account`, `Rune`
 ## What was checked
 
 - Every source file was read, by me or by one of three reviewers. I rechecked the findings listed here against the code.
-- Baseline: 103 Swift package tests pass. The Worker's lint and typecheck are clean, and its 6 tests pass.
+- Baseline: 167 Swift package tests pass. The Worker's lint and typecheck are clean, and its 6 tests pass.
 - Not run: UI tests, Rust tests, the Android build, the durability check, or anything on a phone.

@@ -77,6 +77,7 @@ public struct URLSessionAtprotoTransport: AtprotoTransport {
                 // Downloading to a file keeps an oversized reply out of memory.
                 let file: URL
                 (file, response) = try await session.download(for: request, delegate: NoRedirects())
+                // The system empties the temporary folder itself.
                 defer { try? FileManager.default.removeItem(at: file) }
                 let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size <= maximumBytes else { throw AtprotoError.invalidResponse }

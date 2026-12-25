@@ -225,10 +225,13 @@ public actor RunQueue {
         }
     }
 
-    /// The account no longer has any of these records. `reclaim` removes what this phone has of the workout.
+    /// The account no longer has any of these records. Once every record the runner asked to delete is gone,
+    /// `reclaim` removes what this phone has of the workout.
     public func confirmDelete(of keys: Set<String>, account: String) throws {
-        for var item in try items() where item.account == account && keys.contains(item.key) {
-            item.phase = .deleted
+        for var item in try items() where item.account == account {
+            guard case .deleting(let waiting) = item.phase, !waiting.isDisjoint(with: keys) else { continue }
+            let left = waiting.subtracting(keys)
+            item.phase = left.isEmpty ? .deleted : .deleting(keys: left)
             try write(item)
         }
     }

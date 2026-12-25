@@ -43,7 +43,7 @@ struct Phone {
 
     func delete(_ key: String) async throws {
         try await queue.requestDelete(of: [key], account: FakeHost.did)
-        try await space.delete(key)
+        try await space.delete(key, for: FakeHost.did)
         try await queue.confirmDelete(of: [key], account: FakeHost.did)
     }
 

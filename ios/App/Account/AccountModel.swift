@@ -35,6 +35,7 @@ final class AccountModel {
     private(set) var signIn: SignIn {
         didSet {
             guard signIn != oldValue else { return }
+            // Two strings always encode, and the next launch knows the account from the session anyway.
             preferences.set(signIn.owner.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.ownerKey)
         }
     }
@@ -45,7 +46,11 @@ final class AccountModel {
     var isConfigured: Bool { signIn != .notConfigured }
     /// A sign-in or sign-out is under way.
     private(set) var accountBusy = false
-    private(set) var accountIssue: String?
+    /// Why the last sign-out may not have worked.
+    private var signOutIssue: String?
+    /// Why this iPhone can't read its own sign-in. It ends when it can.
+    private var sessionIssue: String?
+    var accountIssue: String? { signOutIssue ?? sessionIssue }
 
     private(set) var sync = RunSync.State()
     /// Why this iPhone can't upload at all.
@@ -77,6 +82,7 @@ final class AccountModel {
         self.syncing = sync
         self.storageIssue = storageIssue
         space = session.map(RunSpace.init)
+        // An owner that can't be read is only a missing name. The session says which account it is.
         let owner = preferences.data(forKey: Self.ownerKey).flatMap { try? JSONDecoder().decode(Owner.self, from: $0) }
         // `boot` reads the session, which says whether it is still good.
         signIn = session == nil ? .notConfigured : owner.map { .expired($0) } ?? .signedOut
@@ -113,6 +119,7 @@ final class AccountModel {
         guard let session, !accountBusy else { return }
         do {
             let did = try await session.account()
+            sessionIssue = nil
             // A sign-in or sign-out that began meanwhile knows better.
             guard !accountBusy else { return }
             switch (did, signIn) {
@@ -123,7 +130,7 @@ final class AccountModel {
                 resetHistory()
             default: break
             }
-        } catch { accountIssue = AccountMessage.session(error) }
+        } catch { sessionIssue = AccountMessage.session(error) }
     }
 
     func signIn(handle: String, browser: AtprotoSession.Browser) async throws {
@@ -133,7 +140,8 @@ final class AccountModel {
         let did = try await session.signIn(handle: handle, browser: browser)
         let name = handle.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         signIn = .signedIn(Owner(did: did, handle: name.hasPrefix("@") ? String(name.dropFirst()) : name))
-        accountIssue = nil
+        signOutIssue = nil
+        sessionIssue = nil
         resetHistory()
         await syncing?.kick()
         Task { await reloadHistory() }
@@ -143,12 +151,12 @@ final class AccountModel {
         guard let session, account != nil, !accountBusy else { return }
         accountBusy = true
         defer { accountBusy = false }
-        accountIssue = nil
+        signOutIssue = nil
         signIn = .signedOut
         resetHistory()
         do {
             if let syncing { try await syncing.signOut() } else { try await session.signOut() }
-        } catch { accountIssue = AccountMessage.signOut(error) }
+        } catch { signOutIssue = AccountMessage.signOut(error) }
     }
 
     // ── Runs on this iPhone ──
@@ -218,7 +226,7 @@ final class AccountModel {
         do {
             if let syncing { try await syncing.delete(run) }
             // This iPhone can't keep the request, so it has to succeed now.
-            else if let space { for key in run.privateKeys { try await space.delete(key) } }
+            else if let space, let requested { for key in run.privateKeys { try await space.delete(key, for: requested) } }
         } catch {
             await followSession()
             throw error
@@ -252,6 +260,7 @@ final class AccountModel {
     /// Signed out, History is what this iPhone has.
     private func showCopies() async {
         let revision = historyRevision
+        // `sync` reads the same files and says when it can't.
         guard let copies = try? await queue?.savedCopies(account: nil), account == nil, historyRevision == revision else { return }
         runs = RunHistory(copies: copies)
     }
@@ -271,6 +280,7 @@ final class AccountModel {
             }
         }
         // Show this iPhone's copies until the account answers, or instead of it when offline.
+        // `sync` reads the same files and says when it can't.
         let copies = cursor == nil ? (try? await queue?.savedCopies(account: requested)) ?? [] : []
         guard account == requested, historyRevision == revision else { return }
         if !historyLoaded { runs = RunHistory(copies: copies) }
@@ -292,6 +302,7 @@ final class AccountModel {
         do {
             var file: RunFile?
             for key in [run.key] + run.copies.map(\.key) where file == nil {
+                // If this copy can't be read, the account's is.
                 file = try? await queue?.file(for: key, account: requested)
             }
             if file == nil {

@@ -123,6 +123,7 @@ public actor AtprotoSession {
         refreshing?.cancel()
         refreshing = nil
         try save(nil)
+        // This device has already forgotten the session. If the host can't be asked, its copy ends by itself.
         guard let endpoint = state.revocationEndpoint, let key = try? DPoPKey(state.key) else { return }
         _ = try? await post(endpoint, issuer: state.issuer, key: key, form: ["token": state.refreshToken, "token_type_hint": "refresh_token"])
     }
@@ -143,13 +144,16 @@ public actor AtprotoSession {
         case file(URL, type: String)
     }
 
-    /// Calls an XRPC method, refreshing the session when it has expired.
-    public func call(_ method: String, query: [String: String] = [:], body: Body? = nil,
+    /// Calls an XRPC method as `account`, refreshing the session when it has expired. Throws `signedOut` when
+    /// that account isn't signed in any more, so work that began before a switch can't touch the next account.
+    public func call(_ method: String, as account: String, query: [String: String] = [:], body: Body? = nil,
                      maximumBytes: Int = 8 * 1024 * 1024) async throws -> AtprotoResponse {
         var state = try await fresh()
+        guard state.did == account else { throw AtprotoError.signedOut }
         var response = try await send(method, query: query, body: body, maximumBytes: maximumBytes, state: state)
         if response.status == 401 {
             state = try await refresh(replacing: state.accessToken)
+            guard state.did == account else { throw AtprotoError.signedOut }
             response = try await send(method, query: query, body: body, maximumBytes: maximumBytes, state: state)
         }
         return try Self.checked(response)

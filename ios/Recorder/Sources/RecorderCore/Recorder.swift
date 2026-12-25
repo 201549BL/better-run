@@ -15,6 +15,8 @@ public actor Recorder {
     private var issue: RecordingIssue?
     private var busy = false
     private var resumingGeneration: UUID?
+    /// Whether the store has been read. Until then, no `run` doesn't mean that there is none.
+    private var isOpen = false
     private var captureStop: CaptureStop?
     private var gpsCount = 0
     private var hrCount = 0
@@ -54,13 +56,11 @@ public actor Recorder {
         }
     }
     private var currentIssue: RecordingIssue? { hasUnsaved ? issue : nil }
+    /// Finds what an earlier launch recorded. If this fails, nothing has changed, and it can be asked again.
     public func open() throws {
-        guard run == nil else { return }
-        guard var loaded = try store.latest() else { publish(); return }
+        guard !isOpen else { return }
+        guard var loaded = try store.latest() else { isOpen = true; publish(); return }
         let inspection = try store.inspect(loaded.id)
-        gpsCount = inspection.locations.count; hrCount = inspection.heartRates.count
-        lastGPS = inspection.locations.last; lastHR = inspection.heartRates.max(by: { $0.end < $1.end })
-        cursor = inspection.cursor
         if loaded.state.unfinished && loaded.state != .finishing && loaded.state != .reviewing {
             let previous = loaded.state
             if let index = loaded.intervals.indices.last, loaded.intervals[index].end == nil {
@@ -68,12 +68,18 @@ public actor Recorder {
             }
             loaded.endedAt = loaded.endedAt ?? loaded.checkpoint.utc
             loaded.state = .interrupted
-            pendingEvents.append(RecordingEvent(at: clock.now(), kind: .init(.interrupted), detail: "Recovered \(previous.rawValue) at last durable checkpoint; observations after it are not assumed."))
-            try persist(loaded, at: loaded.checkpoint)
+            try transition(loaded, at: loaded.checkpoint, kind: .init(.interrupted),
+                           detail: "Recovered \(previous.rawValue) at last durable checkpoint; observations after it are not assumed.", eventTime: clock.now())
         } else { run = loaded }
+        gpsCount = inspection.locations.count; hrCount = inspection.heartRates.count
+        lastGPS = inspection.locations.last; lastHR = inspection.heartRates.max(by: { $0.end < $1.end })
+        cursor = inspection.cursor
+        isOpen = true
         publish()
     }
     public func start(heartRate: HeartRateChoice, appVersion: String = "1") async throws {
+        // An unfinished run must be found before a new one can take its place.
+        try open()
         guard !busy, run == nil || run?.state == .saved || run?.state == .discarded else { throw RecorderError.invalidState }
         busy = true
         defer { busy = false; publish() }

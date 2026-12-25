@@ -13,6 +13,7 @@ struct AppData {
         // A UI test names a place of its own, so it can't see the runs of an earlier test.
         if let test = ProcessInfo.processInfo.environment["BETTER_RUN_TEST_DATA"], let preferences = UserDefaults(suiteName: "test.\(test)") {
             let tests = support.appendingPathComponent("UITests", isDirectory: true)
+            // Earlier tests' leftovers only take space.
             for old in (try? FileManager.default.contentsOfDirectory(atPath: tests.path)) ?? [] where old != test {
                 try? FileManager.default.removeItem(at: tests.appendingPathComponent(old))
             }

@@ -42,6 +42,7 @@ print("✓ Signed in as \(account)")
 
 let space = RunSpace(session: session)
 let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+// The system empties the temporary folder itself.
 defer { try? FileManager.default.removeItem(at: file) }
 
 func prepare(_ path: String) async throws -> (RecordingInspection, PreparedRun) {
@@ -106,7 +107,7 @@ do {
     if let copy = copies.first { track = try await space.file(for: copy) }
     check(track?.data == (try RunDocument(inspection).file), "Read back the identical file", "The file differs")
 } catch { check(false, "", "\(error)") }
-try await space.delete(run.key)
+try await space.delete(run.key, for: account)
 let remaining = try await space.list().runs.contains { $0.key == run.key && !$0.isPublic }
 check(!remaining, "Deleted the test run", "The test run is still there")
 try await session.signOut()

@@ -7,7 +7,15 @@ import TrackFiles
 enum RecordingMessage {
     // ── What the runner was doing ──
 
-    static func open(_ error: any Error) -> String { "Better Run couldn’t open the recordings on this iPhone. " + reason(error) }
+    /// There is no button for this. Opening the app again always tries again.
+    static func open(_ error: any Error) -> String {
+        let problem = "Better Run couldn’t open the recordings on this iPhone. "
+        return switch error as? StoreError {
+        case .full: problem + "The iPhone’s storage is full. Free some space, then open Better Run again."
+        case .failed, .missing: problem + "Close Better Run, then open it again."
+        case .damaged, .incompatibleEvidence, nil: problem + reason(error)
+        }
+    }
     static func start(_ error: any Error) -> String { "The run didn’t start. " + reason(error) }
     static func pause(_ error: any Error) -> String { "The run isn’t paused. " + reason(error) }
     static func resume(_ error: any Error) -> String { "The run didn’t continue. " + reason(error) }

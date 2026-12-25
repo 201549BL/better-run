@@ -111,6 +111,7 @@ final class HeartRateLink {
 
     func restorePreview() {
         guard intent == .off, let data = preferences.data(forKey: Self.preferredBeltKey),
+              // The runner chooses the belt again if the last one can't be read.
               let source = try? JSONDecoder().decode(CaptureSource.self, from: data),
               source.bluetoothPeripheralID != nil else { return }
         setIntent(.preview(source))

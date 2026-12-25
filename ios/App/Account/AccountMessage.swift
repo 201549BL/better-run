@@ -46,15 +46,16 @@ enum AccountMessage {
         return "This run wasn’t added to your account. " + reason(error)
     }
 
-    /// The recorder's original goes only after the account has the run, so it is still here.
+    /// The recorder's original goes only after the account has the run, so it is still here. The account may have
+    /// the run too, when it's the reply that was lost.
     static func upload(_ error: any Error) -> String {
         switch Failure(error) {
         case .account(.unavailable): "Your account’s server can’t be reached. The run is on this iPhone, and uploads when the server answers."
         case .account(.signInServerUnavailable): "Better Run’s own server can’t renew your sign-in right now. The run is on this iPhone, and uploads later."
         case .account(.rejected(status: 413, _)): "This run is larger than your account’s server accepts. It’s still on this iPhone."
         case .run(.conflict): "Your account has a different run in this one’s place. This run is still on this iPhone."
-        case .recording(.missing): "This run isn’t uploaded, and its recording is no longer on this iPhone."
-        case .account, .run, .recording, .file, .unexpected: "This run isn’t uploaded. It’s still on this iPhone. " + reason(error)
+        case .recording(.missing): "Better Run couldn’t confirm that this run is in your account, and its recording is no longer on this iPhone."
+        case .account, .run, .recording, .file, .unexpected: "Better Run couldn’t confirm that this run is in your account. It’s still on this iPhone. " + reason(error)
         }
     }
 
