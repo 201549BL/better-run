@@ -26,7 +26,7 @@ import SQLiteRecordingStore
         let reading: [HRObservation]
         if index == 20 {
             reading = [HRObservation(id: "invalid", packet: Data([0]), delivered: f.clock.now(), source: source)]
-            await f.recorder.recordEvent(kind: "bluetoothUnavailable", detail: "Synthetic coverage gap")
+            await f.recorder.recordEvent(kind: .bluetoothUnavailable, detail: "Synthetic coverage gap")
         } else {
             reading = (20..<40).contains(index) ? [] : [heart(140, id: "first-hr-\(index)")]
         }

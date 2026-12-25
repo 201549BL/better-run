@@ -19,7 +19,7 @@ python3 scripts/check-recording-durability.py
 
 The command checks the bounded TLA+ model, confirms that nonempty successful Save and fault/retry Save are reachable, and runs controlled schedules against the actual Swift `Recorder`, `CaptureDeliveryQueue` and `SQLiteStore`. It uses fresh scratch sources and real temporary SQLite files. It writes logs and `summary.json` under ignored `.audit/recording-durability/`.
 
-Tool versions and the TLC download checksum are pinned in `formal/recording-durability/toolchain.json`. The tested tools are Swift 6.4.2, TLA+ tools 1.7.4 with TLC 2.19, and Temurin Java 25.0.5+8-LTS. Python 3.9 or newer is required. The runner finds the pinned Java installation through mise or accepts its executable through `JAVA`. It accepts a checksum-matching TLC jar through `TLA2TOOLS`, otherwise finds or downloads it into a user cache. An unavailable or mismatched tool is an incomplete check, not a recording defect. Installing these tools does not require changing the project's global Java selection.
+Tool versions and the TLC download checksum are pinned in `formal/recording-durability/toolchain.json`. The tested tools are Swift 6.4.4, TLA+ tools 1.7.4 with TLC 2.19, and Temurin Java 25.0.5+8-LTS. Python 3.9 or newer is required. The runner finds the pinned Java installation through mise or accepts its executable through `JAVA`. It accepts a checksum-matching TLC jar through `TLA2TOOLS`, otherwise finds or downloads it into a user cache. An unavailable or mismatched tool is an incomplete check, not a recording defect. Installing these tools does not require changing the project's global Java selection.
 
 Read every TLA+ result using the pstack `/statechart` skill and its current instructions. This includes the expected reachability and mutation counterexamples. The model, full configuration, illustrative chart configuration and view module are under `formal/recording-durability/`. Do not treat the smaller chart configuration as the full check.
 
@@ -57,17 +57,19 @@ To evaluate a separate scratch product tree, pass its root through `--source-roo
 
 ## Coverage and bounds
 
-**Source sync commit:** `c22d8e2ff38867c7e9fe46aaec7a6c20e224808c`.
+**Source sync commit:** `b2d891345b8d4feba8314848ce5b98e9f46a77a2`.
 
 Paths below are relative to `ios/`. `formal/recording-durability/coverage.json` records hashes, functions, action mapping and exclusions. The covered source is:
 
 | File | Covered boundary |
 | --- | --- |
-| `Recorder/Sources/RecorderCore/Recorder.swift` | `finish`, `retry`, `checkpoint`, `ingest`, `transition`, `persist`. |
+| `Recorder/Sources/RecorderCore/Recorder.swift` | `finish`, `prepareReview`, `closeRecording`, `resume`, `discard`, `retry`, `checkpoint`, `ingest`, `transition`, `persist`. |
 | `Recorder/Sources/RecorderCore/CaptureDeliveryQueue.swift` | `enqueue`, task chaining, `drain`, transfer and retirement. |
 | `Recorder/Sources/SQLiteRecordingStore/SQLiteStore.swift` | Atomic `commit` and committed `inspect`. |
-| `Recorder/Sources/RecorderCore/Models.swift` | Observation identity and driver/store contracts. |
-| `App/AppleCapture.swift` | Source-reviewed acceptance, stop fence and drain assumptions. The Swift suite does not operate native sensors. |
+| `Recorder/Sources/RecorderCore/Observations.swift` | Observation identity. |
+| `Recorder/Sources/RecorderCore/CaptureDriver.swift` | The driver contract. |
+| `Recorder/Sources/RecorderCore/RecordingStore.swift` | The store contract. |
+| `App/Recording/AppleCapture.swift` | Source-reviewed acceptance, stop fence and drain assumptions. The Swift suite does not operate native sensors. |
 
 The full model covers one started generation, at most three distinct eligible observation IDs, pending capacity two, two callbacks of at most two observations each, two normal drain invocations, one failed commit, and two finish attempts. It keeps queued, copied in-flight, recorder-pending and durable ownership separate. Ingest, checkpoint and queue retirement are separate steps. SQLite commit and the synchronous Recorder update are indivisible. Normal drains can retire evidence into pending memory; only a successful commit makes it durable.
 

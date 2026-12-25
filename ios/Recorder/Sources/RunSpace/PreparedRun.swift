@@ -23,7 +23,7 @@ public struct PreparedRun: Codable, Sendable {
         document.activity.createdWith = .init(clientId: clientID)
         // What was written has to read back as a run before it can replace the recording.
         _ = try RunFile(document.file)
-        try document.file.write(to: file, options: .atomic)
+        try RunQueue.onDisk { try document.file.write(to: file, options: .atomic) }
         self.key = key
         activity = document.activity
         fileSHA256 = Self.hex(SHA256.hash(data: document.file))

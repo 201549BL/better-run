@@ -75,7 +75,7 @@ func oversizedMixedCallbackRetainsCursorAndEvidenceAcrossCheckpointFailure(faili
     }
     f.clock.advance(3)
 
-    await #expect(throws: SQLiteError.self) { try await f.recorder.finish() }
+    await #expect(throws: StoreError.self) { try await f.recorder.finish() }
 
     let failed = try #require(await f.recorder.inspect())
     #expect(failed.run.state == .saving && failed.cursor == Data([1]))

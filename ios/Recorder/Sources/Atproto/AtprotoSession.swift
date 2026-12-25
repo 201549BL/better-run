@@ -123,6 +123,7 @@ public actor AtprotoSession {
         refreshing?.cancel()
         refreshing = nil
         try save(nil)
+        // This device has already forgotten the session. If the host can't be asked, its copy ends by itself.
         guard let endpoint = state.revocationEndpoint, let key = try? DPoPKey(state.key) else { return }
         _ = try? await post(endpoint, issuer: state.issuer, key: key, form: ["token": state.refreshToken, "token_type_hint": "refresh_token"])
     }
@@ -143,13 +144,16 @@ public actor AtprotoSession {
         case file(URL, type: String)
     }
 
-    /// Calls an XRPC method, refreshing the session when it has expired.
-    public func call(_ method: String, query: [String: String] = [:], body: Body? = nil,
+    /// Calls an XRPC method as `account`, refreshing the session when it has expired. Throws `signedOut` when
+    /// that account isn't signed in any more, so work that began before a switch can't touch the next account.
+    public func call(_ method: String, as account: String, query: [String: String] = [:], body: Body? = nil,
                      maximumBytes: Int = 8 * 1024 * 1024) async throws -> AtprotoResponse {
         var state = try await fresh()
+        guard state.did == account else { throw AtprotoError.signedOut }
         var response = try await send(method, query: query, body: body, maximumBytes: maximumBytes, state: state)
         if response.status == 401 {
             state = try await refresh(replacing: state.accessToken)
+            guard state.did == account else { throw AtprotoError.signedOut }
             response = try await send(method, query: query, body: body, maximumBytes: maximumBytes, state: state)
         }
         return try Self.checked(response)
@@ -162,16 +166,14 @@ public actor AtprotoSession {
         parts.path = "/xrpc/\(method)"
         parts.percentEncodedQuery = Self.formEncoded(query)
         guard let url = parts.url else { throw AtprotoError.invalidResponse }
-        let response = try await transport.send(URLRequest(url: url), upload: nil, maximumBytes: maximumBytes)
-        // A host that asks for a sign-in here is refusing this call. It doesn't mean the session is over.
-        guard response.status != 401 else { throw AtprotoError.rejected(status: 401, name: nil) }
-        return try Self.checked(response)
+        return try Self.checked(await transport.send(URLRequest(url: url), upload: nil, maximumBytes: maximumBytes))
     }
 
+    /// A 401 that gets here refuses the call, not the session: the host was just asked with a new token, or
+    /// with none. `signedOut` always means that this device has no session left.
     private static func checked(_ response: AtprotoResponse) throws -> AtprotoResponse {
         switch response.status {
         case 200..<300: return response
-        case 401: throw AtprotoError.signedOut
         case 501: throw AtprotoError.unsupported
         case 408, 429, 500...: throw AtprotoError.unavailable
         default:
@@ -257,7 +259,7 @@ public actor AtprotoSession {
         let id = "\(origin.absoluteString)/oauth-client-metadata.json"
         guard let url = URL(string: id) else { throw AtprotoError.invalidResponse }
         let response = try await transport.send(URLRequest(url: url), upload: nil, maximumBytes: 64 * 1024)
-        guard response.status == 200 else { throw AtprotoError.unavailable }
+        guard response.status == 200 else { throw AtprotoError.signInServerUnavailable }
         let client = try response.decoded(as: Client.self)
         guard client.client_id == id else { throw AtprotoError.invalidResponse }
         return client
@@ -274,7 +276,7 @@ public actor AtprotoSession {
         request.setValue(try key.proof(method: "POST", url: url, nonce: nil), forHTTPHeaderField: "DPoP")
         let response = try await transport.send(request, upload: nil, maximumBytes: 64 * 1024)
         // A refusal here is ours to fix. It must never look like the runner's session ended.
-        guard response.status == 200 else { throw AtprotoError.unavailable }
+        guard response.status == 200 else { throw AtprotoError.signInServerUnavailable }
         return try response.decoded(as: Assertion.self)
     }
 
@@ -332,7 +334,7 @@ public actor AtprotoSession {
     private func current() throws -> State? {
         if !loaded {
             state = try store.read().map { data in
-                do { return try JSONDecoder().decode(State.self, from: data) } catch { throw AtprotoError.storage }
+                do { return try JSONDecoder().decode(State.self, from: data) } catch { throw AtprotoError.keychain }
             }
             loaded = true
         }

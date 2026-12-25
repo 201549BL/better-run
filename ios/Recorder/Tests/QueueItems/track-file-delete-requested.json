@@ -1,0 +1,50 @@
+{
+  "account" : "did:plc:abcdefghijklmnopqrstuvwx",
+  "deleteRequested" : true,
+  "generation" : "474BDE3E-BB38-49F5-AB7E-F6EEFADFCA4E",
+  "id" : {
+    "value" : "4E8A3CF7-31AC-4DE7-91A0-281B93045DC7"
+  },
+  "isDone" : false,
+  "key" : "3n5iar2b3ieoj",
+  "prepared" : {
+    "activity" : {
+      "$type" : "space.for-my.activity",
+      "createdAt" : "2026-12-25T09:09:22.184Z",
+      "createdWith" : {
+        "clientId" : "client"
+      },
+      "device" : {
+        "manufacturer" : "Apple",
+        "model" : "iPhone"
+      },
+      "elapsedTime" : 20,
+      "movingTime" : 20,
+      "sources" : [
+        {
+          "file" : {
+            "$type" : "blob",
+            "mimeType" : "application/vnd.ant.fit",
+            "ref" : {
+              "$link" : "bafkreigpixw7hgf5vuqp45tz7z2dwbq25oh7mr6iqka65jdv5z246zsgnq"
+            },
+            "size" : 187
+          },
+          "originalFileSha256" : "cf45edf398bdad20fe7679fe743b061aeb8ff647c88281eea475ee75cf66466c",
+          "service" : "better_run"
+        }
+      ],
+      "sport" : "run",
+      "startedAt" : "2023-11-14T22:13:20.250Z",
+      "startedAtPrecision" : "exact",
+      "utcOffsetMinutes" : 60
+    },
+    "fileCID" : "bafkreigpixw7hgf5vuqp45tz7z2dwbq25oh7mr6iqka65jdv5z246zsgnq",
+    "fileSHA256" : "cf45edf398bdad20fe7679fe743b061aeb8ff647c88281eea475ee75cf66466c",
+    "keepsRecording" : false,
+    "key" : "3n5iar2b3ieoj"
+  },
+  "revision" : 4,
+  "startedAt" : 721692800.25,
+  "uploadsAgain" : true
+}

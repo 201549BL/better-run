@@ -119,10 +119,17 @@ test("bad proofs and issuers are refused", async (context) => {
     "it is old": proof({ claims: { iat: now - 3_600 } }),
     "it is not a DPoP proof": proof({ header: { typ: "JWT" } }),
     "it is not a JWT": "nonsense",
+    "it has a fourth part": `${proof()}.x`,
+    "it is padded": `${proof()}=`,
+    "its key is not on the curve": proof({ header: { jwk: { kty: "EC", crv: "P-256", x: "AQ", y: "AQ" } } }),
   };
 
   for (const [reason, value] of Object.entries(proofs)) {
-    assert.equal((await requestAssertion(worker, value)).status, 400, reason);
+    const response = await requestAssertion(worker, value);
+
+    assert.equal(response.status, 400, reason);
+    // The apps match on this.
+    assert.equal(await response.text(), '{"_tag":"InvalidAssertionRequest"}', reason);
   }
 
   for (const audience of ["http://bsky.social", `${issuer}/oauth/token`, "bsky.social", `${issuer}/`]) {
@@ -142,7 +149,10 @@ test("assertion requests are rate limited", async (context) => {
 test("a Worker without a client key says it is unavailable", async (context) => {
   const worker = await setup(context, { CLIENT_PRIVATE_KEY: "" });
 
-  assert.equal((await requestAssertion(worker, proof())).status, 503);
+  const refused = await requestAssertion(worker, proof());
+
+  assert.equal(refused.status, 503);
+  assert.equal(await refused.text(), '{"_tag":"ClientUnavailable"}');
   assert.equal((await worker.dispatchFetch(`${origin}/oauth-client-metadata.json`)).status, 503);
 });
 

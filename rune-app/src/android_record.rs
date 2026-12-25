@@ -6,9 +6,12 @@ use rune::{
 };
 
 use super::State;
-use super::model::{Button, Recording};
+use super::model::{Action, Button, Command, Cover, Record, RecordState, Recovery, Style};
 
 const FONT: Family = Family::Named("Roboto");
+const ALERT_GAP: f32 = 12.0;
+/// Big figures have no room for a word.
+const UNKNOWN: &str = "–:––";
 static INSTRUMENT: LazyLock<Color> = LazyLock::new(|| color("#131d1f"));
 static ACTION: LazyLock<Color> = LazyLock::new(|| color("#b8215e"));
 static MUTED: LazyLock<Color> = LazyLock::new(|| color("#939798"));
@@ -28,11 +31,11 @@ pub(super) enum Layout {
 }
 
 impl Layout {
-    pub(super) fn id(self) -> &'static str {
+    pub(super) fn cover(self) -> Cover {
         match self {
-            Self::Map => "map",
-            Self::Drawer => "drawer",
-            Self::Stats | Self::StatsDrawer => "stats",
+            Self::Map => Cover::Map,
+            Self::Drawer => Cover::Drawer,
+            Self::Stats | Self::StatsDrawer => Cover::Stats,
         }
     }
 
@@ -54,19 +57,18 @@ impl Layout {
     }
 }
 
-pub(super) fn page(state: &State, cx: &mut Cx<State>) -> El {
-    let run = &state.snapshot.record;
-    if matches!(run.state.as_deref(), Some("interrupted" | "reviewing")) {
-        return recovery(run, cx.system_dark());
-    }
+pub(super) fn page(run: &Record, layout: Layout, cx: &Cx<State>) -> El {
     let [top, right, bottom, left] = cx.safe_area();
-    let layout = state.record_layout;
+    let scale = cx.system_text_scale();
+    let alert_height = run.alert.as_deref().map_or(0.0, |message| {
+        let width = cx.window_size().0 - left - right - 32.0;
+        rune::text::measure(message, &[], alert_style(scale), Some(width)).1 + ALERT_GAP
+    });
     let drawer_details_height = if layout.stats() {
         ((cx.window_size().1 - top - bottom).max(0.0) * 0.49).min(410.0)
     } else {
-        (cx.window_size().1 - bottom - 124.0).max(0.0)
+        (cx.window_size().1 - bottom - 124.0 - alert_height).max(0.0)
     };
-    let scale = cx.system_text_scale();
     let mut view = col().key("record").w_full().h_full().pl(left).pr(right);
     if layout.stats() {
         view = view
@@ -86,13 +88,32 @@ pub(super) fn page(state: &State, cx: &mut Cx<State>) -> El {
     view.child(drawer(run, layout, bottom, drawer_details_height, scale))
 }
 
-fn compact_stats(run: &Recording, width: f32, scale: f32) -> El {
-    let paused = run.state.as_deref() == Some("paused");
+fn alert(message: &str, scale: f32) -> El {
+    col()
+        .key("record-alert")
+        .w_full()
+        .px(16.0)
+        .pb(ALERT_GAP)
+        .child(
+            text(message)
+                .font(alert_style(scale))
+                .color(*PAUSED)
+                .role("alert")
+                .wrap(),
+        )
+}
+
+fn alert_style(scale: f32) -> TextStyle {
+    TextStyle::new(14.0 * scale, 500.0).family(FONT)
+}
+
+fn compact_stats(run: &Record, width: f32, scale: f32) -> El {
+    let paused = run.state == RecordState::Paused;
     let ink = if paused { Color::BLACK } else { Color::WHITE };
-    let distance = if run.state.as_deref() == Some("ready") {
-        "0.00 km"
-    } else {
-        present(&run.distance)
+    let with_unit = |value: &Option<String>, unit: &str| {
+        value
+            .as_ref()
+            .map_or_else(|| "Unavailable".into(), |value| format!("{value} {unit}"))
     };
     let column_width = ((width - 100.0) / 3.0).max(0.0);
     col()
@@ -105,10 +126,10 @@ fn compact_stats(run: &Recording, width: f32, scale: f32) -> El {
         .label("Expand run stats")
         .focusable(true)
         .press_on_return()
-        .on_press(|state: &mut State| state.set_record_layout(Layout::Stats))
+        .on_press(|state: &mut State| state.set_layout(Layout::Stats))
         .on_drag(|state: &mut State, drag, _| {
             if drag.phase == Phase::Up && !drag.cancelled() && -drag.dy > drag.dx.abs().max(40.0) {
-                state.set_record_layout(Layout::Stats);
+                state.set_layout(Layout::Stats);
             }
         })
         .child(
@@ -139,33 +160,33 @@ fn compact_stats(run: &Recording, width: f32, scale: f32) -> El {
                 .pb(14.0)
                 .gap(20.0)
                 .child(
-                    metric(
-                        "Active time",
-                        present(&run.active_time),
-                        scale,
-                        column_width,
-                    )
-                    .key("record-duration"),
+                    metric("Active time", &run.active_time, scale, column_width)
+                        .key("record-duration"),
                 )
-                .child(metric("Avg. pace", present(&run.pace), scale, column_width))
-                .child(metric("Distance", distance, scale, column_width)),
+                .child(metric(
+                    "Avg. pace",
+                    &with_unit(&run.pace, "/km"),
+                    scale,
+                    column_width,
+                ))
+                .child(metric(
+                    "Distance",
+                    &with_unit(&run.distance, "km"),
+                    scale,
+                    column_width,
+                )),
         )
 }
 
-fn expanded_stats(run: &Recording, width: f32, scale: f32) -> El {
-    let paused = run.state.as_deref() == Some("paused");
+fn expanded_stats(run: &Record, width: f32, scale: f32) -> El {
+    let paused = run.state == RecordState::Paused;
     let ink = if paused { Color::BLACK } else { Color::WHITE };
-    let distance = if run.state.as_deref() == Some("ready") {
-        "0.00"
-    } else {
-        run.distance.strip_suffix(" km").unwrap_or("0.00")
+    let distance = run.distance.as_deref().unwrap_or(UNKNOWN);
+    let (pace_title, pace) = match run.state {
+        RecordState::Recording => ("Split avg. pace (/km)", &run.split_pace),
+        RecordState::Ready | RecordState::Paused => ("Avg. pace (/km)", &run.pace),
     };
-    let pace = if run.state.as_deref() == Some("recording") {
-        run.split_pace.as_deref().unwrap_or(&run.pace)
-    } else {
-        &run.pace
-    };
-    let pace = pace.strip_suffix(" /km").unwrap_or("–:––");
+    let pace = pace.as_deref().unwrap_or(UNKNOWN);
     let splits = col()
         .w_full()
         .padding(16.0)
@@ -207,7 +228,7 @@ fn expanded_stats(run: &Recording, width: f32, scale: f32) -> El {
                 .justify_between()
                 .fill(if paused { *PAUSED } else { *INSTRUMENT })
                 .child(el().w(48.0))
-                .child(number(present(&run.active_time), 28.0 * scale, ink).key("record-duration"))
+                .child(number(&run.active_time, 28.0 * scale, ink).key("record-duration"))
                 .child(
                     row()
                         .key("record-stats-minimize")
@@ -217,7 +238,7 @@ fn expanded_stats(run: &Recording, width: f32, scale: f32) -> El {
                         .label("Minimize run stats")
                         .focusable(true)
                         .press_on_return()
-                        .on_press(|state: &mut State| state.set_record_layout(Layout::Map))
+                        .on_press(|state: &mut State| state.set_layout(Layout::Map))
                         .child(resize_icon(true, ink)),
                 )
                 .on_drag(|state: &mut State, drag, _| {
@@ -225,7 +246,7 @@ fn expanded_stats(run: &Recording, width: f32, scale: f32) -> El {
                         && !drag.cancelled()
                         && drag.dy > drag.dx.abs().max(40.0)
                     {
-                        state.set_record_layout(Layout::Map);
+                        state.set_layout(Layout::Map);
                     }
                 }),
         )
@@ -239,17 +260,7 @@ fn expanded_stats(run: &Recording, width: f32, scale: f32) -> El {
                 .py(18.0)
                 .gap(22.0)
                 .child(el().grow(1.0))
-                .child(large_metric(
-                    if run.state.as_deref() == Some("recording") {
-                        "Split avg. pace (/km)"
-                    } else {
-                        "Avg. pace (/km)"
-                    },
-                    pace,
-                    86.0,
-                    width,
-                    scale,
-                ))
+                .child(large_metric(pace_title, pace, 86.0, width, scale))
                 .child(el().grow(1.0))
                 .child(large_metric("Distance (km)", distance, 112.0, width, scale))
                 .child(el().grow(1.0))
@@ -288,30 +299,19 @@ fn large_metric(label: &str, value: &str, size: f32, width: f32, scale: f32) -> 
         )
 }
 
-fn drawer(run: &Recording, layout: Layout, bottom: f32, details_height: f32, scale: f32) -> El {
+fn drawer(run: &Record, layout: Layout, bottom: f32, details_height: f32, scale: f32) -> El {
     let is_open = layout.drawer();
-    let active_controls = row().w_full().gap(20.0).px(16.0).pb(12.0).children(
-        run.actions
-            .iter()
-            .filter(|action| {
-                matches!(
-                    action.kind.as_str(),
-                    "start" | "startWithoutHeartRate" | "pause" | "resume" | "finish"
-                )
-            })
-            .map(|action| {
-                let primary = action.kind != "finish";
-                let label = if action.kind == "start" && run.belt_name.is_none() {
-                    "Start without heart rate"
-                } else {
-                    &action.label
-                };
-                record_button(action, label, primary, scale, 64.0)
-                    .grow(1.0)
-                    .w(0.0)
-                    .min_w(0.0)
-            }),
-    );
+    let controls = row()
+        .w_full()
+        .gap(20.0)
+        .px(16.0)
+        .pb(12.0)
+        .children(run.controls.iter().map(|button| {
+            record_button(button, scale, 64.0)
+                .grow(1.0)
+                .w(0.0)
+                .min_w(0.0)
+        }));
     col()
         .key("record-drawer")
         .w_full()
@@ -333,16 +333,14 @@ fn drawer(run: &Recording, layout: Layout, bottom: f32, details_height: f32, sca
                 })
                 .focusable(true)
                 .press_on_return()
-                .on_press(move |state: &mut State| {
-                    state.set_record_layout(layout.with_drawer(!is_open))
-                })
+                .on_press(move |state: &mut State| state.set_layout(layout.with_drawer(!is_open)))
                 .on_drag(move |state: &mut State, drag, _| {
                     let vertical = if is_open { drag.dy } else { -drag.dy };
                     if drag.phase == Phase::Up
                         && !drag.cancelled()
                         && vertical > drag.dx.abs().max(36.0)
                     {
-                        state.set_record_layout(layout.with_drawer(!is_open));
+                        state.set_layout(layout.with_drawer(!is_open));
                     }
                 })
                 .child(
@@ -351,17 +349,16 @@ fn drawer(run: &Recording, layout: Layout, bottom: f32, details_height: f32, sca
                         .fill(Color::WHITE.alpha(0.55)),
                 ),
         )
-        .child(active_controls)
+        .children(run.alert.as_deref().map(|message| alert(message, scale)))
+        .child(controls)
         .children(is_open.then(|| sensors(run, details_height, scale)))
 }
 
-fn sensors(run: &Recording, height: f32, scale: f32) -> El {
-    let gps_actions = run.actions.iter().filter(|action| action.kind == "findGps");
-    let belt_actions = run
-        .actions
-        .iter()
-        .filter(|action| matches!(action.kind.as_str(), "browseBelts" | "forgetBelt"));
-    let capturing = matches!(run.state.as_deref(), Some("recording" | "paused"));
+fn sensors(run: &Record, height: f32, scale: f32) -> El {
+    let belt_title = match run.state {
+        RecordState::Ready => "Heart-rate belt",
+        RecordState::Recording | RecordState::Paused => "Heart rate",
+    };
     col()
         .key("record-sensors")
         .w_full()
@@ -378,8 +375,8 @@ fn sensors(run: &Recording, height: f32, scale: f32) -> El {
         )
         .child(
             sensor_card("GPS", scale)
-                .child(typeface(&run.gps_status, 17.0 * scale, 400.0, Color::WHITE).wrap())
-                .children(run.gps_accuracy.as_deref().map(|accuracy| {
+                .child(typeface(&run.gps.status, 17.0 * scale, 400.0, Color::WHITE).wrap())
+                .children(run.gps.accuracy.as_deref().map(|accuracy| {
                     row()
                         .w_full()
                         .justify_between()
@@ -392,67 +389,49 @@ fn sensors(run: &Recording, height: f32, scale: f32) -> El {
                         .child(typeface(accuracy, 15.0 * scale, 400.0, Color::WHITE))
                 }))
                 .children(
-                    gps_actions
-                        .map(|action| record_button(action, &action.label, true, scale, 52.0)),
+                    run.gps
+                        .action
+                        .as_ref()
+                        .map(|button| record_button(button, scale, 52.0)),
                 ),
         )
         .child(
-            sensor_card(
-                if capturing {
-                    "Heart rate"
-                } else {
-                    "Heart-rate belt"
-                },
-                scale,
-            )
-            .child(
-                typeface(
-                    run.belt_name.as_deref().unwrap_or(if capturing {
-                        "GPS only"
-                    } else {
-                        "Wear your belt in open connection mode."
-                    }),
-                    15.0 * scale,
-                    400.0,
-                    *MUTED,
+            sensor_card(belt_title, scale)
+                .child(typeface(&run.belt.status, 15.0 * scale, 400.0, *MUTED).wrap())
+                .children(
+                    run.belt
+                        .heart_rate
+                        .as_deref()
+                        .map(|reading| typeface(reading, 25.0 * scale, 600.0, Color::WHITE)),
                 )
-                .wrap(),
-            )
-            .children(
-                run.heart_rate
-                    .as_deref()
-                    .map(|reading| typeface(reading, 25.0 * scale, 600.0, Color::WHITE)),
-            )
-            .children(
-                run.belt_issue
-                    .as_deref()
-                    .map(|issue| typeface(issue, 15.0 * scale, 400.0, *PAUSED).wrap()),
-            )
-            .children(belt_actions.map(|action| {
-                record_button(
-                    action,
-                    &action.label,
-                    action.kind == "browseBelts",
-                    scale,
-                    52.0,
+                .children(
+                    run.belt
+                        .issue
+                        .as_deref()
+                        .map(|issue| typeface(issue, 15.0 * scale, 400.0, *PAUSED).wrap()),
                 )
-            }))
-            .children(run.candidates.iter().map(|belt| {
-                let id = belt.id.clone();
-                row()
-                    .w_full()
-                    .min_h(48.0)
-                    .px(12.0)
-                    .items_center()
-                    .radius(14.0)
-                    .fill(Color::WHITE.alpha(0.12))
-                    .role("button")
-                    .label(&belt.name)
-                    .on_press(move |state: &mut State| {
-                        state.dispatch("selectBelt", Some(id.clone()))
-                    })
-                    .child(typeface(&belt.name, 17.0 * scale, 500.0, Color::WHITE))
-            })),
+                .children(
+                    run.belt
+                        .actions
+                        .iter()
+                        .map(|button| record_button(button, scale, 52.0)),
+                )
+                .children(run.belt.nearby.iter().map(|belt| {
+                    let id = belt.id.clone();
+                    row()
+                        .w_full()
+                        .min_h(48.0)
+                        .px(12.0)
+                        .items_center()
+                        .radius(14.0)
+                        .fill(Color::WHITE.alpha(0.12))
+                        .role("button")
+                        .label(&belt.name)
+                        .on_press(move |state: &mut State| {
+                            state.send(Action::SelectBelt { belt: id.clone() })
+                        })
+                        .child(typeface(&belt.name, 17.0 * scale, 500.0, Color::WHITE))
+                })),
         )
         .children(
             run.notices
@@ -460,10 +439,9 @@ fn sensors(run: &Recording, height: f32, scale: f32) -> El {
                 .map(|notice| typeface(notice, 14.0 * scale, 400.0, *PAUSED).wrap()),
         )
         .children(
-            run.actions
+            run.more
                 .iter()
-                .filter(|action| matches!(action.kind.as_str(), "retry" | "diagnostics"))
-                .map(|action| record_button(action, &action.label, false, scale, 44.0)),
+                .map(|button| record_button(button, scale, 44.0)),
         )
 }
 
@@ -481,30 +459,30 @@ fn sensor_card(title: &str, scale: f32) -> El {
         )
 }
 
-fn record_button(action: &Button, label: &str, primary: bool, scale: f32, height: f32) -> El {
-    let kind = action.kind.clone();
-    let enabled = action.enabled;
-    let mut button = row()
-        .key(format!("record-{}", &kind))
+fn record_button(model: &Button, scale: f32, height: f32) -> El {
+    let command = model.command;
+    let enabled = model.enabled;
+    let button = row()
+        .key(key(command))
         .min_h(height)
         .w_full()
         .center()
         .px(12.0)
         .py(8.0)
         .radius(16.0)
-        .fill(if primary && enabled {
+        .fill(if model.style == Style::Primary && enabled {
             *ACTION
         } else {
             Color::WHITE.alpha(0.12)
         })
         .role("button")
-        .label(label)
+        .label(&model.label)
         .disabled(!enabled)
         .focusable(enabled)
         .press_on_return()
         .child(
             typeface(
-                label,
+                &model.label,
                 17.0 * scale,
                 600.0,
                 Color::WHITE.alpha(if enabled { 1.0 } else { 0.60 }),
@@ -513,12 +491,17 @@ fn record_button(action: &Button, label: &str, primary: bool, scale: f32, height
             .wrap(),
         );
     if enabled {
-        button = button.on_press(move |state: &mut State| state.dispatch(kind.clone(), None));
+        button.on_press(move |state: &mut State| state.press(command, None))
+    } else {
+        button
     }
-    button
 }
 
-fn recovery(run: &Recording, dark: bool) -> El {
+fn key(command: Command) -> String {
+    format!("record-{command:?}")
+}
+
+pub(super) fn recovery(run: &Recovery, dark: bool) -> El {
     let background = if dark { Color::BLACK } else { color("#f9f9fa") };
     let foreground = if dark { Color::WHITE } else { color("#191b1e") };
     col()
@@ -530,23 +513,16 @@ fn recovery(run: &Recording, dark: bool) -> El {
         .padding(20.0)
         .gap(16.0)
         .child(
-            typeface(
-                run.state_title
-                    .as_deref()
-                    .unwrap_or("Recording interrupted"),
-                28.0,
-                650.0,
-                foreground,
-            )
-            .role("heading")
-            .level(1)
-            .wrap(),
+            typeface(&run.title, 28.0, 650.0, foreground)
+                .role("heading")
+                .level(1)
+                .wrap(),
         )
         .child(typeface("Active time", 16.0, 500.0, foreground))
-        .child(number(present(&run.active_time), 60.0, foreground).key("record-duration"))
+        .child(number(&run.active_time, 60.0, foreground).key("record-duration"))
         .child(
             typeface(
-                &format!("Distance  {}", present(&run.distance)),
+                &format!("Distance  {}", run.distance),
                 17.0,
                 500.0,
                 foreground,
@@ -559,9 +535,8 @@ fn recovery(run: &Recording, dark: bool) -> El {
                 .map(|notice| typeface(notice, 15.0, 400.0, foreground).wrap()),
         )
         .children(run.actions.iter().map(|action| {
-            let primary = action.style.as_deref() == Some("primary");
-            let button = record_button(action, &action.label, primary, 1.0, 52.0);
-            if primary || dark {
+            let button = record_button(action, 1.0, 52.0);
+            if action.style == Style::Primary || dark {
                 button
             } else {
                 button.fill(color("#444a4c"))
@@ -618,12 +593,4 @@ fn number_style(size: f32) -> TextStyle {
     TextStyle::new(size, 600.0)
         .family(FONT)
         .features("'tnum' 1")
-}
-
-fn present(value: &str) -> &str {
-    if value.is_empty() {
-        "Unavailable"
-    } else {
-        value
-    }
 }

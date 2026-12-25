@@ -3,20 +3,34 @@ import Foundation
 public enum AtprotoError: Error, Equatable, Sendable {
     /// Offline, timed out, rate limited, or the server is failing. Try again later.
     case unavailable
-    /// The session is over. The runner has to sign in again.
+    /// This device has no session, or the host ended it. The runner has to sign in again.
     case signedOut
     /// The runner's host can't do this, usually because it has no private spaces yet.
     case unsupported
-    /// The handle or account doesn't resolve to a usable atproto host.
-    case identity
+    /// Better Run's own server can't sign the app's requests, so nobody can sign in or renew a session.
+    case signInServerUnavailable
+    /// No account answers to this handle.
+    case unknownHandle
+    /// The handle wasn't found where we could look, but one of the two places didn't answer.
+    case unconfirmedHandle
+    /// The account exists, but its server isn't set up in a way the protocol allows.
+    case unusableHost
     /// The runner declined, or the host refused the sign-in.
     case denied
     /// A server sent something the protocol doesn't allow.
     case invalidResponse
     /// The host rejected a request, with its XRPC error name.
     case rejected(status: Int, name: String?)
-    /// The keychain could not be read or written.
-    case storage
+    /// The keychain or the Secure Enclave could not be used.
+    case keychain
+
+    /// Whether the same request may work later without anyone doing anything.
+    public var isTemporary: Bool {
+        switch self {
+        case .unavailable, .signInServerUnavailable: true
+        case .signedOut, .unsupported, .unknownHandle, .unconfirmedHandle, .unusableHost, .denied, .invalidResponse, .rejected, .keychain: false
+        }
+    }
 }
 
 public struct AtprotoResponse: Sendable {
@@ -63,6 +77,7 @@ public struct URLSessionAtprotoTransport: AtprotoTransport {
                 // Downloading to a file keeps an oversized reply out of memory.
                 let file: URL
                 (file, response) = try await session.download(for: request, delegate: NoRedirects())
+                // The system empties the temporary folder itself.
                 defer { try? FileManager.default.removeItem(at: file) }
                 let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 guard size <= maximumBytes else { throw AtprotoError.invalidResponse }

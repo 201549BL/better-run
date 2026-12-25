@@ -18,6 +18,16 @@
     "revision" : 10,
     "runID" : "00000000-0000-4000-8000-000000000001",
     "sha256" : "e666f7d034b760ff464d262a1745655f00545a339f0779c2f8e8cce579e3b35e",
+    "splits" : [
+      {
+        "activeSeconds" : 20,
+        "averageBPM" : null,
+        "distanceMetres" : 0,
+        "kind" : "timeOnly",
+        "secondsPerKilometre" : null
+      }
+    ],
+    "stoppedSeconds" : 19,
     "summary" : {
       "activeSeconds" : 20,
       "distanceMetres" : 0,
@@ -44,6 +54,16 @@
     "revision" : 10,
     "runID" : "00000000-0000-4000-8000-000000000002",
     "sha256" : "8d9e97da69789301db045399d4b144368bdaed6ba9244261d83a34e65c6b5f36",
+    "splits" : [
+      {
+        "activeSeconds" : 20,
+        "averageBPM" : 100,
+        "distanceMetres" : 0,
+        "kind" : "timeOnly",
+        "secondsPerKilometre" : null
+      }
+    ],
+    "stoppedSeconds" : 19,
     "summary" : {
       "activeSeconds" : 20,
       "distanceMetres" : 0,
@@ -72,6 +92,16 @@
     "revision" : 10,
     "runID" : "00000000-0000-4000-8000-000000000003",
     "sha256" : "30f0dd2260b43222311de4a1f84d55f2034679e3d25b358d3b2140a8baa448c1",
+    "splits" : [
+      {
+        "activeSeconds" : 15,
+        "averageBPM" : 108.57142857142857,
+        "distanceMetres" : 22.239016046706578,
+        "kind" : "partial",
+        "secondsPerKilometre" : null
+      }
+    ],
+    "stoppedSeconds" : 0,
     "summary" : {
       "activeSeconds" : 15,
       "distanceMetres" : 22.239016046706578,
@@ -100,6 +130,16 @@
     "revision" : 11,
     "runID" : "00000000-0000-4000-8000-000000000003",
     "sha256" : "b8f4df965e39d186f3a4f9ab14757e31ffb7c3a8eb0e29574ef4351a89006503",
+    "splits" : [
+      {
+        "activeSeconds" : 15,
+        "averageBPM" : 108.57142857142857,
+        "distanceMetres" : 22.239016046706578,
+        "kind" : "partial",
+        "secondsPerKilometre" : null
+      }
+    ],
+    "stoppedSeconds" : 0,
     "summary" : {
       "activeSeconds" : 15,
       "distanceMetres" : 22.239016046706578,
@@ -126,11 +166,62 @@
     "revision" : 10,
     "runID" : "00000000-0000-4000-8000-000000000004",
     "sha256" : "346a3ee0b27cd5f48ce40562fe4da324af27ebddf8264e25dffdc1ea96bb5c1f",
+    "splits" : [
+      {
+        "activeSeconds" : 20,
+        "averageBPM" : null,
+        "distanceMetres" : 0,
+        "kind" : "timeOnly",
+        "secondsPerKilometre" : null
+      }
+    ],
+    "stoppedSeconds" : null,
     "summary" : {
       "activeSeconds" : 20,
       "distanceMetres" : null,
       "elapsedSeconds" : 20,
       "secondsPerKilometre" : null
+    }
+  },
+  {
+    "byteCount" : 80548,
+    "calculationVersion" : 2,
+    "file" : "splits.json",
+    "formatVersion" : 2,
+    "generation" : "00000000-0000-4000-8000-000000000105",
+    "heartRate" : {
+      "averageBPM" : 135.75757575757564,
+      "coveredActiveSeconds" : 165,
+      "maximumBPM" : 160
+    },
+    "issues" : [
+      "heartRateGap"
+    ],
+    "revision" : 10,
+    "runID" : "00000000-0000-4000-8000-000000000005",
+    "sha256" : "dc0e84464e52464c07618a1febe47a33031c0e05dcedba355fef0de9036978aa",
+    "splits" : [
+      {
+        "activeSeconds" : 393.33288297308178,
+        "averageBPM" : 135.75757575757575,
+        "distanceMetres" : 1000,
+        "kind" : "kilometre",
+        "secondsPerKilometre" : 393.33288297308178
+      },
+      {
+        "activeSeconds" : 136.66711702691822,
+        "averageBPM" : null,
+        "distanceMetres" : 410.00190502643795,
+        "kind" : "partial",
+        "secondsPerKilometre" : 333.33288297308172
+      }
+    ],
+    "stoppedSeconds" : 60,
+    "summary" : {
+      "activeSeconds" : 530,
+      "distanceMetres" : 1410.001905026438,
+      "elapsedSeconds" : 560,
+      "secondsPerKilometre" : 375.88601696964542
     }
   }
 ]

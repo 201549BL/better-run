@@ -83,7 +83,7 @@ struct Fixture {
     let result = try #require(await f.recorder.inspect())
     #expect(result.run.activeSeconds == 4)
     #expect(result.run.intervals[0].clockAmbiguous)
-    #expect(result.events.contains { $0.kind == "wallClockChanged" })
+    #expect(result.events.contains { $0.kind == .wallClockChanged })
 }
 @Test func newRunStartsWithItsOwnPersistenceDiagnostics() async throws {
     let f = try Fixture(); try await f.recorder.start(heartRate: .source(f.source))
@@ -109,8 +109,8 @@ struct Fixture {
     let finished = await f.recorder.snapshot()
     #expect(result.run.activeSeconds == 2)
     #expect(result.run.intervals.allSatisfy { !$0.clockAmbiguous })
-    #expect(!result.events.contains { $0.kind == "wallClockChanged" })
-    let firstReceipt = try #require(result.events.first { $0.kind == "durableReceipt" })
+    #expect(!result.events.contains { $0.kind == .wallClockChanged })
+    let firstReceipt = try #require(result.events.first { $0.kind == .durableReceipt })
     #expect(firstReceipt.detail.contains("worstSeconds=0.0,"))
     #expect(firstReceipt.detail.contains("largestCheckpointSpacingSeconds=0.0."))
     #expect(finished.worstPersistenceDelay == 1)
@@ -141,19 +141,20 @@ struct Fixture {
     #expect(failed.largestCheckpointSpacing == saved.largestCheckpointSpacing)
     #expect(failed.lastCommit == saved.lastCommit)
     #expect(failed.gpsCount == 1 && failed.lastGPS?.id == oldGPS.id)
-    #expect(failed.storageError != nil)
+    // The new run never began, and the saved one is whole.
+    #expect(failed.issue == nil)
 
     try f.sql("DROP TRIGGER fail_new_run;")
     try await f.recorder.retry()
     let previous = try #require(await f.recorder.inspect())
     #expect(previous.run.id == saved.run?.id && previous.run.state == .saved)
     #expect(previous.locations.map(\.id) == [oldGPS.id])
-    #expect(!previous.events.contains { $0.kind == "wallClockChanged" })
+    #expect(!previous.events.contains { $0.kind == .wallClockChanged })
     try await f.recorder.start(heartRate: .gpsOnly)
     let started = await f.recorder.snapshot()
     #expect(started.run?.id != saved.run?.id && started.run?.state == .recording)
     #expect(started.worstPersistenceDelay == 0 && started.largestCheckpointSpacing == 0)
-    #expect(try await f.recorder.inspect()?.events.contains { $0.kind == "wallClockChanged" } == false)
+    #expect(try await f.recorder.inspect()?.events.contains { $0.kind == .wallClockChanged } == false)
 }
 @Test func duplicateFinishAndLateHeartRateKeepBoundary() async throws {
     let f = try Fixture(); try await f.recorder.start(heartRate: .source(f.source))
@@ -167,7 +168,7 @@ struct Fixture {
     #expect(result.run.endedAt == boundary)
     #expect(result.run.activeSeconds == 4)
     #expect(result.heartRates.count == 1)
-    #expect(result.events.contains { $0.kind == "lateArrival" })
+    #expect(result.events.contains { $0.kind == .lateArrival })
 }
 @Test func transactionFailureRollsBackSamplesStateAndCursorThenRetries() async throws {
     let f = try Fixture(); try await f.recorder.start(heartRate: .source(f.source))
@@ -184,7 +185,7 @@ struct Fixture {
     let saved = try #require(await f.recorder.inspect())
     #expect(saved.locations.count == 1 && saved.heartRates.count == 1 && saved.cursor == Data([7]))
     #expect(saved.run.activeSeconds == 2)
-    #expect(!saved.events.contains { $0.kind == "pause" })
+    #expect(!saved.events.contains { $0.kind == .pause })
 }
 @Test func savingFailureFreezesBoundaryThroughRetry() async throws {
     let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
@@ -250,7 +251,7 @@ actor GateDriver: CaptureDriver {
     try await f.recorder.ingest(locations: points, generation: f.generation())
     await #expect(throws: RecorderError.self) { try await f.recorder.ingest(locations: [f.gps()], cursor: Data([9]), generation: f.generation()) }
     #expect(await f.recorder.snapshot().pendingCount == 10_000)
-    #expect(await f.recorder.snapshot().captureStoppedForBacklog)
+    #expect(await f.recorder.snapshot().captureStop == .unsavedLimit)
     try await f.recorder.retry()
     #expect(try await f.recorder.inspect()?.locations.count == 10_000)
     #expect(try await f.recorder.inspect()?.cursor == nil)
@@ -292,6 +293,26 @@ actor StopGateDriver: CaptureDriver {
     #expect(result.run.endedAt == result.run.startedAt + 3)
 }
 
+/// A full iPhone can't mark the run as interrupted, so it can't be opened yet.
+@Test func aRunThatCouldNotBeOpenedIsFoundOnceThereIsSpace() async throws {
+    let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
+    f.clock.advance(8); try await f.recorder.checkpoint()
+    try f.sql("CREATE TRIGGER full BEFORE UPDATE ON runs BEGIN SELECT RAISE(ABORT,'full'); END;")
+    let reopened = Recorder(store: try SQLiteStore(url: f.url), clock: f.clock)
+    await #expect(throws: StoreError.self) { try await reopened.open() }
+    // Nothing waits to be saved, so nothing may say that it is tried again.
+    let failed = await reopened.snapshot()
+    #expect(failed.run == nil && failed.issue == nil && failed.gpsCount == 0)
+
+    // A new run can't take the place of the old one, even before anything has asked again.
+    try f.sql("DROP TRIGGER full;")
+    await #expect(throws: RecorderError.invalidState) { try await reopened.start(heartRate: .gpsOnly) }
+    let opened = await reopened.snapshot()
+    #expect(opened.run?.state == .interrupted && opened.run?.activeSeconds == 8)
+    let events = try #require(await reopened.inspect()).events
+    #expect(events.filter { $0.kind.rawValue == "interrupted" }.count == 1)
+}
+
 @Test func jsonExportPreservesFractionalObservationTimestamps() async throws {
     let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
     let observed = f.clock.now().utc + 0.123456
@@ -299,8 +320,7 @@ actor StopGateDriver: CaptureDriver {
     try await f.recorder.ingest(locations: [f.gps(observed)], generation: f.generation())
     try await f.recorder.finish()
     let inspection = try #require(await f.recorder.inspect())
-    let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .secondsSince1970
-    let decoded = try decoder.decode(RecordingInspection.self, from: inspection.json())
+    let decoded = try RecordingInspection(json: inspection.json())
     #expect(abs(decoded.locations[0].observedAt.timeIntervalSince(observed)) < 0.000001)
 }
 
@@ -365,8 +385,8 @@ actor StopGateDriver: CaptureDriver {
     #expect(recovered.run.state == .interrupted)
     #expect(recovered.run.endedAt == cutoff)
     #expect(recovered.run.activeSeconds == 0)
-    #expect(recovered.events.contains { $0.kind == "startFailed" })
-    #expect(await f.recorder.snapshot().storageError == nil)
+    #expect(recovered.events.contains { $0.kind == .startFailed })
+    #expect(await f.recorder.snapshot().issue == nil)
     try await f.recorder.finish()
     #expect(await f.recorder.snapshot().run?.state == .saved)
 }
@@ -424,7 +444,7 @@ final class RetainingDriver: CaptureDriver {
     f.clock.advance(3)
     await #expect(throws: (any Error).self) { try await f.recorder.finish() }
     #expect(await f.recorder.snapshot().run?.state == .saving)
-    #expect(await f.recorder.snapshot().storageError != nil)
+    #expect(await f.recorder.snapshot().issue != nil)
     let failed = try #require(await f.recorder.inspect())
     #expect(failed.locations.isEmpty && failed.heartRates.isEmpty && failed.cursor == nil)
     driver.injectDrainFailure = nil
@@ -457,5 +477,71 @@ final class RetainingDriver: CaptureDriver {
     try await f.recorder.finish()
     let result = try #require(await f.recorder.inspect())
     #expect(result.locations.map(\.id) == [gps.id])
-    #expect(!((await f.recorder.snapshot()).captureStoppedForBacklog))
+    #expect(await f.recorder.snapshot().captureStop == nil)
+}
+
+@Test func idleInterruptedRunKeepsItsRevision() async throws {
+    let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
+    f.clock.advance(2); try await f.recorder.checkpoint()
+    let reopened = Recorder(store: try SQLiteStore(url: f.url), clock: f.clock)
+    try await reopened.open()
+    let revision = try #require(await reopened.snapshot().run?.revision)
+    for _ in 0..<3 { f.clock.advance(2); try await reopened.checkpoint() }
+    #expect(try await reopened.inspect()?.run.revision == revision)
+
+    await reopened.recordEvent(kind: .battery, detail: "level=0.41")
+    try await reopened.checkpoint()
+    let written = try #require(await reopened.inspect())
+    #expect(written.run.revision == revision + 1 && written.events.last?.kind == .battery)
+}
+
+@Test func failedSaveAfterCaptureStoppedLeavesTheRunResumable() async throws {
+    let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
+    await f.recorder.captureStopped(.queueFull, generation: await f.generation())
+    guard case .captureStopped(.queueFull) = await f.recorder.snapshot().issue else { Issue.record("What stopped isn't saved yet."); return }
+    await #expect(throws: RecorderError.invalidState) { try await f.recorder.resume() }
+    try await f.recorder.pause()
+    #expect(await f.recorder.snapshot().issue == nil)
+
+    try await f.recorder.prepareReview()
+    try f.sql("CREATE TRIGGER fail_saved BEFORE UPDATE ON runs WHEN NEW.state='saved' BEGIN SELECT RAISE(ABORT,'save failure'); END;")
+    await #expect(throws: StoreError.self) { try await f.recorder.finish() }
+    #expect(await f.recorder.snapshot().issue == nil)
+    try f.sql("DROP TRIGGER fail_saved;")
+    try await f.recorder.resume()
+    let resumed = await f.recorder.snapshot()
+    #expect(resumed.run?.state == .recording && resumed.captureStop == nil)
+}
+
+@Test func unsavedReadingsBlockResuming() async throws {
+    let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
+    try await f.recorder.pause()
+    await f.recorder.captureStopped(.queueFull, generation: await f.generation())
+    await #expect(throws: RecorderError.unsaved) { try await f.recorder.resume() }
+    try await f.recorder.retry()
+    try await f.recorder.resume()
+    #expect(await f.recorder.snapshot().run?.state == .recording)
+}
+
+@Test func storeNamesWhatIsWrong() async throws {
+    func isMissing(_ error: any Error) -> Bool { if case StoreError.missing = error { true } else { false } }
+    func isDamaged(_ error: any Error) -> Bool { if case StoreError.damaged = error { true } else { false } }
+    let f = try Fixture(); try await f.recorder.start(heartRate: .gpsOnly)
+    await #expect { try await f.recorder.inspect(RunID()) } throws: { isMissing($0) }
+    try f.sql("UPDATE runs SET body=X'7B7D';")
+    await #expect { try await f.recorder.inspect() } throws: { isDamaged($0) }
+
+    let other = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data(repeating: 0x41, count: 8192).write(to: other)
+    #expect { try SQLiteStore(url: other) } throws: { isDamaged($0) }
+}
+
+@Test func eventKindsKeepTheirSavedNames() throws {
+    let clock = TestClock()
+    for kind in [RecordingEvent.Kind.wallClockChanged, .init(rawValue: "fromALaterVersion")] {
+        let data = try JSONEncoder().encode(RecordingEvent(at: clock.now(), kind: kind))
+        let saved = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(saved["kind"] as? String == kind.rawValue)
+        #expect(try JSONDecoder().decode(RecordingEvent.self, from: data).kind == kind)
+    }
 }

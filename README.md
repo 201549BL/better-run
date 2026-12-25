@@ -14,6 +14,13 @@ Rune is the default mobile build for Better Run. The iPhone app embeds Rune in i
 - **Review.** **History** shows each run's route, kilometre splits, pace, and heart rate. Runs that other apps saved to your account appear too. Open a run to export its track file, or to remove it from your private runs.
 - **Account.** Sign in with a Bluesky or other AT Protocol account. Your runs are stored in that account, not on a Better Run server.
 
+## What it doesn't do
+
+- It has no ads, social features, training plans or automatic analysis.
+- It never sends a run to an AI service by itself. I choose when to share one.
+- It never changes public records in the account, whichever app wrote them.
+- It never puts a run back in the account by itself, because I may have deleted it from another device.
+
 ## Status
 
 Better Run is in personal testing. A 33-minute indoor trial with the phone locked and offline kept its GPS and heart-rate data. AT Protocol sign-in and backup have only been tested against a local server so far. Outdoor route quality, belt reconnection, and battery use haven't been tested yet.
@@ -33,8 +40,9 @@ The phone does all the recording and works without a connection. Runs go straigh
 
 ## Learn more
 
-- [Product spec](docs/SPEC.md): what the app must do and why.
-- [Develop Better Run](docs/DEVELOPMENT.md): architecture, building, testing, and running a trial on a phone.
-- [Recording data and limits](docs/RECORDING.md): what each reading stores and the recorder's bounds.
-- [Sign-in README](sign-in/README.md): the Worker behind AT Protocol sign-in.
-- [Rune app setup](rune-app/README.md) for desktop development and mobile builds.
+- [Standards](docs/standards/README.md): how the code is written and what it must always get right. Read these first.
+- [iPhone app](ios/README.md): building, testing, and trying it on a phone.
+- [Rune and Android](rune-app/README.md): desktop development and mobile builds.
+- [Sign-in](sign-in/README.md): the Worker behind AT Protocol sign-in.
+
+`docs/` holds only the standards. The code and its tests say what the app does, and each part has its own README.

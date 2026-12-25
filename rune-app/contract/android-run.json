@@ -1,0 +1,28 @@
+{
+  "screen": "run",
+  "id": "00000000-0000-4000-8000-000000000003",
+  "title": "Outdoor run",
+  "date": "December 25, 2026 · 08:15",
+  "distance": "2.60 km",
+  "pace": "5:08 /km",
+  "time": { "label": "Moving time", "value": "0:13:20" },
+  "elapsedTime": "0:14:05",
+  "route": [
+    [{ "lat": 59.9139, "lon": 10.7522 }, { "lat": 59.9171, "lon": 10.7561 }, { "lat": 59.9204, "lon": 10.7533 }],
+    [{ "lat": 59.9212, "lon": 10.7498 }, { "lat": 59.9183, "lon": 10.7465 }]
+  ],
+  "heartRate": [
+    { "label": "Average", "value": "148 bpm" },
+    { "label": "Maximum", "value": "171 bpm" },
+    { "label": "Coverage", "value": "0:12:58" }
+  ],
+  "splits": [
+    { "label": "1 km", "value": "5:13 /km" },
+    { "label": "2 km", "value": "5:07 /km" },
+    { "label": "0.60 km", "value": "4:59 /km" }
+  ],
+  "notices": ["Heart rate has gaps. The average uses covered active time."],
+  "actions": [
+    { "command": "export", "label": "Share recording JSON", "enabled": true, "style": "secondary" }
+  ]
+}

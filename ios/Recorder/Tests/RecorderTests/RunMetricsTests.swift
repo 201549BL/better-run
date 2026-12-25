@@ -268,7 +268,7 @@ import Testing
 
     @Test func gpsErrorsAndReceiptEpochChangesBreakEdges() throws {
         let gps = [f.gps(0, metres: 0), f.gps(5, metres: 50), f.gps(10, metres: 100)]
-        let error = RunMetricsCalculator.calculate(f.inspection(duration: 10, gps: gps, events: [f.event(3, "gpsError")]))
+        let error = RunMetricsCalculator.calculate(f.inspection(duration: 10, gps: gps, events: [f.event(3, .gpsError)]))
         #expect(abs(try #require(error.summary.distanceMetres) - 50) < 0.000001)
         #expect(error.gpsCoveredActiveSeconds == 5)
         var input = f.inspection(duration: 10, gps: gps)
@@ -390,16 +390,16 @@ import Testing
         input.run.intervals[0].end = f.date(10)
         input.run.endedAt = f.date(10)
         input.run.state = .interrupted
-        input.events = [f.event(1000, "interrupted")]
+        input.events = [f.event(1000, .init(rawValue: "interrupted"))]
         let recovered = RunMetricsCalculator.calculate(input)
         #expect(recovered.summary.distanceMetres == open.summary.distanceMetres)
         #expect(recovered.summary.activeSeconds == 10 && recovered.summary.elapsedSeconds == 10)
     }
 
     @Test func savedEventDoesNotMoveFrozenElapsedBoundary() {
-        var input = f.inspection(duration: 10, events: [f.event(100, "saved")])
+        var input = f.inspection(duration: 10, events: [f.event(100, .init(rawValue: "saved"))])
         #expect(RunMetricsCalculator.calculate(input).summary.elapsedSeconds == 10)
-        input.events.append(f.event(5, "wallClockChanged"))
+        input.events.append(f.event(5, .wallClockChanged))
         #expect(RunMetricsCalculator.calculate(input).summary.elapsedSeconds == nil)
         input.events = []
         input.run.endedAt = f.date(-1)
@@ -408,7 +408,7 @@ import Testing
 
     @Test func bluetoothWeightsRepresentedSupportAndStopsAtInvalidPacketsAndDisconnects() throws {
         let hr = [f.packet(0, 100), f.packet(2, 140), f.packet(6, nil), f.packet(9, 200)]
-        let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 20, hr: hr, events: [f.event(12, "bluetoothUnavailable")]))
+        let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 20, hr: hr, events: [f.event(12, .bluetoothUnavailable)]))
         #expect(metrics.heartRate.coveredActiveSeconds == 9)
         #expect(abs(try #require(metrics.heartRate.averageBPM) - 1360.0 / 9) < 0.000001)
         #expect(metrics.heartRate.maximumBPM == 200 && metrics.heartRate.coverageFraction == 0.45)
@@ -441,7 +441,7 @@ import Testing
 
     @Test func aKnownEpochBoundaryStopsSupportEvenWithoutANewPacket() {
         var input = f.inspection(duration: 12, hr: [f.packet(0, 100), f.packet(4, 150, epoch: f.otherEpoch)])
-        input.events = [f.event(3, "interrupted", epoch: f.otherEpoch)]
+        input.events = [f.event(3, .init(rawValue: "interrupted"), epoch: f.otherEpoch)]
         input.run.checkpoint.epoch = f.otherEpoch
         let metrics = RunMetricsCalculator.calculate(input)
         #expect(metrics.heartRate.coveredActiveSeconds == 8)
@@ -474,7 +474,7 @@ import Testing
 
     @Test func receiptClockReversalAtUnavailableEventRemovesSupport() {
         let unavailable = RecordingEvent(at: TimeMark(utc: f.date(1.5), uptime: 103, epoch: f.epoch),
-            kind: "bluetoothUnavailable")
+            kind: .bluetoothUnavailable)
         var input = f.inspection(intervals: [f.interval(0, 10, seconds: 11.5)],
             hr: [f.packet(2, 100)], events: [unavailable])
         input.run.checkpoint.uptime = 111.5
@@ -499,7 +499,7 @@ import Testing
 
     @Test func receiptClockInflationAtUnavailableEventKeepsMonotonicSupportBound() {
         let unavailable = RecordingEvent(at: TimeMark(utc: f.date(3.5), uptime: 102.5, epoch: f.epoch),
-            kind: "bluetoothUnavailable")
+            kind: .bluetoothUnavailable)
         let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 10,
             hr: [f.packet(2, 100)], events: [unavailable]))
         #expect(metrics.heartRate.coveredActiveSeconds == 0.5)
@@ -552,9 +552,7 @@ import Testing
           "checkpoints": []
         }
         """#
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        let input = try decoder.decode(RecordingInspection.self, from: Data(captured.utf8))
+        let input = try RecordingInspection(json: Data(captured.utf8))
         let original = try input.json()
         var withoutDiagnostic = input
         withoutDiagnostic.events = []
@@ -586,7 +584,7 @@ import Testing
 
     @Test func packetsBeforeEarlierCutoffUTCStayUnknownUntilRecovery() {
         let unavailable = RecordingEvent(at: TimeMark(utc: f.date(3.5), uptime: 102, epoch: f.epoch),
-            kind: "bluetoothUnavailable")
+            kind: .bluetoothUnavailable)
         let invalid = HRObservation(id: "invalid-before-valid", packet: Data([0]),
             delivered: TimeMark(utc: f.date(2.5), uptime: 102.5, epoch: f.epoch), source: f.source)
         let hr = [invalid, f.packet(3, 100), f.packet(4, 150)]
@@ -603,7 +601,7 @@ import Testing
 
     @Test func competingBluetoothCutoffsUseReceiptOrderAndKeepLaterSupport() throws {
         let unavailable = RecordingEvent(at: TimeMark(utc: f.date(3.5), uptime: 102.5, epoch: f.epoch),
-            kind: "bluetoothUnavailable")
+            kind: .bluetoothUnavailable)
         let invalid = HRObservation(id: "invalid-after-unavailable", packet: Data([0]),
             delivered: TimeMark(utc: f.date(3), uptime: 103, epoch: f.epoch), source: f.source)
         let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 10,
@@ -792,7 +790,7 @@ private struct MetricsFixture {
         return HRObservation(id: id, sampleID: epoch, start: date(start), end: date(end), bpm: bpm,
                              delivered: mark(end), source: source)
     }
-    func event(_ seconds: Double, _ kind: String, epoch: UUID? = nil) -> RecordingEvent {
+    func event(_ seconds: Double, _ kind: RecordingEvent.Kind, epoch: UUID? = nil) -> RecordingEvent {
         RecordingEvent(at: mark(seconds, epoch: epoch), kind: kind)
     }
     func inspection(duration: Double, gps: [GPSObservation] = [], hr: [HRObservation] = [], events: [RecordingEvent] = []) -> RecordingInspection {
@@ -809,6 +807,6 @@ private struct MetricsFixture {
     func snapshot(_ run: RunRecord, seconds: Double) -> RecorderSnapshot {
         RecorderSnapshot(run: run, liveActiveSeconds: seconds, gpsCount: 0, hrCount: 0, lastGPS: nil, lastHR: nil,
                          pendingCount: 0, lastCommit: nil, lastPersistenceDelay: 0, worstPersistenceDelay: 0,
-                         largestCheckpointSpacing: 0, storageError: nil, captureStoppedForBacklog: false)
+                         largestCheckpointSpacing: 0, issue: nil, captureStop: nil)
     }
 }

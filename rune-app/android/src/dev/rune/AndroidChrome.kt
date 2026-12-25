@@ -14,6 +14,9 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -25,31 +28,18 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toolbar
+import com.betterrun.runepreview.screens.Cover
+import com.betterrun.runepreview.screens.Frame
+import com.betterrun.runepreview.screens.GpsState
+import com.betterrun.runepreview.screens.Tab
 import kotlin.math.min
 import kotlin.math.roundToInt
-
-internal enum class AndroidTab(val key: String, val title: String, val action: String) {
-    HISTORY("history", "History", "openHistory"),
-    RECORD("record", "Record", "openRecord"),
-    ACCOUNT("account", "Account", "openAccount"),
-}
-
-internal enum class RecordingLayout(val key: String) {
-    MAP("map"), DRAWER("drawer"), STATS("stats"),
-}
-
-internal data class AndroidPage(
-    val tab: AndroidTab,
-    val recordCanvas: Boolean,
-    val detailTitle: String?,
-    val detailIsReview: Boolean,
-)
 
 /** Android owns the system bars and app navigation. Rune fills the page below the toolbar. */
 internal class AndroidChrome(
     context: Context,
     private val runeView: RuneView,
-    onTabSelected: (AndroidTab) -> Unit,
+    onTabSelected: (Tab) -> Unit,
     onBack: () -> Unit,
     onFindGps: () -> Unit,
 ) : LinearLayout(context) {
@@ -71,7 +61,7 @@ internal class AndroidChrome(
         contentDescription = "Back to History"
         scaleType = ImageView.ScaleType.CENTER
         setPadding(0, 0, 0, 0)
-        setOnClickListener { onTabSelected(AndroidTab.HISTORY) }
+        setOnClickListener { onTabSelected(Tab.HISTORY) }
     }
     private val gpsStatus = object : TextView(context) {
         override fun getAccessibilityClassName(): CharSequence =
@@ -91,14 +81,15 @@ internal class AndroidChrome(
         orientation = HORIZONTAL
         setPaddingRelative(dp(12f), dp(4f), dp(12f), dp(4f))
     }
-    private val tabs = AndroidTab.entries.associateWith { tab ->
+    private val tabs = Tab.entries.associateWith { tab ->
         NavigationItem(context, tab).also { item ->
             item.setOnClickListener { onTabSelected(tab) }
             navigation.addView(item, LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
     }
-    private var page = AndroidPage(AndroidTab.RECORD, true, null, false)
-    private var layout = RecordingLayout.MAP
+    private var frame = Frame(Tab.RECORD, showsMap = true, openRun = null)
+    private var cover = Cover.MAP
+    private var alert: String? = null
     private var systemInsets: WindowInsets? = null
     private var statusInset = 0
     private var navigationInset = 0
@@ -106,8 +97,8 @@ internal class AndroidChrome(
     private var cutoutLeft = 0
     private var cutoutRight = 0
 
-    val showsRecordingCanvas get() = page.recordCanvas && page.detailTitle == null
-    val showsExpandedStats get() = showsRecordingCanvas && layout == RecordingLayout.STATS
+    val showsRecordingCanvas get() = frame.showsMap
+    val showsExpandedStats get() = showsRecordingCanvas && cover == Cover.STATS
     private val showsRecordFooter get() = showsRecordingCanvas && !showsExpandedStats
 
     init {
@@ -130,17 +121,17 @@ internal class AndroidChrome(
         showPage()
     }
 
-    fun setPage(value: AndroidPage) {
-        if (value == page) return
-        if (value.tab != page.tab || value.recordCanvas != page.recordCanvas) layout = RecordingLayout.MAP
-        page = value
+    fun setFrame(value: Frame) {
+        if (value == frame) return
+        frame = value
         showPage()
         requestApplyInsets()
     }
 
-    fun setRecordingLayout(value: RecordingLayout) {
-        if (layout == value) return
-        layout = value
+    /** Rune decides this, also when it closes its panels because another page is shown. */
+    fun setCover(value: Cover) {
+        if (cover == value) return
+        cover = value
         updateRecordingRegions()
     }
 
@@ -148,11 +139,12 @@ internal class AndroidChrome(
         mapRegion.addView(map, 0, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
-    fun setGpsStatus(ready: Boolean, needsSettings: Boolean) {
-        val title = when {
-            needsSettings -> "Precise GPS needed"
-            !ready -> "Waiting for GPS"
-            else -> ""
+    fun setGps(state: GpsState) {
+        val needsSettings = state == GpsState.NO_PERMISSION || state == GpsState.OFF
+        val title = when (state) {
+            GpsState.NO_PERMISSION, GpsState.OFF -> "Precise GPS needed"
+            GpsState.SEARCHING -> "Waiting for GPS"
+            GpsState.READY -> ""
         }
         if (gpsStatus.text.toString() == title) return
         gpsStatus.text = title
@@ -162,6 +154,12 @@ internal class AndroidChrome(
         updateMapControls()
     }
 
+    fun setRecordingAlert(message: String?) {
+        if (alert == message) return
+        alert = message
+        updateRecordingRegions()
+    }
+
     fun setDark(dark: Boolean) {
         if (isDark == dark) return
         isDark = dark
@@ -169,21 +167,21 @@ internal class AndroidChrome(
     }
 
     private fun showPage() {
-        val hasDetail = page.detailTitle != null
-        heading.visibility = if (!hasDetail && page.tab != AndroidTab.RECORD) VISIBLE else GONE
-        heading.text = page.tab.title
-        toolbar.visibility = if (hasDetail || (page.tab == AndroidTab.RECORD && !page.recordCanvas)) VISIBLE else GONE
-        toolbar.title = page.detailTitle ?: page.tab.title
-        toolbar.navigationContentDescription = if (page.detailIsReview) "Back to run" else "Back to History"
-        navigation.visibility = if (hasDetail || showsRecordingCanvas) GONE else VISIBLE
+        val run = frame.openRun
+        heading.visibility = if (run == null && frame.tab != Tab.RECORD) VISIBLE else GONE
+        heading.text = frame.tab.title
+        toolbar.visibility = if (run != null || (frame.tab == Tab.RECORD && !frame.showsMap)) VISIBLE else GONE
+        toolbar.title = run?.title ?: frame.tab.title
+        toolbar.navigationContentDescription = run?.backLabel
+        navigation.visibility = if (run != null || frame.showsMap) GONE else VISIBLE
         updateColors()
         systemInsets?.let(::applySystemInsets)
         updateRecordingRegions()
     }
 
     private fun updateColors() {
-        val grouped = page.tab == AndroidTab.ACCOUNT && page.detailTitle == null
-        val recovery = page.tab == AndroidTab.RECORD && !page.recordCanvas && page.detailTitle == null
+        val grouped = frame.tab == Tab.ACCOUNT && frame.openRun == null
+        val recovery = frame.tab == Tab.RECORD && !frame.showsMap && frame.openRun == null
         val backdrop = when {
             recovery && isDark -> Color.BLACK
             recovery -> Color.rgb(249, 249, 250)
@@ -198,9 +196,9 @@ internal class AndroidChrome(
         setBackgroundColor(backdrop)
         heading.setTextColor(label)
         toolbar.setTitleTextColor(label)
-        toolbar.navigationIcon = if (page.detailTitle != null) NavigationGlyph(Glyph.BACK, label, dp(24f)) else null
+        toolbar.navigationIcon = if (frame.openRun != null) NavigationGlyph(Glyph.BACK, label, dp(24f)) else null
         navigation.setBackgroundColor(if (isDark) Color.rgb(31, 29, 33) else Color.rgb(247, 244, 248))
-        tabs.forEach { (tab, item) -> item.style(tab == page.tab, accent, inactive, activeSurface) }
+        tabs.forEach { (tab, item) -> item.style(tab == frame.tab, accent, inactive, activeSurface) }
         updateMapControls()
     }
 
@@ -239,7 +237,7 @@ internal class AndroidChrome(
         val viewport = content.height
         val safeHeight = (viewport - statusInset - navigationInset).coerceAtLeast(0)
         val drawer = dp(124f) + min(dp(410f), (safeHeight * 0.49f).roundToInt())
-        val preferred = navigationInset + if (layout == RecordingLayout.DRAWER) drawer else dp(244f)
+        val preferred = navigationInset + if (cover == Cover.DRAWER) drawer else dp(244f) + alertHeight()
         val footer = if (viewport == 0) preferred else min(preferred, (viewport - statusInset - dp(62f)).coerceAtLeast(0))
         val runeHeight = if (showsRecordFooter) footer else LayoutParams.MATCH_PARENT
         (runeView.layoutParams as FrameLayout.LayoutParams).let { params ->
@@ -277,6 +275,17 @@ internal class AndroidChrome(
         if (content.width > 0) gpsStatus.maxWidth = (content.width - cutoutLeft - cutoutRight - dp(132f)).coerceAtLeast(dp(72f))
     }
 
+    /** The room that Rune needs to draw the alert above the recording controls. */
+    private fun alertHeight(): Int {
+        val message = alert ?: return 0
+        val width = content.width - cutoutLeft - cutoutRight - dp(32f)
+        if (width <= 0) return 0
+        val paint = TextPaint().apply {
+            textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, resources.displayMetrics)
+        }
+        return StaticLayout.Builder.obtain(message, 0, message.length, paint, width).build().height + dp(14f)
+    }
+
     private fun updateMapControls() {
         val background = if (isDark) Color.rgb(28, 28, 30) else Color.rgb(248, 249, 246)
         val ink = if (isDark) Color.WHITE else Color.rgb(22, 27, 25)
@@ -297,7 +306,7 @@ internal class AndroidChrome(
 
     private fun dp(value: Float) = (value * resources.displayMetrics.density).roundToInt()
 
-    private inner class NavigationItem(context: Context, private val tab: AndroidTab) : LinearLayout(context) {
+    private inner class NavigationItem(context: Context, private val tab: Tab) : LinearLayout(context) {
         private val icon = ImageView(context)
         private val indicator = FrameLayout(context)
         private val label = TextView(context).apply {
@@ -339,9 +348,9 @@ internal class AndroidChrome(
             label.setTextColor(ink)
             label.typeface = Typeface.create("sans-serif", if (selected) Typeface.BOLD else Typeface.NORMAL)
             icon.setImageDrawable(NavigationGlyph(when (tab) {
-                AndroidTab.HISTORY -> Glyph.HISTORY
-                AndroidTab.RECORD -> Glyph.RECORD
-                AndroidTab.ACCOUNT -> Glyph.ACCOUNT
+                Tab.HISTORY -> Glyph.HISTORY
+                Tab.RECORD -> Glyph.RECORD
+                Tab.ACCOUNT -> Glyph.ACCOUNT
             }, ink, dp(24f)))
         }
 

@@ -10,12 +10,25 @@ actor FakeHost: AtprotoTransport {
     static let issuer = "https://auth.host.test"
 
     var claimedHandle = "runner.host.test"
+    var dnsStatus = 200
+    var siteStatus = 404
+    /// Whether the account's own document names a server for it.
+    var hostsAccounts = true
     var subject = FakeHost.did
     var tokenError: String?
     var assertionStatus = 200
     var expiresIn = 3600
     /// Performs the call, then loses its reply.
     var loseReply: String?
+    /// No request reaches the PDS.
+    var isDown = false
+    /// Refuses calls to a method with this status.
+    var refusals: [String: Int] = [:]
+    /// Keeps calls to this method waiting until `release`. A cancelled caller gives up at once,
+    /// but the host still does the work, as a real one can.
+    var held: String?
+    private(set) var isHolding = false
+    private var holds: [CheckedContinuation<Void, Never>] = []
     var corruptUploads = false
     var hasSpaces = true
     private(set) var refreshes = 0
@@ -40,14 +53,33 @@ actor FakeHost: AtprotoTransport {
         if isPublic { publicFiles[cid] = data } else { files[cid] = data }
         return .object(["$type": .string("blob"), "ref": .object(["$link": .string(cid)]), "mimeType": .string(type), "size": .integer(data.count)])
     }
+    func release() {
+        held = nil
+        isHolding = false
+        for hold in holds { hold.resume() }
+        holds = []
+    }
+    private func hold() async { await withCheckedContinuation { holds.append($0); isHolding = true } }
     func expireAccessToken() { accessToken = "replaced-by-host" }
     func loseSpaces() { spaces = []; records = [:]; files = [:] }
     func overwrite(_ collection: String, _ key: String, _ value: JSONValue) { records["\(collection)/\(key)"] = value }
 
     func send(_ request: URLRequest, upload: URL?, maximumBytes: Int) async throws -> AtprotoResponse {
         await Task.yield()
+        guard let held, request.url!.path().hasSuffix(held) else { return try await answer(request, upload: upload) }
+        let (replies, reply) = AsyncThrowingStream<AtprotoResponse, any Error>.makeStream()
+        Task {
+            await hold()
+            do { reply.yield(try await answer(request, upload: upload)) } catch { reply.finish(throwing: error) }
+        }
+        for try await response in replies { return response }
+        throw CancellationError()
+    }
+
+    private func answer(_ request: URLRequest, upload: URL?) async throws -> AtprotoResponse {
         let url = request.url!
         let path = url.path()
+        if isDown, url.host() == "pds.host.test" { throw AtprotoError.unavailable }
         let response: AtprotoResponse
         switch (url.host()!, path) {
         case ("better-run.test", "/oauth-client-metadata.json"):
@@ -57,12 +89,13 @@ actor FakeHost: AtprotoTransport {
             response = assertionStatus == 200
                 ? json(["client_id": .string("https://better-run.test/oauth-client-metadata.json"), "client_assertion": .string("signed")])
                 : AtprotoResponse(status: assertionStatus)
+        case ("runner.host.test", "/.well-known/atproto-did"): response = AtprotoResponse(status: siteStatus)
         case ("cloudflare-dns.com", _):
-            response = json(["Answer": .array([.object(["type": .integer(16), "data": .string("\"did=\(Self.did)\"")])])])
+            response = dnsStatus != 200 ? AtprotoResponse(status: dnsStatus) : json(["Answer": .array([.object(["type": .integer(16), "data": .string("\"did=\(Self.did)\"")])])])
         case ("plc.directory", _):
-            response = json(["id": .string(Self.did), "alsoKnownAs": .array([.string("at://\(claimedHandle)")]), "service": .array([.object([
+            response = json(["id": .string(Self.did), "alsoKnownAs": .array([.string("at://\(claimedHandle)")]), "service": .array(hostsAccounts ? [.object([
                 "id": .string("#atproto_pds"), "type": .string("AtprotoPersonalDataServer"), "serviceEndpoint": .string("https://pds.host.test"),
-            ])])])
+            ])] : [])])
         case ("pds.host.test", "/.well-known/oauth-protected-resource"):
             response = json(["authorization_servers": .array([.string(Self.issuer)])])
         case ("auth.host.test", "/.well-known/oauth-authorization-server"):
@@ -160,6 +193,7 @@ actor FakeHost: AtprotoTransport {
             return AtprotoResponse(status: 401, headers: ["WWW-Authenticate": "DPoP error=\"use_dpop_nonce\"", "DPoP-Nonce": "pds-nonce"])
         }
         calls.append(method)
+        if let status = refusals[method] { return failure("Refused", status: status) }
         guard hasSpaces else { return failure("MethodNotImplemented", status: 501) }
         if let upload {
             var data = try Data(contentsOf: upload)

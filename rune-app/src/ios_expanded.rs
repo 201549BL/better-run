@@ -2,15 +2,15 @@ use rune::tok::Family;
 use rune::{Align, Color, El, Shape, TextStyle, canvas_with, col, color::hex, row, text};
 
 use super::ios_metrics;
-use super::model::ExpandedSplit;
+use super::model::Split;
 
 const FAMILY: Family = Family::Named("System Font");
 
-pub(super) fn splits(rows: &[ExpandedSplit], width: f32, text_scale: f32) -> El {
+pub(super) fn splits(rows: &[Split], width: f32, text_scale: f32) -> El {
     ios_metrics::instrument().child(card(rows, width, text_scale))
 }
 
-fn card(splits: &[ExpandedSplit], width: f32, text_scale: f32) -> El {
+fn card(splits: &[Split], width: f32, text_scale: f32) -> El {
     let secondary = hex("#939798").expect("valid secondary split panel color");
     let content = if splits.is_empty() {
         label_text(
@@ -50,7 +50,7 @@ fn card(splits: &[ExpandedSplit], width: f32, text_scale: f32) -> El {
         .child(content)
 }
 
-fn split_item(split: &ExpandedSplit, width: f32, text_scale: f32, secondary: Color) -> El {
+fn split_item(split: &Split, width: f32, text_scale: f32, secondary: Color) -> El {
     let progress = split.progress.clamp(0.0, 1.0);
     let tint = if split.partial {
         hex("#ff8cb8").expect("valid dark-mode accent")

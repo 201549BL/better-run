@@ -89,14 +89,14 @@ struct HeartRateLinkReplay {
         clock.advance(2); try await recorder.pause()
         let pausedGeneration = await recorder.snapshot().run!.generation
         precondition(pausedGeneration == recording.intent.generation && link.currentContext == recording, "Pause must keep native capture and generation.")
-        link.receive(.unavailable("Replay disconnect", reconnect: true), context: recording)
+        link.receive(.unavailable(.notConnected(cause: "Replay disconnect")), context: recording)
         precondition(link.snapshot.latest == nil && link.currentContext == nil, "Disconnect must clear BPM and fence the old attempt.")
         link.receive(.packet(packet(recording, id: "after-disconnect")), context: recording)
         let reconnect = try await reconnectedContext()
         precondition(reconnect.id != recording.id && reconnect.intent == recording.intent, "Reconnect must use a new attempt for the same peer and generation.")
         link.receive(.phase(.listening), context: reconnect)
         link.receive(.packet(packet(reconnect, id: "paused-packet")), context: reconnect)
-        link.receive(.unavailable("Replay radio off", reconnect: false), context: reconnect)
+        link.receive(.unavailable(.bluetoothOff), context: reconnect)
         precondition(link.snapshot.latest == nil, "Radio loss must clear live BPM.")
         link.receive(.packet(packet(reconnect, id: "radio-off-packet")), context: reconnect)
         link.receive(.restart, context: reconnect)
@@ -121,7 +121,7 @@ struct HeartRateLinkReplay {
 
         link.setIntent(.record(source, generation: UUID()))
         let pending = link.currentContext!
-        link.receive(.unavailable("Reconnect pending", reconnect: true), context: pending)
+        link.receive(.unavailable(.notConnected(cause: "Reconnect pending")), context: pending)
         link.setIntent(.off)
         try await Task.sleep(for: .seconds(3))
         precondition(link.currentContext == nil && link.intent == .off, "Stopping must cancel pending reconnects.")
@@ -142,7 +142,7 @@ struct HeartRateLinkReplay {
         let recoveredContext = recoveryDriver.link.currentContext!
         precondition(recoveredContext.intent.source == source && recoveredContext.intent.generation != interruptedContext.intent.generation, "Explicit resume must preserve the peer and create a new generation.")
         recoveryDriver.link.receive(.packet(packet(interruptedContext, id: "previous-process")), context: interruptedContext)
-        recoveryDriver.link.receive(.unavailable("Belt absent during recovery", reconnect: false), context: recoveredContext)
+        recoveryDriver.link.receive(.unavailable(.notReady), context: recoveredContext)
         clock.advance(1)
         let gps = GPSObservation(id: "gps-without-belt", observedAt: clock.now().utc, delivered: clock.now(), latitude: 59, longitude: 10, horizontalAccuracy: 5)
         try await recovery.ingest(locations: [gps], generation: recoveredContext.intent.generation!)

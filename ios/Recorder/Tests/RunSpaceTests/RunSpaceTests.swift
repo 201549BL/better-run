@@ -40,8 +40,20 @@ private func prepared(_ inspection: RecordingInspection, key: String = RecordKey
     try await space.save(run)
     #expect(try await space.list().runs == [.init(key: run.key, activity: run.activity)])
     #expect(try await space.file(for: .init(key: run.key, activity: run.activity))?.data == RunDocument(inspection).file)
-    try await space.delete(run.key)
+    try await space.delete(run.key, for: FakeHost.did)
     #expect(await host.records.isEmpty)
+}
+
+/// The fixture is 94 steps of 15 metres at 3 m/s, with a minute's stop and half a minute's pause. Android tests the same numbers.
+@Test func aFinishedRunCountsTheTimeSpentMoving() throws {
+    let activity = try RunDocument(recording("splits")).activity
+    #expect(activity.elapsedTime == 560 && activity.movingTime == 470)
+    #expect(activity.distance.flatMap(Double.init).map { abs($0 - 1_410) < 0.1 } == true)
+    let laps = try #require(activity.laps)
+    #expect(laps.map(\.movingTimeMs) == [333_333, 136_667])
+    #expect(laps.map(\.avgHeartRate) == [136, nil])
+    // 100 seconds at 120 and 65 at 160. Averaging the readings themselves would give 150.
+    #expect(activity.metrics?.avgHeartRate == 136 && activity.metrics?.maxHeartRate == 160)
 }
 
 @Test func preparingLeavesAnExistingRingAlone() async throws {
@@ -123,7 +135,8 @@ func aRetryAfterALostReplyLeavesOneRun(_ method: String) async throws {
 @Test(arguments: ["bluetooth-r10", "bluetooth-r11"])
 func lapsFollowEachOtherAndAddUp(_ name: String) throws {
     let inspection = try recording(name), run = try prepared(inspection).activity
-    guard let laps = run.laps else { return }
+    let laps = try #require(run.laps)
+    #expect(!laps.isEmpty)
     #expect(laps.first?.startOffsetMs == 0)
     for (lap, next) in zip(laps, laps.dropFirst()) { #expect(lap.startOffsetMs! + lap.elapsedTimeMs == next.startOffsetMs) }
     #expect(laps.allSatisfy { ($0.movingTimeMs ?? 0) <= $0.elapsedTimeMs })
@@ -211,7 +224,7 @@ private func saveEarly(_ inspection: RecordingInspection, on host: FakeHost, tit
     let run = try #require(try await space.list().runs.first)
     #expect(run.hasTrack)
     #expect(try await space.file(for: run)?.data == RunDocument(inspection).file)
-    try await space.delete(key)
+    try await space.delete(key, for: FakeHost.did)
     #expect(await host.records.isEmpty)
 }
 

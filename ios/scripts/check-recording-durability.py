@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -138,7 +139,7 @@ class Checks:
             path = source / RECORDER
             contents = path.read_text()
             if mutation == "omit-drain":
-                old = "        do { try await driver.drain(generation: generation) }\n        catch { self.error = error.localizedDescription; throw error }\n"
+                old = "        do { try await driver.drain(generation: generation) }\n        catch { issue = .notCollected(error); throw error }\n"
                 if contents.count(old) != 1:
                     raise CheckError("The omit-drain mutation no longer matches Recorder.finish")
                 contents = contents.replace(old, "")
@@ -201,15 +202,23 @@ def main():
         checks.model("model-baseline")
         checks.model("reach-nonempty-save", expected="NoNonemptySave")
         checks.model("reach-retried-save", expected="NoRetriedNonemptySave")
-        checks.swift_check("swift-baseline")
         if args.self_test:
             checks.model("model-omit-drain", expected="SavedMeansDurable", replacements={"SkipDrain = FALSE": "SkipDrain = TRUE"})
             checks.model("model-premature-publish", expected="SavedMeansDurable", replacements={"PublishBeforeCommit = FALSE": "PublishBeforeCommit = TRUE"})
-            checks.swift_check("swift-omit-drain", mutation="omit-drain", test_filter="SaveDurabilitySchedules/queuedEvidenceBeforeFinish",
-                               expected_marker="SAVE_DURABILITY_EVIDENCE")
-            checks.swift_check("swift-premature-publish", mutation="publish-before-commit", test_filter="SaveDurabilitySchedules/savedStateRequiresCommit",
-                               expected_marker="SAVE_DURABILITY_STATE")
+            # Each variant has its own source copy, build and caches, so they can run side by side.
+            with ThreadPoolExecutor() as pool:
+                variants = [
+                    pool.submit(checks.swift_check, "swift-baseline"),
+                    pool.submit(checks.swift_check, "swift-omit-drain", mutation="omit-drain",
+                                test_filter="SaveDurabilitySchedules/queuedEvidenceBeforeFinish", expected_marker="SAVE_DURABILITY_EVIDENCE"),
+                    pool.submit(checks.swift_check, "swift-premature-publish", mutation="publish-before-commit",
+                                test_filter="SaveDurabilitySchedules/savedStateRequiresCommit", expected_marker="SAVE_DURABILITY_STATE"),
+                ]
+            for variant in variants:
+                variant.result()
             checks.swift_check("swift-restored")
+        else:
+            checks.swift_check("swift-baseline")
         statuses = {result["status"] for result in checks.results}
         if statuses & {"MODEL_COUNTEREXAMPLE", "SWIFT_COUNTEREXAMPLE"}:
             summary["status"], code = "COUNTEREXAMPLE", 1

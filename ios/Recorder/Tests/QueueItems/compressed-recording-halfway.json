@@ -1,0 +1,41 @@
+{
+  "account" : "did:plc:abcdefghijklmnopqrstuvwx",
+  "generation" : "40A9307C-22C0-44F2-A59A-729FDFD2BDE6",
+  "id" : {
+    "value" : "275BF9D4-0152-4377-8B8D-8A95CF0323C4"
+  },
+  "isDone" : false,
+  "key" : "3ke6kg4666kif",
+  "revision" : 4,
+  "startedAt" : 721692800.25,
+  "upload" : {
+    "activity" : {
+      "$type" : "space.for-my.activity",
+      "createdAt" : "2026-12-25T09:09:20.183Z",
+      "createdWith" : {
+        "clientId" : "client"
+      },
+      "device" : {
+        "manufacturer" : "Apple",
+        "model" : "iPhone"
+      },
+      "elapsedTime" : 20,
+      "movingTime" : 20,
+      "sources" : [
+        {
+          "originalFileSha256" : "3f64713425911ac98d0d17ab499b98c7d08dbb1134455e57fac28e9107da1022",
+          "service" : "better_run"
+        }
+      ],
+      "sport" : "run",
+      "startedAt" : "2023-11-14T22:13:20.250Z",
+      "startedAtPrecision" : "exact",
+      "utcOffsetMinutes" : 60
+    },
+    "fileCID" : "bafkreigwgng2kw5hojndx3rev2rbccweosmzolxaerpcb3id6ytmf6sp6u",
+    "key" : "3ke6kg4666kif",
+    "recordingBytes" : 3813,
+    "recordingFormat" : 2,
+    "recordingSHA256" : "3f64713425911ac98d0d17ab499b98c7d08dbb1134455e57fac28e9107da1022"
+  }
+}

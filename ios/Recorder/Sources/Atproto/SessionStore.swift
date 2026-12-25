@@ -24,16 +24,16 @@ public struct KeychainSessionStore: AtprotoSessionStore {
         switch SecItemCopyMatching(request as CFDictionary, &result) {
         case errSecItemNotFound: return nil
         case errSecSuccess:
-            guard let data = result as? Data else { throw AtprotoError.storage }
+            guard let data = result as? Data else { throw AtprotoError.keychain }
             return data
-        default: throw AtprotoError.storage
+        default: throw AtprotoError.keychain
         }
     }
 
     public func write(_ data: Data?) throws {
         guard let data else {
             let status = SecItemDelete(query as CFDictionary)
-            guard status == errSecSuccess || status == errSecItemNotFound else { throw AtprotoError.storage }
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw AtprotoError.keychain }
             return
         }
         let value: [String: Any] = [kSecValueData as String: data,
@@ -42,6 +42,6 @@ public struct KeychainSessionStore: AtprotoSessionStore {
         if status == errSecItemNotFound {
             status = SecItemAdd(query.merging(value) { _, new in new } as CFDictionary, nil)
         }
-        guard status == errSecSuccess else { throw AtprotoError.storage }
+        guard status == errSecSuccess else { throw AtprotoError.keychain }
     }
 }

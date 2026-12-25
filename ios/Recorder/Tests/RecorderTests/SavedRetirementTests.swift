@@ -33,8 +33,8 @@ import SQLiteRecordingStore
     try await fixture.recorder.finish()
     let sealed = try #require(await fixture.recorder.inspect()?.run)
 
-    await fixture.recorder.recordEvent(kind: "battery", detail: "level=0.41")
-    await fixture.recorder.recordEvent(kind: "healthKitFinalized", detail: "workout", generation: generation)
+    await fixture.recorder.recordEvent(kind: .battery, detail: "level=0.41")
+    await fixture.recorder.recordEvent(kind: .healthKitFinalized, detail: "workout", generation: generation)
     try await fixture.recorder.checkpoint()
 
     #expect(try await fixture.recorder.inspect(sealed.id).run.revision == sealed.revision)
@@ -47,9 +47,9 @@ import SQLiteRecordingStore
     try await fixture.recorder.prepareReview()
     try await fixture.recorder.discard()
 
-    await fixture.recorder.recordEvent(kind: "battery", detail: "level=0.41")
+    await fixture.recorder.recordEvent(kind: .battery, detail: "level=0.41")
     try await fixture.recorder.start(heartRate: .gpsOnly)
 
     let next = try #require(await fixture.recorder.inspect())
-    #expect(!next.events.contains { $0.kind == "battery" })
+    #expect(!next.events.contains { $0.kind == .battery })
 }
