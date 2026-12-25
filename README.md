@@ -4,7 +4,7 @@ Better Run is my personal replacement for Strava. I only need two things from a 
 
 The iPhone app records each run with the phone's GPS and a Bluetooth heart-rate belt. It saves every reading on the phone as it comes in, so a locked screen, lost signal, dropped belt, or crash doesn't lose what has been recorded. Finished runs back up to a private space in my own AT Protocol account, each as one record in a [shared format](https://www.for-my.space/docs/lexicon) with a `.fit` file attached. Any app I allow can read them, and I can export any run and give it to an agent.
 
-Rune is the default mobile build for Better Run. The iPhone app embeds Rune in its SwiftUI interface. The Android app uses Rune views with Android navigation and supports local recording, recovery, history, and JSON export.
+The iPhone app is SwiftUI, with two small parts drawn by Rune. The Android app uses Rune views with Android navigation and supports local recording, recovery, history, and JSON export. Both are moving to native screens, so new ones are built in Swift and Kotlin.
 
 ## What it does on iPhone
 
@@ -23,7 +23,9 @@ Rune is the default mobile build for Better Run. The iPhone app embeds Rune in i
 
 ## Status
 
-Better Run is in personal testing. A 33-minute indoor trial with the phone locked and offline kept its GPS and heart-rate data. AT Protocol sign-in and backup have only been tested against a local server so far. Outdoor route quality, belt reconnection, and battery use haven't been tested yet.
+Better Run is in personal testing. A 33-minute indoor trial with the phone locked and offline kept its GPS and heart-rate data. An earlier build signed in and saved one run with a real account. Backup in the current `.fit` format has only been tested against a stand-in server. Outdoor route quality, belt reconnection, and battery use haven't been tested yet.
+
+Before the app is given to anyone else, check whether the licence of Garmin's FIT SDK allows it.
 
 ## How it works
 

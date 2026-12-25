@@ -2,6 +2,8 @@
 
 Rune draws the Android app's pages, and two parts of the iPhone's recording screen. The desktop preview shows the Android pages with the samples in `contract/`.
 
+Both apps are moving to native screens. Build new ones in Swift or Kotlin, not here.
+
 A host sends one JSON message for the screen it wants, and Rune sends back what the runner pressed. [`src/model.rs`](src/model.rs) defines both. A missing or unknown field is an error. The samples in `contract/` are checked by the Rust, Swift and Kotlin tests, so a message can't change on one side only.
 
 ## Desktop development
