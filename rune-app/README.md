@@ -61,8 +61,8 @@ The script builds `target/android/better-run-rune-arm64-v8a.apk` with a local de
 
 Most of the rules don't need Android. They are plain Kotlin in three folders in `android/src/com/betterrun/runepreview/`:
 
-- `recorder/`: keeping readings safe, and distance and splits during a run.
-- `screens/`: the messages to and from Rune, and which screen shows.
+- `recorder/`: the run and its readings, how they are stored, keeping them safe, and every number worked out from them.
+- `screens/`: the messages to and from Rune, which screen shows, and what it says when something fails.
 - `json/`: reading and writing JSON.
 
 Their tests run on your computer with the Kotlin compiler and JDK above:
@@ -70,6 +70,8 @@ Their tests run on your computer with the Kotlin compiler and JDK above:
 ```sh
 ./scripts/test-kotlin.sh
 ```
+
+They read the iPhone's recordings in `ios/Recorder/Tests/Fixtures/` and expect the numbers in its `index.json`, so a finished run shows the same on both phones. `contract/android-export.json` is a run that the Android app exported, and the tests on both sides expect the same numbers from it. `android/test/stored-bodies.txt` has rows from an earlier build's database. They must stay readable, so add to that file and don't change it.
 
 The default Vulkan driver crashed during renderer startup on the API 36 emulator used for this preview. Launching that emulator with `-gpu swiftshader -feature -Vulkan` let Rune use OpenGL ES.
 

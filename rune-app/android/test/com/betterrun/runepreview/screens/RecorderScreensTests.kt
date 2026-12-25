@@ -1,7 +1,8 @@
 package com.betterrun.runepreview.screens
 
 import com.betterrun.runepreview.Test
-import com.betterrun.runepreview.recorder.Fix
+import com.betterrun.runepreview.recorder.GpsFix
+import com.betterrun.runepreview.recorder.Mark
 import com.betterrun.runepreview.recorder.RunProgress
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -12,6 +13,8 @@ internal class RecorderScreensTests {
 
     private fun running(paused: Boolean = false, seconds: Double = 800.0, progress: RunProgress? = Samples.progress(), belt: BeltState = Samples.noBelt, canRetrySave: Boolean = false) =
         runningScreen(paused, seconds, progress, GpsState.READY, accuracyMetres = 5, belt, canRetrySave, alert = null, notices = emptyList())
+
+    private fun fix(seconds: Double, latitude: Double) = GpsFix("gps:$seconds", Mark(seconds, seconds, "a"), seconds, latitude, 0.0, 5.0)
 
     private fun Button.summary() = Triple(command, label, style)
 
@@ -69,16 +72,16 @@ internal class RecorderScreensTests {
         val unknown = running(progress = null)
         assertEquals(listOf(null, null, null), listOf(unknown.distance, unknown.pace, unknown.splitPace))
         assertEquals(emptyList(), unknown.splits)
-        val oneFix = RunProgress { _, _ -> 0.0 }.apply { add(Fix(0.0, 0.0, 5.0, 0.0), 0.0) }
+        val oneFix = RunProgress().apply { add(fix(0.0, 0.0), 0.0) }
         assertNull(running(progress = oneFix).distance)
         assertEquals("0.00", ready().distance)
         assertNull(ready().pace)
     }
 
     @Test fun `a short distance has no pace yet`() {
-        val short = RunProgress { from, to -> to.latitude - from.latitude }.apply {
-            add(Fix(0.0, 0.0, 5.0, 0.0), 0.0)
-            add(Fix(50.0, 0.0, 5.0, 10.0), 10.0)
+        val short = RunProgress().apply {
+            add(fix(0.0, 0.0), 0.0)
+            add(fix(10.0, 0.00045), 10.0)
         }
         val screen = running(seconds = 10.0, progress = short)
         assertEquals("0.05", screen.distance)

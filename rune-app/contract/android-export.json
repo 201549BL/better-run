@@ -1,0 +1,595 @@
+{
+  "run": {
+    "id": {
+      "value": "d2ab7319-033d-4a72-80fe-e06cc4766fb6"
+    },
+    "generation": "8d5af621-ac70-4615-b4f7-66b5ac64bad3",
+    "state": "saved",
+    "startedAt": 1.798201149911E9,
+    "endedAt": 1.798201172457E9,
+    "localOffsetSeconds": 3600,
+    "appVersion": "rune-android-preview",
+    "formatVersion": 2,
+    "heartRate": {
+      "gpsOnly": {}
+    },
+    "activeSeconds": 18.87438546699991,
+    "intervals": [
+      {
+        "start": 1.798201149911E9,
+        "end": 1.798201160863E9,
+        "seconds": 10.95222562999993,
+        "clockAmbiguous": false
+      },
+      {
+        "start": 1.798201164535E9,
+        "end": 1.798201172457E9,
+        "seconds": 7.922159836999981,
+        "clockAmbiguous": false
+      }
+    ],
+    "checkpoint": {
+      "utc": 1.798201172457E9,
+      "uptime": 1661.9992895,
+      "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+    },
+    "revision": 33
+  },
+  "locations": [
+    {
+      "id": "gps:1640113041864",
+      "delivered": {
+        "utc": 1.798201150573E9,
+        "uptime": 1640.115214989,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201150571E9,
+      "latitude": 59.91043166666667,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1641115695031",
+      "delivered": {
+        "utc": 1.798201151577E9,
+        "uptime": 1641.119284156,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201151573E9,
+      "latitude": 59.910466666666665,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1642116581407",
+      "delivered": {
+        "utc": 1.798201152576E9,
+        "uptime": 1642.118127532,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201152574E9,
+      "latitude": 59.91050333333333,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1643117109741",
+      "delivered": {
+        "utc": 1.798201153576E9,
+        "uptime": 1643.118538532,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201153575E9,
+      "latitude": 59.910538333333335,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1644122917533",
+      "delivered": {
+        "utc": 1.798201154583E9,
+        "uptime": 1644.125180533,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201154581E9,
+      "latitude": 59.910575,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1645124567200",
+      "delivered": {
+        "utc": 1.798201155583E9,
+        "uptime": 1645.125815992,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201155582E9,
+      "latitude": 59.91061166666667,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1646129391575",
+      "delivered": {
+        "utc": 1.798201156589E9,
+        "uptime": 1646.13100495,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201156587E9,
+      "latitude": 59.910646666666665,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1647132273993",
+      "delivered": {
+        "utc": 1.798201157591E9,
+        "uptime": 1647.133644659,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.79820115759E9,
+      "latitude": 59.910646666666665,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1648137634743",
+      "delivered": {
+        "utc": 1.798201158608E9,
+        "uptime": 1648.150640243,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201158595E9,
+      "latitude": 59.91068333333333,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1649141946244",
+      "delivered": {
+        "utc": 1.798201159601E9,
+        "uptime": 1649.143674369,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.7982011596E9,
+      "latitude": 59.910718333333335,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1650142978577",
+      "delivered": {
+        "utc": 1.798201160604E9,
+        "uptime": 1650.146271619,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201160601E9,
+      "latitude": 59.910755,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1651148544244",
+      "delivered": {
+        "utc": 1.798201161609E9,
+        "uptime": 1651.151394244,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201161606E9,
+      "latitude": 59.910755,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1652153146328",
+      "delivered": {
+        "utc": 1.798201162612E9,
+        "uptime": 1652.154079162,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201162611E9,
+      "latitude": 59.910755,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 0,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1653158634870",
+      "delivered": {
+        "utc": 1.798201163618E9,
+        "uptime": 1653.160606787,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201163616E9,
+      "latitude": 59.910755,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 0,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1654161849329",
+      "delivered": {
+        "utc": 1.798201164621E9,
+        "uptime": 1654.163748996,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.79820116462E9,
+      "latitude": 59.910755,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 0,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1655167302788",
+      "delivered": {
+        "utc": 1.798201165627E9,
+        "uptime": 1655.169241996,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201165625E9,
+      "latitude": 59.910755,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 0,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1656170710664",
+      "delivered": {
+        "utc": 1.79820116663E9,
+        "uptime": 1656.172719372,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201166628E9,
+      "latitude": 59.910826666666665,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1657175794247",
+      "delivered": {
+        "utc": 1.798201167635E9,
+        "uptime": 1657.177027122,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201167633E9,
+      "latitude": 59.91086333333333,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1658180848456",
+      "delivered": {
+        "utc": 1.79820116864E9,
+        "uptime": 1658.182119164,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201168639E9,
+      "latitude": 59.910898333333336,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1659185680248",
+      "delivered": {
+        "utc": 1.798201169645E9,
+        "uptime": 1659.187266123,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201169643E9,
+      "latitude": 59.910935,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1660190334165",
+      "delivered": {
+        "utc": 1.79820117065E9,
+        "uptime": 1660.191909665,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201170648E9,
+      "latitude": 59.91097166666667,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    },
+    {
+      "id": "gps:1661194522749",
+      "delivered": {
+        "utc": 1.798201171655E9,
+        "uptime": 1661.197771624,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "observedAt": 1.798201171652E9,
+      "latitude": 59.911006666666665,
+      "longitude": 10.75,
+      "horizontalAccuracy": 5,
+      "altitude": 10,
+      "verticalAccuracy": 0.5,
+      "speed": 4.0126633644104,
+      "course": 0,
+      "source": "gps"
+    }
+  ],
+  "heartRates": [],
+  "events": [
+    {
+      "id": "e7399a04-440c-4956-b5ff-dec2a23926e7",
+      "at": {
+        "utc": 1.798201149911E9,
+        "uptime": 1639.453847781,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "kind": "recording",
+      "detail": ""
+    },
+    {
+      "id": "9321e4d3-a6af-434b-afc3-d442ac2415fc",
+      "at": {
+        "utc": 1.798201160863E9,
+        "uptime": 1650.405571327,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "kind": "pause",
+      "detail": ""
+    },
+    {
+      "id": "fdfc9c8a-7634-4eae-bce5-53160e8468cb",
+      "at": {
+        "utc": 1.798201164535E9,
+        "uptime": 1654.077152121,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "kind": "resume",
+      "detail": ""
+    },
+    {
+      "id": "d24d6374-1a3b-420b-96be-6f3fce019813",
+      "at": {
+        "utc": 1.798201172457E9,
+        "uptime": 1661.999311333,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "kind": "reviewing",
+      "detail": ""
+    },
+    {
+      "id": "03077c26-b0c9-462c-aa1e-0cb5380dc928",
+      "at": {
+        "utc": 1.798201174182E9,
+        "uptime": 1663.724747292,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "kind": "saved",
+      "detail": ""
+    }
+  ],
+  "checkpoints": [
+    {
+      "at": {
+        "utc": 1.798201149911E9,
+        "uptime": 1639.453324031,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 0
+    },
+    {
+      "at": {
+        "utc": 1.798201152576E9,
+        "uptime": 1642.118127532,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 2.6648035010000513
+    },
+    {
+      "at": {
+        "utc": 1.798201154583E9,
+        "uptime": 1644.125180533,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 4.671856502000082
+    },
+    {
+      "at": {
+        "utc": 1.798201156589E9,
+        "uptime": 1646.13100495,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 6.677680919000068
+    },
+    {
+      "at": {
+        "utc": 1.798201158596E9,
+        "uptime": 1648.138298535,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 8.684974504000138
+    },
+    {
+      "at": {
+        "utc": 1.798201160601E9,
+        "uptime": 1650.143184744,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 10.689860713000144
+    },
+    {
+      "at": {
+        "utc": 1.798201160863E9,
+        "uptime": 1650.405549661,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "paused",
+      "activeSeconds": 10.95222562999993
+    },
+    {
+      "at": {
+        "utc": 1.798201163611E9,
+        "uptime": 1653.152893912,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "paused",
+      "activeSeconds": 10.95222562999993
+    },
+    {
+      "at": {
+        "utc": 1.798201164535E9,
+        "uptime": 1654.077129663,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 10.95222562999993
+    },
+    {
+      "at": {
+        "utc": 1.798201166615E9,
+        "uptime": 1656.157747539,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 13.032843505999836
+    },
+    {
+      "at": {
+        "utc": 1.798201168621E9,
+        "uptime": 1658.163595081,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 15.038691047999919
+    },
+    {
+      "at": {
+        "utc": 1.798201170627E9,
+        "uptime": 1660.169163624,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "recording",
+      "activeSeconds": 17.0442595909999
+    },
+    {
+      "at": {
+        "utc": 1.798201172457E9,
+        "uptime": 1661.9992895,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "reviewing",
+      "activeSeconds": 18.87438546699991
+    },
+    {
+      "at": {
+        "utc": 1.798201172457E9,
+        "uptime": 1661.9992895,
+        "epoch": "eb8d8935-4b2c-4ad3-b6c9-3830a0d62929"
+      },
+      "state": "saved",
+      "activeSeconds": 18.87438546699991
+    }
+  ]
+}

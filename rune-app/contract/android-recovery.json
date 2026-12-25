@@ -7,6 +7,8 @@
   "actions": [
     { "command": "resume", "label": "Resume recording", "enabled": true, "style": "secondary" },
     { "command": "review", "label": "Review and save", "enabled": true, "style": "primary" },
-    { "command": "discard", "label": "Discard run", "enabled": true, "style": "destructive" }
+    { "command": "discard", "label": "Discard run", "enabled": true, "style": "destructive" },
+    { "command": "retrySave", "label": "Retry saving samples", "enabled": true, "style": "secondary" },
+    { "command": "showDiagnostics", "label": "Recording diagnostics", "enabled": true, "style": "secondary" }
   ]
 }

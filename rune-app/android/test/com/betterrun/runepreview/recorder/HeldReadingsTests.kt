@@ -8,7 +8,9 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 internal class HeldReadingsTests {
-    private fun reading(number: Int, body: String = "{}") = Reading("locations", "gps:$number", body, Mark(number.toDouble(), number.toDouble(), "a"))
+    private fun mark(number: Int) = Mark(number.toDouble(), number.toDouble(), "a")
+    private fun reading(number: Int) = GpsFix("gps:$number", mark(number), number.toDouble(), 59.0, 10.0, 5.0)
+    private fun packet(number: Int, size: Int) = HeartRatePacket("$number", mark(number), CaptureSource("belt", "Belt", null), List(size) { 0 })
 
     @Test fun `a failed write keeps every reading in order for the next one`() {
         val held = HeldReadings()
@@ -17,13 +19,13 @@ internal class HeldReadingsTests {
             held.hold(reading(number))
             assertFailsWith<StorageError> { held.save { throw StorageError(StorageFailure.FULL, Exception()) } }
         }
-        assertEquals(3.0, held.lastReceived?.utc)
+        assertEquals(3.0, held.lastDelivered?.utc)
 
         held.hold(reading(4))
         held.save { readings -> written += readings.map { it.id } }
         assertEquals(listOf("gps:1", "gps:2", "gps:3", "gps:4"), written)
         assertTrue(held.isEmpty)
-        assertNull(held.lastReceived)
+        assertNull(held.lastDelivered)
     }
 
     @Test fun `a saved reading is not written again`() {
@@ -48,22 +50,21 @@ internal class HeldReadingsTests {
 
     @Test fun `an event waits like a reading but is not one`() {
         val held = HeldReadings()
-        held.hold(Reading("events", "1", "{}", Mark(0.0, 0.0, "a")))
+        held.hold(RecordingEvent("1", mark(0), EventKind.PAUSE))
         assertFalse(held.isEmpty)
         assertFalse(held.hasObservations)
         held.hold(reading(1))
         assertTrue(held.hasObservations)
     }
 
-    @Test fun `large readings reach the limit in bytes`() {
+    @Test fun `large packets reach the limit in bytes`() {
         val held = HeldReadings()
-        val half = "é".repeat(262_144)
-        held.hold(reading(1, half))
+        held.hold(packet(1, 524_288))
         assertFalse(held.isFull)
-        held.hold(reading(2, half))
+        held.hold(packet(2, 524_288))
         assertTrue(held.isFull)
         held.save { }
-        held.hold(reading(3, half))
+        held.hold(packet(3, 524_288))
         assertFalse(held.isFull)
     }
 }

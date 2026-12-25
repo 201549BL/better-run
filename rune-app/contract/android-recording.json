@@ -19,7 +19,7 @@
     "actions": []
   },
   "alert": "This phone’s storage is full. Your run is still being recorded. Free some space and keep the app open.",
-  "notices": ["The recording action could not finish."],
+  "notices": ["The run isn’t paused. This phone’s storage is full. Free some space, then try again."],
   "controls": [
     { "command": "pause", "label": "Pause", "enabled": true, "style": "primary" },
     { "command": "review", "label": "Finish", "enabled": true, "style": "secondary" }

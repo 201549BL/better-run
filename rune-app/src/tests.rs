@@ -30,7 +30,8 @@ fn every_sample_is_a_screen_and_draws() {
     let mut count = 0;
     for file in std::fs::read_dir(folder).unwrap() {
         let path = file.unwrap().path();
-        if path.ends_with("android-actions.json") {
+        // What Rune sends back, and a run as Android exports it.
+        if path.ends_with("android-actions.json") || path.ends_with("android-export.json") {
             continue;
         }
         let screen = sample(&std::fs::read_to_string(&path).unwrap());
@@ -164,11 +165,8 @@ fn the_storage_alert_shows_with_the_drawer_closed() {
         (Layout::StatsDrawer, true),
     ] {
         let text = read(&sample(RECORDING), layout);
-        assert!(text.contains("This phone’s storage is full."));
-        assert_eq!(
-            text.contains("The recording action could not finish."),
-            open
-        );
+        assert!(text.contains("Your run is still being recorded."));
+        assert_eq!(text.contains("The run isn’t paused."), open);
         assert!(text.contains("Pause"));
     }
 }

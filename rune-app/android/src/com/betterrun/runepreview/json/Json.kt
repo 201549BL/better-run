@@ -5,7 +5,10 @@ import kotlin.math.floor
 
 /** Objects are equal when their fields are, whatever the order. */
 internal sealed interface JsonValue {
-    fun encode(): String = buildString { write(this@JsonValue) }
+    fun encode(): String = buildString { write(this@JsonValue, indent = null) }
+
+    /** With line breaks, for a file that a person may open. */
+    fun encodeForReading(): String = buildString { write(this@JsonValue, indent = "") }
 }
 
 internal data object JsonNull : JsonValue
@@ -35,7 +38,8 @@ internal class JsonError(val problem: String, val field: String = "") :
 
 private const val EXACT_WHOLE_NUMBERS = 9_007_199_254_740_992.0
 
-private fun StringBuilder.write(value: JsonValue) {
+/** [indent] is the space before this value's line, or null to write everything on one line. */
+private fun StringBuilder.write(value: JsonValue, indent: String?) {
     when (value) {
         JsonNull -> append("null")
         is JsonBoolean -> append(value.value)
@@ -44,25 +48,25 @@ private fun StringBuilder.write(value: JsonValue) {
             if (whole) append(value.value.toLong()) else append(value.value)
         }
         is JsonString -> write(value.value)
-        is JsonArray -> {
-            append('[')
-            value.items.forEachIndexed { index, item ->
-                if (index > 0) append(',')
-                write(item)
-            }
-            append(']')
-        }
-        is JsonObject -> {
-            append('{')
-            value.fields.entries.forEachIndexed { index, (name, field) ->
-                if (index > 0) append(',')
-                write(name)
-                append(':')
-                write(field)
-            }
-            append('}')
+        is JsonArray -> list('[', value.items, ']', indent) { item, inner -> write(item, inner) }
+        is JsonObject -> list('{', value.fields.entries, '}', indent) { (name, field), inner ->
+            write(name)
+            append(if (indent == null) ":" else ": ")
+            write(field, inner)
         }
     }
+}
+
+private fun <T> StringBuilder.list(start: Char, entries: Collection<T>, end: Char, indent: String?, write: (T, String?) -> Unit) {
+    val inner = indent?.plus("  ")
+    append(start)
+    entries.forEachIndexed { index, entry ->
+        if (index > 0) append(',')
+        if (inner != null) append('\n').append(inner)
+        write(entry, inner)
+    }
+    if (indent != null && entries.isNotEmpty()) append('\n').append(indent)
+    append(end)
 }
 
 private fun StringBuilder.write(text: String) {

@@ -22,6 +22,7 @@ import com.betterrun.runepreview.RecordingController
 import com.betterrun.runepreview.screens.Action
 import com.betterrun.runepreview.screens.Command
 import com.betterrun.runepreview.screens.Content
+import com.betterrun.runepreview.screens.Export
 import com.betterrun.runepreview.screens.Screen
 import com.betterrun.runepreview.screens.Tab
 import com.betterrun.runepreview.screens.page
@@ -39,7 +40,7 @@ class BetterRunActivity : RuneActivity() {
     private val redraw = Runnable { if (visible) runeScreen?.let(::draw) }
     private var pendingPermissionPress: Action.Press? = null
     private var permissionResultPress: Action.Press? = null
-    private var pendingExport: Pair<String, String>? = null
+    private var pendingExport: Export? = null
 
     /** Returns what is wrong with the screen, or null. */
     private external fun publishScreen(screen: String): String?
@@ -238,10 +239,10 @@ class BetterRunActivity : RuneActivity() {
     } else hasGPS()
 
     @Suppress("DEPRECATION")
-    private fun shareRecording(file: Pair<String, String>) {
+    private fun shareRecording(file: Export) {
         pendingExport = file
         val create = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/json").putExtra(Intent.EXTRA_TITLE, file.first)
+            .setType("application/json").putExtra(Intent.EXTRA_TITLE, file.name)
         startActivityForResult(create, REQUEST_EXPORT)
     }
 
@@ -257,7 +258,7 @@ class BetterRunActivity : RuneActivity() {
         Thread {
             val outcome = runCatching {
                 checkNotNull(contentResolver.openOutputStream(uri)) { "Could not open the export file." }
-                    .bufferedWriter(Charsets.UTF_8).use { it.write(file.second) }
+                    .bufferedWriter(Charsets.UTF_8).use { it.write(file.text) }
             }
             ui.post {
                 val text = if (outcome.isSuccess) "Recording JSON saved" else "Could not save the recording JSON"

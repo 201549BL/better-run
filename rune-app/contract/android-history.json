@@ -8,7 +8,7 @@
       "date": "December 25, 2026 · 08:15",
       "distance": "2.60 km",
       "pace": "5:08 /km",
-      "activeTime": "0:13:20",
+      "time": { "label": "Moving time", "value": "0:13:20" },
       "route": [
         [{ "lat": 59.9139, "lon": 10.7522 }, { "lat": 59.9171, "lon": 10.7561 }, { "lat": 59.9204, "lon": 10.7533 }],
         [{ "lat": 59.9212, "lon": 10.7498 }, { "lat": 59.9183, "lon": 10.7465 }]
@@ -19,7 +19,7 @@
       "date": "December 23, 2026 · 17:40",
       "distance": "Unavailable",
       "pace": "Unavailable",
-      "activeTime": "0:00:20",
+      "time": { "label": "Moving time", "value": "0:00:20" },
       "route": []
     }
   ]

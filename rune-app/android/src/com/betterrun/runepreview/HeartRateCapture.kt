@@ -17,26 +17,20 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.ParcelUuid
-import android.util.Base64
+import android.util.Log
+import com.betterrun.runepreview.recorder.CaptureSource
+import com.betterrun.runepreview.recorder.HeartRatePacket
 import com.betterrun.runepreview.recorder.Mark
+import com.betterrun.runepreview.recorder.beatsPerMinute
 import java.util.UUID
 
 internal data class Belt(val address: String, val name: String) {
-    private val stableId get() = UUID.nameUUIDFromBytes("BetterRun Android $address".toByteArray()).toString()
-    fun source() = json("id" to "bluetooth:$stableId", "name" to name, "device" to stableId)
-}
-
-internal fun heartRate(packet: ByteArray): Int? {
-    val flags = packet.firstOrNull()?.toInt()?.and(0xff) ?: return null
-    val wide = flags and 1 != 0
-    var offset = if (wide) 3 else 2
-    if (packet.size < offset || flags and 0x06 == 0x04) return null
-    val bpm = (packet[1].toInt() and 0xff) + if (wide) (packet[2].toInt() and 0xff) * 256 else 0
-    if (flags and 0x08 != 0) offset += 2
-    if (flags and 0x10 != 0) {
-        if (packet.size <= offset || (packet.size - offset) % 2 != 0) return null
-    } else if (offset != packet.size) return null
-    return bpm.takeIf { it > 0 }
+    /** Recordings are shared, so they carry this instead of the belt's own address. */
+    val source: CaptureSource
+        get() {
+            val stableId = UUID.nameUUIDFromBytes("BetterRun Android $address".toByteArray()).toString()
+            return CaptureSource("bluetooth:$stableId", name, device = stableId)
+        }
 }
 
 /** Android BLE callbacks, reconnects, and recorder actions run on the same worker. */
@@ -45,7 +39,7 @@ internal class HeartRateCapture(
     private val context: Context,
     private val worker: Handler,
     private val changed: () -> Unit,
-    private val observation: (Belt, ByteArray, Mark) -> Unit,
+    private val received: (HeartRatePacket) -> Unit,
 ) {
     private val references = context.getSharedPreferences("sensors", Context.MODE_PRIVATE)
     private val manager: BluetoothManager? = context.getSystemService(BluetoothManager::class.java)
@@ -63,7 +57,7 @@ internal class HeartRateCapture(
     var lastReading: Pair<Int, Mark>? = null
         private set
     val found get() = candidates.values.toList()
-    val ready get() = lastReading?.let { Mark.now().uptime - it.second.uptime in 0.0..10.0 } ?: false
+    val ready get() = lastReading?.let { PhoneClock.now().uptime - it.second.uptime in 0.0..10.0 } ?: false
 
     fun setEnabled(value: Boolean) {
         enabled = value
@@ -76,8 +70,13 @@ internal class HeartRateCapture(
     fun scan() {
         stopScan()
         candidates.clear()
+        val current = manager?.adapter?.bluetoothLeScanner
+        if (current == null) {
+            issue = "Turn on Bluetooth to find a belt."
+            changed()
+            return
+        }
         try {
-            val current = manager?.adapter?.bluetoothLeScanner ?: error("Turn on Bluetooth to find a belt.")
             val filter = ScanFilter.Builder().setServiceUuid(ParcelUuid(HEART_RATE_SERVICE)).build()
             val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
             current.startScan(listOf(filter), settings, scanCallback)
@@ -85,19 +84,22 @@ internal class HeartRateCapture(
             issue = null
             worker.postDelayed(stopDiscovery, 12_000L)
         } catch (error: RuntimeException) {
-            issue = error.message ?: "Bluetooth discovery is unavailable."
+            Log.e(TAG, "Can't look for belts: ${error.javaClass.simpleName}")
+            issue = "Bluetooth discovery is unavailable."
         }
         changed()
     }
 
-    fun select(address: String) {
-        val belt = candidates[address] ?: error("This belt is no longer in the discovery results.")
+    /** False if a newer search didn't find that belt. */
+    fun select(address: String): Boolean {
+        val belt = candidates[address] ?: return false
         stopScan()
         closeConnection()
         references.edit().putString("belt.address", belt.address).putString("belt.name", belt.name).apply()
         chosen = belt
         connect()
         changed()
+        return true
     }
 
     fun forget() {
@@ -132,7 +134,8 @@ internal class HeartRateCapture(
         override fun onScanFailed(errorCode: Int) {
             worker.post {
                 stopScan()
-                issue = "Bluetooth discovery failed ($errorCode)."
+                Log.e(TAG, "Looking for belts failed with code $errorCode")
+                issue = "Bluetooth discovery failed."
                 changed()
             }
         }
@@ -148,16 +151,21 @@ internal class HeartRateCapture(
     private fun connect() {
         val belt = chosen ?: return
         if (!enabled || gatt != null || reconnectPending) return
-        try {
-            val device = manager?.adapter?.getRemoteDevice(belt.address) ?: error("Bluetooth is unavailable.")
-            gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, worker)
-                ?: error("Could not connect to the heart-rate belt.")
-            worker.postDelayed(connectionTimeout, 15_000L)
-            issue = null
+        issue = try {
+            val adapter = manager?.adapter
+            gatt = adapter?.getRemoteDevice(belt.address)
+                ?.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, worker)
+            when {
+                adapter == null -> "Bluetooth is unavailable."
+                gatt == null -> "Could not connect to the heart-rate belt."
+                else -> null
+            }
         } catch (error: RuntimeException) {
-            issue = error.message ?: "Could not connect to the heart-rate belt."
-            scheduleReconnect()
+            // The message can hold the belt's address, so it isn't logged.
+            Log.e(TAG, "Can't connect to the belt: ${error.javaClass.simpleName}")
+            "Could not connect to the heart-rate belt."
         }
+        if (gatt == null) scheduleReconnect() else worker.postDelayed(connectionTimeout, 15_000L)
         changed()
     }
 
@@ -229,9 +237,10 @@ internal class HeartRateCapture(
         private fun deliver(connection: BluetoothGatt, characteristic: BluetoothGattCharacteristic, packet: ByteArray) {
             val belt = chosen ?: return
             if (gatt !== connection || characteristic.uuid != HEART_RATE_MEASUREMENT) return
-            val received = Mark.now()
-            lastReading = heartRate(packet)?.let { it to received }
-            observation(belt, packet.copyOf(), received)
+            val now = PhoneClock.now()
+            val bytes = packet.toList()
+            lastReading = beatsPerMinute(bytes)?.let { it to now }
+            received(HeartRatePacket(UUID.randomUUID().toString(), now, belt.source, bytes))
         }
     }
 
@@ -248,12 +257,6 @@ internal class HeartRateCapture(
         private val HEART_RATE_SERVICE = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")
         private val HEART_RATE_MEASUREMENT = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")
         private val CLIENT_CONFIGURATION = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
-
-        fun evidence(belt: Belt, value: ByteArray, received: Mark) = json(
-            "id" to UUID.randomUUID().toString(),
-            "delivered" to received.encode(),
-            "source" to belt.source(),
-            "evidence" to json("kind" to "bluetoothReceipt", "packet" to Base64.encodeToString(value, Base64.NO_WRAP)),
-        )
+        private const val TAG = "BetterRun"
     }
 }

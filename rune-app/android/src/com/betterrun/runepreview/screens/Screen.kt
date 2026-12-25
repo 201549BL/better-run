@@ -83,7 +83,8 @@ internal sealed interface Screen {
         val date: String?,
         val distance: String,
         val pace: String,
-        val activeTime: String,
+        /** Moving time once the run is finished, and active time until then. */
+        val time: Metric,
         val elapsedTime: String,
         val route: List<List<Coordinate>>,
         val heartRate: List<Metric>,
@@ -94,7 +95,7 @@ internal sealed interface Screen {
     ) : Screen {
         override fun json() = JsonObject(
             "screen" to text("run"), "id" to text(id), "title" to text(title), "date" to text(date), "distance" to text(distance),
-            "pace" to text(pace), "activeTime" to text(activeTime), "elapsedTime" to text(elapsedTime), "route" to route(route),
+            "pace" to text(pace), "time" to time.json(), "elapsedTime" to text(elapsedTime), "route" to route(route),
             "heartRate" to list(heartRate, Metric::json), "splits" to list(splits, Metric::json),
             "notices" to list(notices, ::JsonString), "issue" to text(issue), "actions" to list(actions, Button::json),
         )
@@ -129,12 +130,12 @@ internal data class Activity(
     val date: String,
     val distance: String,
     val pace: String,
-    val activeTime: String,
+    val time: Metric,
     val route: List<List<Coordinate>>,
 ) {
     fun json() = JsonObject(
         "id" to text(id), "date" to text(date), "distance" to text(distance), "pace" to text(pace),
-        "activeTime" to text(activeTime), "route" to route(route),
+        "time" to time.json(), "route" to route(route),
     )
 }
 

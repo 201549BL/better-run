@@ -179,7 +179,7 @@ fn activity(run: &Activity, p: &Palette) -> El {
                         )
                         .child(p.text("›", 24.0, 500.0, p.secondary).a11y_hidden()),
                 )
-                .child(summary(&run.distance, &run.pace, &run.active_time, p)),
+                .child(summary(&run.distance, &run.pace, &run.time, p)),
         )
 }
 
@@ -239,7 +239,7 @@ pub(super) fn run(run: &Run, cx: &Cx<State>) -> El {
                     })
                 }))
                 .child(overview)
-                .child(summary(&run.distance, &run.pace, &run.active_time, p)),
+                .child(summary(&run.distance, &run.pace, &run.time, p)),
         )
         .children(metric_section("Splits", &run.splits, p))
         .children(metric_section("Heart rate", &run.heart_rate, p))
@@ -332,7 +332,7 @@ fn data_row(name: &str, value: &str, p: &Palette) -> El {
         .child(p.text(value, 15.0, 600.0, p.text))
 }
 
-fn summary(distance: &str, pace: &str, active: &str, p: &Palette) -> El {
+fn summary(distance: &str, pace: &str, time: &Metric, p: &Palette) -> El {
     let content_width = p.viewport_width - 2.0 * (PAGE_INSET + CARD_INSET);
     let column_width = if p.stacked {
         content_width
@@ -348,7 +348,7 @@ fn summary(distance: &str, pace: &str, active: &str, p: &Palette) -> El {
         [
             ("Distance", distance),
             ("Avg. pace", pace),
-            ("Active time", active),
+            (&time.label, &time.value),
         ]
         .map(|(name, value)| {
             let font = TextStyle::new(22.0 * p.scale, 650.0).features("'tnum' 1");

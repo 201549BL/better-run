@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import dev.rune.BetterRunActivity
 
 /** Location and BLE are owned by the process capture worker while this service is foreground. */
@@ -28,7 +29,8 @@ class RecordingService : Service() {
             } else startForeground(NOTIFICATION, notification)
             recorder.serviceStarted(this)
         } catch (error: RuntimeException) {
-            recorder.serviceFailed(error.message ?: "Android would not start background recording.")
+            Log.e("BetterRun", "Android didn't start the recording service", error)
+            recorder.serviceFailed()
             stopSelf(startId)
         }
         return START_NOT_STICKY

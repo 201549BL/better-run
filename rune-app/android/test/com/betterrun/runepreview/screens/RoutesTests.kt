@@ -1,11 +1,11 @@
 package com.betterrun.runepreview.screens
 
 import com.betterrun.runepreview.Test
-import com.betterrun.runepreview.recorder.Fix
+import com.betterrun.runepreview.recorder.RoutePoint
 import kotlin.test.assertEquals
 
 internal class RoutesTests {
-    private fun stretch(from: Int, count: Int) = List(count) { Fix((from + it) / 10_000.0, 10.0, 5.0, (from + it).toDouble()) }
+    private fun stretch(from: Int, count: Int) = List(count) { RoutePoint((from + it) / 10_000.0, 10.0) }
 
     @Test fun `the live route keeps its newest fixes`() {
         val route = listOf(stretch(0, 500), stretch(1_000, 400), stretch(2_000, 100))

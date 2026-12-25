@@ -142,7 +142,7 @@ pub(super) struct Activity {
     pub date: String,
     pub distance: String,
     pub pace: String,
-    pub active_time: String,
+    pub time: Metric,
     pub route: Vec<Vec<Coordinate>>,
 }
 
@@ -161,7 +161,8 @@ pub(super) struct Run {
     pub date: Option<String>,
     pub distance: String,
     pub pace: String,
-    pub active_time: String,
+    /// Moving time once the run is finished, and active time until then.
+    pub time: Metric,
     pub elapsed_time: String,
     pub route: Vec<Vec<Coordinate>>,
     pub heart_rate: Vec<Metric>,

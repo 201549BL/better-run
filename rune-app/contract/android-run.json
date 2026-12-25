@@ -5,7 +5,7 @@
   "date": "December 25, 2026 · 08:15",
   "distance": "2.60 km",
   "pace": "5:08 /km",
-  "activeTime": "0:13:20",
+  "time": { "label": "Moving time", "value": "0:13:20" },
   "elapsedTime": "0:14:05",
   "route": [
     [{ "lat": 59.9139, "lon": 10.7522 }, { "lat": 59.9171, "lon": 10.7561 }, { "lat": 59.9204, "lon": 10.7533 }],

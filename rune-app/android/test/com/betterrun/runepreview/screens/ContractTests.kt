@@ -24,7 +24,8 @@ internal class ContractTests {
     }
 
     @Test fun `every Android sample is checked here`() {
-        assertEquals(Samples.names, screens.keys + "android-actions")
+        // The export isn't a message to Rune. The codec's tests read it.
+        assertEquals(Samples.names - "android-export", screens.keys + "android-actions")
     }
 
     @Test fun `every action is read`() {

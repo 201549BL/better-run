@@ -5,7 +5,7 @@
   "date": "December 23, 2026 · 17:40",
   "distance": "Unavailable",
   "pace": "Unavailable",
-  "activeTime": "0:00:20",
+  "time": { "label": "Moving time", "value": "0:00:20" },
   "elapsedTime": "0:00:20",
   "route": [],
   "heartRate": [],

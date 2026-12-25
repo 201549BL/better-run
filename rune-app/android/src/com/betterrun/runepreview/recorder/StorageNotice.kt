@@ -2,9 +2,8 @@ package com.betterrun.runepreview.recorder
 
 internal enum class StorageFailure { FULL, UNAVAILABLE }
 
-/** Local storage refused. The cause is for diagnostics. People read [storageNotice]. */
-internal class StorageError(val failure: StorageFailure, cause: Throwable) :
-    Exception("Better Run couldn’t use this phone’s storage. Try again.", cause)
+/** Local storage refused. This text is for the log. People read [storageNotice]. */
+internal class StorageError(val failure: StorageFailure, cause: Throwable) : Exception("Storage refused: $failure", cause)
 
 /** What a failed write means for the run on screen. */
 internal enum class Capture {
