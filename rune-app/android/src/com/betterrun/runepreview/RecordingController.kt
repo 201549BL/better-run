@@ -501,9 +501,7 @@ internal class RecordingController private constructor(private val context: Cont
         )
         val history = json("signedIn" to false, "loading" to false, "loaded" to true, "hasMore" to false,
             "local" to true, "runs" to saved, "pending" to JSONArray())
-        val account = json("configured" to false, "signedIn" to false, "busy" to false, "challengeReady" to false,
-            "note" to "Android recordings stay on this device. Cloud backup needs Sign in with Apple for Android.",
-            "unassigned" to JSONArray())
+        val account = json("note" to "Android recordings stay on this device. Sign-in and backup aren't available on Android yet.")
         snapshot = json("record" to record, "history" to history, "account" to account, "detail" to detail).toString()
     }
 

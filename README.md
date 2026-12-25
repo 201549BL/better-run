@@ -16,7 +16,7 @@ Rune is the default mobile build for Better Run. The iPhone app embeds Rune in i
 
 ## Status
 
-Better Run is in personal testing. A 33-minute indoor trial with the phone locked and offline kept its GPS and heart-rate data. AT Protocol sign-in and backup have only been tested against a local server so far. Outdoor route quality, belt reconnection, and battery use haven't been tested yet.
+Better Run is in personal testing. A 33-minute indoor trial with the phone locked and offline kept its GPS and heart-rate data. An earlier build signed in and saved one run with a real account. Backup in the current `.fit` format has only been tested against a stand-in server. Outdoor route quality, belt reconnection, and battery use haven't been tested yet.
 
 ## How it works
 
@@ -33,6 +33,7 @@ The phone does all the recording and works without a connection. Runs go straigh
 
 ## Learn more
 
+- [Onboarding for developers](docs/ONBOARDING.md): architecture, project structure, terms and the rules to keep.
 - [Product spec](docs/SPEC.md): what the app must do and why.
 - [Develop Better Run](docs/DEVELOPMENT.md): architecture, building, testing, and running a trial on a phone.
 - [Recording data and limits](docs/RECORDING.md): what each reading stores and the recorder's bounds.

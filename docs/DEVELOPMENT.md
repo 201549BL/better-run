@@ -44,11 +44,11 @@ History reads from the recorder's existing store. A pure, versioned calculator d
 - `rune-app/` holds the Rune views, desktop preview, and Android host.
 - `docs/` holds the product spec, these guides, and research notes.
 
-The former Cloud prototype is kept at the `archive/cloud-prototype` tag. The earlier backend, with Apple sign-in, run storage and coaching, was last in the repository at commit `b1246a1`. Its Worker, `better-run-backend`, is still deployed. Before you remove it, export the recordings in its R2 bucket and add them with `run-space-probe import`.
+The earlier backend, with Apple sign-in, run storage and coaching, was last in the repository at commit `b1246a1`. Its Worker, `better-run-backend`, is still deployed. Before you remove it, export the recordings in its R2 bucket and add them with `run-space-probe import`.
 
 ## Mobile UI
 
-Use Rune for new interface components intended for both phones. The iPhone and Android hosts provide platform controls and workflows such as navigation, maps, permission prompts, and system pickers. Swift on iPhone and Kotlin on Android own capture, recording rules, and local storage. The hosts pass display data to Rune and handle the actions it sends back.
+Both apps are moving to native UI: Swift on iPhone and Kotlin on Android. Build new screens natively. Rune stays in the default builds for now and still draws the views it already has. [Onboarding](ONBOARDING.md#rune-and-android) lists them. Swift and Kotlin also own capture, recording rules, and local storage.
 
 ## Build and test
 

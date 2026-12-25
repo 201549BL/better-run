@@ -334,64 +334,15 @@ fn activity(run: &Activity, p: &Palette) -> El {
 fn account(state: &State, p: &Palette) -> El {
     let account = &state.snapshot.account;
     let preview = state.samples.is_some();
-    let mut controls = card(p);
-    if account.signed_in {
-        controls = controls
-            .child(heading("Signed in with Apple", 20.0, 2, p))
-            .child(action("signOut", "Sign out", None, !account.busy, false, p))
-            .child(action(
-                "deleteAccount",
-                "Delete account",
-                None,
-                !account.busy,
-                false,
-                p,
-            ));
-    } else if account.configured {
-        controls = controls.child(action(
-            "signIn",
-            "Sign in with Apple",
-            None,
-            !account.busy,
-            true,
-            p,
-        ));
+    let note = account.note.as_deref().unwrap_or(if preview {
+        "Account features connect on a mobile build."
     } else {
-        controls = controls.child(copy(
-            account.note.as_deref().unwrap_or(if preview {
-                "Account features connect on a mobile build."
-            } else {
-                "The Better Run server is unavailable in this build."
-            }),
-            p,
-        ));
-    }
-
-    let mut out = page("account")
+        "The Better Run server is unavailable in this build."
+    });
+    page("account")
         .child(header("Account", preview, p))
-        .child(controls)
-        .children(account.issue.as_deref().map(|issue| copy(issue, p)));
-    if !account.unassigned.is_empty() {
-        out = out.child(
-            card(p)
-                .child(heading("Recordings on this device", 20.0, 2, p))
-                .children(account.unassigned.iter().map(|item| {
-                    col()
-                        .gap(6.0)
-                        .child(copy(&item.date, p))
-                        .children(item.issue.as_deref().map(|issue| copy(issue, p)))
-                        .child(action(
-                            "importRun",
-                            "Import to this account",
-                            Some(item.id.clone()),
-                            account.signed_in && !account.busy,
-                            false,
-                            p,
-                        ))
-                })),
-        );
-    }
-    out
+        .child(card(p).child(copy(note, p)))
+        .children(account.issue.as_deref().map(|issue| copy(issue, p)))
 }
 
 fn detail(run: &Detail, p: &Palette) -> El {

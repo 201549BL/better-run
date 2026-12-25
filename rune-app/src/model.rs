@@ -116,12 +116,8 @@ pub(super) struct Pending {
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub(super) struct Account {
-    pub configured: bool,
-    pub signed_in: bool,
-    pub busy: bool,
     pub issue: Option<String>,
     pub note: Option<String>,
-    pub unassigned: Vec<Pending>,
 }
 
 #[derive(Default, Deserialize)]

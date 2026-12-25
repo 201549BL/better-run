@@ -1,5 +1,7 @@
 # Rune for Better Run
 
+> Background from December 2026. Both apps are now moving to native UI instead, and the backend and Apple sign-in described here have been removed. See [Onboarding](ONBOARDING.md#rune-and-android).
+
 Rune can build a shared Rust interface for iOS and Android. Its documented hot-patch loop runs on a desktop development machine. The iOS and Android build paths still use their respective platform toolchains. The findings below use Rune revision `91e2fb895f8d14243879a495ba23579ce3c38906`, which describes itself as pre-release. [Rune README](https://github.com/anomalyco/rune/blob/91e2fb895f8d14243879a495ba23579ce3c38906/README.md)
 
 ## Development and mobile builds
