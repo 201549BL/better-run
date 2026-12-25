@@ -66,7 +66,9 @@ Paths below are relative to `ios/`. `formal/recording-durability/coverage.json` 
 | `Recorder/Sources/RecorderCore/Recorder.swift` | `finish`, `prepareReview`, `closeRecording`, `resume`, `discard`, `retry`, `checkpoint`, `ingest`, `transition`, `persist`. |
 | `Recorder/Sources/RecorderCore/CaptureDeliveryQueue.swift` | `enqueue`, task chaining, `drain`, transfer and retirement. |
 | `Recorder/Sources/SQLiteRecordingStore/SQLiteStore.swift` | Atomic `commit` and committed `inspect`. |
-| `Recorder/Sources/RecorderCore/Models.swift` | Observation identity and driver/store contracts. |
+| `Recorder/Sources/RecorderCore/Observations.swift` | Observation identity. |
+| `Recorder/Sources/RecorderCore/CaptureDriver.swift` | The driver contract. |
+| `Recorder/Sources/RecorderCore/RecordingStore.swift` | The store contract. |
 | `App/Recording/AppleCapture.swift` | Source-reviewed acceptance, stop fence and drain assumptions. The Swift suite does not operate native sensors. |
 
 The full model covers one started generation, at most three distinct eligible observation IDs, pending capacity two, two callbacks of at most two observations each, two normal drain invocations, one failed commit, and two finish attempts. It keeps queued, copied in-flight, recorder-pending and durable ownership separate. Ingest, checkpoint and queue retirement are separate steps. SQLite commit and the synchronous Recorder update are indivisible. Normal drains can retire evidence into pending memory; only a successful commit makes it durable.
