@@ -1,0 +1,3021 @@
+{
+  "checkpoints" : [
+    {
+      "activeSeconds" : 530,
+      "at" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1560,
+        "utc" : 1700000560.25
+      },
+      "state" : "saved"
+    }
+  ],
+  "events" : [
+
+  ],
+  "heartRates" : [
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1000,
+        "utc" : 1700000000.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/0",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1005,
+        "utc" : 1700000005.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/5",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1010,
+        "utc" : 1700000010.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/10",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1015,
+        "utc" : 1700000015.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/15",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1020,
+        "utc" : 1700000020.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/20",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1025,
+        "utc" : 1700000025.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/25",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1030,
+        "utc" : 1700000030.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/30",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1035,
+        "utc" : 1700000035.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/35",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1040,
+        "utc" : 1700000040.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/40",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1045,
+        "utc" : 1700000045.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/45",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1050,
+        "utc" : 1700000050.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/50",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1055,
+        "utc" : 1700000055.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/55",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1060,
+        "utc" : 1700000060.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/60",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1065,
+        "utc" : 1700000065.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/65",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1070,
+        "utc" : 1700000070.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/70",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1075,
+        "utc" : 1700000075.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/75",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1080,
+        "utc" : 1700000080.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/80",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1085,
+        "utc" : 1700000085.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/85",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1090,
+        "utc" : 1700000090.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/90",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1095,
+        "utc" : 1700000095.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AHg="
+      },
+      "id" : "hr\/95",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1100,
+        "utc" : 1700000100.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/100",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1101,
+        "utc" : 1700000101.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/101",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1102,
+        "utc" : 1700000102.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/102",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1103,
+        "utc" : 1700000103.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/103",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1104,
+        "utc" : 1700000104.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/104",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1105,
+        "utc" : 1700000105.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/105",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1106,
+        "utc" : 1700000106.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/106",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1107,
+        "utc" : 1700000107.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/107",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1108,
+        "utc" : 1700000108.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/108",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1109,
+        "utc" : 1700000109.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/109",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1110,
+        "utc" : 1700000110.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/110",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1111,
+        "utc" : 1700000111.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/111",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1112,
+        "utc" : 1700000112.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/112",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1113,
+        "utc" : 1700000113.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/113",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1114,
+        "utc" : 1700000114.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/114",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1115,
+        "utc" : 1700000115.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/115",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1116,
+        "utc" : 1700000116.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/116",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1117,
+        "utc" : 1700000117.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/117",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1118,
+        "utc" : 1700000118.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/118",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1119,
+        "utc" : 1700000119.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/119",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1120,
+        "utc" : 1700000120.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/120",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1121,
+        "utc" : 1700000121.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/121",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1122,
+        "utc" : 1700000122.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/122",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1123,
+        "utc" : 1700000123.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/123",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1124,
+        "utc" : 1700000124.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/124",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1125,
+        "utc" : 1700000125.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/125",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1126,
+        "utc" : 1700000126.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/126",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1127,
+        "utc" : 1700000127.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/127",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1128,
+        "utc" : 1700000128.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/128",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1129,
+        "utc" : 1700000129.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/129",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1130,
+        "utc" : 1700000130.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/130",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1131,
+        "utc" : 1700000131.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/131",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1132,
+        "utc" : 1700000132.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/132",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1133,
+        "utc" : 1700000133.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/133",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1134,
+        "utc" : 1700000134.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/134",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1135,
+        "utc" : 1700000135.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/135",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1136,
+        "utc" : 1700000136.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/136",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1137,
+        "utc" : 1700000137.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/137",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1138,
+        "utc" : 1700000138.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/138",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1139,
+        "utc" : 1700000139.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/139",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1140,
+        "utc" : 1700000140.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/140",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1141,
+        "utc" : 1700000141.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/141",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1142,
+        "utc" : 1700000142.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/142",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1143,
+        "utc" : 1700000143.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/143",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1144,
+        "utc" : 1700000144.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/144",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1145,
+        "utc" : 1700000145.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/145",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1146,
+        "utc" : 1700000146.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/146",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1147,
+        "utc" : 1700000147.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/147",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1148,
+        "utc" : 1700000148.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/148",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1149,
+        "utc" : 1700000149.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/149",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1150,
+        "utc" : 1700000150.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/150",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1151,
+        "utc" : 1700000151.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/151",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1152,
+        "utc" : 1700000152.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/152",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1153,
+        "utc" : 1700000153.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/153",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1154,
+        "utc" : 1700000154.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/154",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1155,
+        "utc" : 1700000155.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/155",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1156,
+        "utc" : 1700000156.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/156",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1157,
+        "utc" : 1700000157.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/157",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1158,
+        "utc" : 1700000158.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/158",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1159,
+        "utc" : 1700000159.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/159",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    },
+    {
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1160,
+        "utc" : 1700000160.25
+      },
+      "evidence" : {
+        "kind" : "bluetoothReceipt",
+        "packet" : "AKA="
+      },
+      "id" : "hr\/160",
+      "source" : {
+        "device" : "00000000-0000-4000-8000-000000000400",
+        "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+        "name" : "Synthetic HRM"
+      }
+    }
+  ],
+  "locations" : [
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1000.125,
+        "utc" : 1700000000.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/0",
+      "latitude" : 0,
+      "longitude" : 0,
+      "observedAt" : 1700000000.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1005.125,
+        "utc" : 1700000005.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/5",
+      "latitude" : 0.0001348982368170923,
+      "longitude" : 0,
+      "observedAt" : 1700000005.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1010.125,
+        "utc" : 1700000010.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/10",
+      "latitude" : 0.0002697964736341846,
+      "longitude" : 0,
+      "observedAt" : 1700000010.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1015.125,
+        "utc" : 1700000015.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/15",
+      "latitude" : 0.0004046947104512769,
+      "longitude" : 0,
+      "observedAt" : 1700000015.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1020.125,
+        "utc" : 1700000020.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/20",
+      "latitude" : 0.0005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000020.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1025.125,
+        "utc" : 1700000025.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/25",
+      "latitude" : 0.0006744911840854615,
+      "longitude" : 0,
+      "observedAt" : 1700000025.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1030.125,
+        "utc" : 1700000030.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/30",
+      "latitude" : 0.0008093894209025538,
+      "longitude" : 0,
+      "observedAt" : 1700000030.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1035.125,
+        "utc" : 1700000035.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/35",
+      "latitude" : 0.0009442876577196461,
+      "longitude" : 0,
+      "observedAt" : 1700000035.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1040.125,
+        "utc" : 1700000040.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/40",
+      "latitude" : 0.0010791858945367384,
+      "longitude" : 0,
+      "observedAt" : 1700000040.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1045.125,
+        "utc" : 1700000045.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/45",
+      "latitude" : 0.0012140841313538306,
+      "longitude" : 0,
+      "observedAt" : 1700000045.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1050.125,
+        "utc" : 1700000050.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/50",
+      "latitude" : 0.001348982368170923,
+      "longitude" : 0,
+      "observedAt" : 1700000050.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1055.125,
+        "utc" : 1700000055.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/55",
+      "latitude" : 0.0014838806049880153,
+      "longitude" : 0,
+      "observedAt" : 1700000055.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1060.125,
+        "utc" : 1700000060.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/60",
+      "latitude" : 0.0016187788418051076,
+      "longitude" : 0,
+      "observedAt" : 1700000060.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1065.125,
+        "utc" : 1700000065.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/65",
+      "latitude" : 0.0017536770786221998,
+      "longitude" : 0,
+      "observedAt" : 1700000065.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1070.125,
+        "utc" : 1700000070.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/70",
+      "latitude" : 0.0018885753154392923,
+      "longitude" : 0,
+      "observedAt" : 1700000070.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1075.125,
+        "utc" : 1700000075.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/75",
+      "latitude" : 0.0020234735522563843,
+      "longitude" : 0,
+      "observedAt" : 1700000075.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1080.125,
+        "utc" : 1700000080.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/80",
+      "latitude" : 0.0021583717890734768,
+      "longitude" : 0,
+      "observedAt" : 1700000080.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1085.125,
+        "utc" : 1700000085.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/85",
+      "latitude" : 0.0022932700258905692,
+      "longitude" : 0,
+      "observedAt" : 1700000085.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1090.125,
+        "utc" : 1700000090.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/90",
+      "latitude" : 0.0024281682627076613,
+      "longitude" : 0,
+      "observedAt" : 1700000090.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1095.125,
+        "utc" : 1700000095.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/95",
+      "latitude" : 0.0025630664995247537,
+      "longitude" : 0,
+      "observedAt" : 1700000095.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1100.125,
+        "utc" : 1700000100.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/100",
+      "latitude" : 0.002697964736341846,
+      "longitude" : 0,
+      "observedAt" : 1700000100.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1105.125,
+        "utc" : 1700000105.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/105",
+      "latitude" : 0.002832862973158938,
+      "longitude" : 0,
+      "observedAt" : 1700000105.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1110.125,
+        "utc" : 1700000110.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/110",
+      "latitude" : 0.0029677612099760307,
+      "longitude" : 0,
+      "observedAt" : 1700000110.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1115.125,
+        "utc" : 1700000115.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/115",
+      "latitude" : 0.0031026594467931227,
+      "longitude" : 0,
+      "observedAt" : 1700000115.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1120.125,
+        "utc" : 1700000120.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/120",
+      "latitude" : 0.003237557683610215,
+      "longitude" : 0,
+      "observedAt" : 1700000120.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1125.125,
+        "utc" : 1700000125.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/125",
+      "latitude" : 0.0033724559204273076,
+      "longitude" : 0,
+      "observedAt" : 1700000125.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1130.125,
+        "utc" : 1700000130.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/130",
+      "latitude" : 0.0035073541572443996,
+      "longitude" : 0,
+      "observedAt" : 1700000130.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1135.125,
+        "utc" : 1700000135.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/135",
+      "latitude" : 0.003642252394061492,
+      "longitude" : 0,
+      "observedAt" : 1700000135.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1140.125,
+        "utc" : 1700000140.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/140",
+      "latitude" : 0.0037771506308785846,
+      "longitude" : 0,
+      "observedAt" : 1700000140.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1145.125,
+        "utc" : 1700000145.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/145",
+      "latitude" : 0.003912048867695677,
+      "longitude" : 0,
+      "observedAt" : 1700000145.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1150.125,
+        "utc" : 1700000150.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/150",
+      "latitude" : 0.004046947104512769,
+      "longitude" : 0,
+      "observedAt" : 1700000150.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1155.125,
+        "utc" : 1700000155.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/155",
+      "latitude" : 0.004181845341329861,
+      "longitude" : 0,
+      "observedAt" : 1700000155.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1160.125,
+        "utc" : 1700000160.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/160",
+      "latitude" : 0.0043167435781469535,
+      "longitude" : 0,
+      "observedAt" : 1700000160.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1165.125,
+        "utc" : 1700000165.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/165",
+      "latitude" : 0.004451641814964046,
+      "longitude" : 0,
+      "observedAt" : 1700000165.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1170.125,
+        "utc" : 1700000170.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/170",
+      "latitude" : 0.0045865400517811385,
+      "longitude" : 0,
+      "observedAt" : 1700000170.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1175.125,
+        "utc" : 1700000175.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/175",
+      "latitude" : 0.00472143828859823,
+      "longitude" : 0,
+      "observedAt" : 1700000175.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1180.125,
+        "utc" : 1700000180.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/180",
+      "latitude" : 0.0048563365254153225,
+      "longitude" : 0,
+      "observedAt" : 1700000180.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1185.125,
+        "utc" : 1700000185.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/185",
+      "latitude" : 0.004991234762232415,
+      "longitude" : 0,
+      "observedAt" : 1700000185.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1190.125,
+        "utc" : 1700000190.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/190",
+      "latitude" : 0.0051261329990495074,
+      "longitude" : 0,
+      "observedAt" : 1700000190.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1195.125,
+        "utc" : 1700000195.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/195",
+      "latitude" : 0.0052610312358666,
+      "longitude" : 0,
+      "observedAt" : 1700000195.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1200.125,
+        "utc" : 1700000200.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/200",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000200.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1205.125,
+        "utc" : 1700000205.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/205",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000205.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1210.125,
+        "utc" : 1700000210.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/210",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000210.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1215.125,
+        "utc" : 1700000215.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/215",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000215.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1220.125,
+        "utc" : 1700000220.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/220",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000220.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1225.125,
+        "utc" : 1700000225.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/225",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000225.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1230.125,
+        "utc" : 1700000230.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/230",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000230.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1235.125,
+        "utc" : 1700000235.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/235",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000235.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1240.125,
+        "utc" : 1700000240.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/240",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000240.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1245.125,
+        "utc" : 1700000245.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/245",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000245.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1250.125,
+        "utc" : 1700000250.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/250",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000250.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1255.125,
+        "utc" : 1700000255.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/255",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000255.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1260.125,
+        "utc" : 1700000260.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/260",
+      "latitude" : 0.005395929472683692,
+      "longitude" : 0,
+      "observedAt" : 1700000260.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1265.125,
+        "utc" : 1700000265.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/265",
+      "latitude" : 0.005530827709500784,
+      "longitude" : 0,
+      "observedAt" : 1700000265.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1270.125,
+        "utc" : 1700000270.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/270",
+      "latitude" : 0.005665725946317876,
+      "longitude" : 0,
+      "observedAt" : 1700000270.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1275.125,
+        "utc" : 1700000275.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/275",
+      "latitude" : 0.005800624183134969,
+      "longitude" : 0,
+      "observedAt" : 1700000275.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1280.125,
+        "utc" : 1700000280.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/280",
+      "latitude" : 0.005935522419952061,
+      "longitude" : 0,
+      "observedAt" : 1700000280.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1285.125,
+        "utc" : 1700000285.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/285",
+      "latitude" : 0.006070420656769154,
+      "longitude" : 0,
+      "observedAt" : 1700000285.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1290.125,
+        "utc" : 1700000290.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/290",
+      "latitude" : 0.006205318893586245,
+      "longitude" : 0,
+      "observedAt" : 1700000290.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1295.125,
+        "utc" : 1700000295.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/295",
+      "latitude" : 0.006340217130403338,
+      "longitude" : 0,
+      "observedAt" : 1700000295.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1300.125,
+        "utc" : 1700000300.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/300",
+      "latitude" : 0.00647511536722043,
+      "longitude" : 0,
+      "observedAt" : 1700000300.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1305.125,
+        "utc" : 1700000305.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/305",
+      "latitude" : 0.00647511536722043,
+      "longitude" : 0,
+      "observedAt" : 1700000305.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1310.125,
+        "utc" : 1700000310.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/310",
+      "latitude" : 0.00647511536722043,
+      "longitude" : 0,
+      "observedAt" : 1700000310.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1315.125,
+        "utc" : 1700000315.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/315",
+      "latitude" : 0.00647511536722043,
+      "longitude" : 0,
+      "observedAt" : 1700000315.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1320.125,
+        "utc" : 1700000320.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/320",
+      "latitude" : 0.00647511536722043,
+      "longitude" : 0,
+      "observedAt" : 1700000320.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1325.125,
+        "utc" : 1700000325.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/325",
+      "latitude" : 0.00647511536722043,
+      "longitude" : 0,
+      "observedAt" : 1700000325.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1330.125,
+        "utc" : 1700000330.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/330",
+      "latitude" : 0.00647511536722043,
+      "longitude" : 0,
+      "observedAt" : 1700000330.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1335.125,
+        "utc" : 1700000335.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/335",
+      "latitude" : 0.006610013604037523,
+      "longitude" : 0,
+      "observedAt" : 1700000335.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1340.125,
+        "utc" : 1700000340.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/340",
+      "latitude" : 0.006744911840854615,
+      "longitude" : 0,
+      "observedAt" : 1700000340.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1345.125,
+        "utc" : 1700000345.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/345",
+      "latitude" : 0.006879810077671707,
+      "longitude" : 0,
+      "observedAt" : 1700000345.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1350.125,
+        "utc" : 1700000350.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/350",
+      "latitude" : 0.007014708314488799,
+      "longitude" : 0,
+      "observedAt" : 1700000350.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1355.125,
+        "utc" : 1700000355.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/355",
+      "latitude" : 0.007149606551305892,
+      "longitude" : 0,
+      "observedAt" : 1700000355.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1360.125,
+        "utc" : 1700000360.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/360",
+      "latitude" : 0.007284504788122984,
+      "longitude" : 0,
+      "observedAt" : 1700000360.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1365.125,
+        "utc" : 1700000365.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/365",
+      "latitude" : 0.007419403024940077,
+      "longitude" : 0,
+      "observedAt" : 1700000365.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1370.125,
+        "utc" : 1700000370.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/370",
+      "latitude" : 0.007554301261757169,
+      "longitude" : 0,
+      "observedAt" : 1700000370.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1375.125,
+        "utc" : 1700000375.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/375",
+      "latitude" : 0.007689199498574261,
+      "longitude" : 0,
+      "observedAt" : 1700000375.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1380.125,
+        "utc" : 1700000380.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/380",
+      "latitude" : 0.007824097735391354,
+      "longitude" : 0,
+      "observedAt" : 1700000380.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1385.125,
+        "utc" : 1700000385.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/385",
+      "latitude" : 0.007958995972208446,
+      "longitude" : 0,
+      "observedAt" : 1700000385.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1390.125,
+        "utc" : 1700000390.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/390",
+      "latitude" : 0.008093894209025537,
+      "longitude" : 0,
+      "observedAt" : 1700000390.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1395.125,
+        "utc" : 1700000395.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/395",
+      "latitude" : 0.00822879244584263,
+      "longitude" : 0,
+      "observedAt" : 1700000395.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1400.125,
+        "utc" : 1700000400.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/400",
+      "latitude" : 0.008363690682659722,
+      "longitude" : 0,
+      "observedAt" : 1700000400.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1405.125,
+        "utc" : 1700000405.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/405",
+      "latitude" : 0.008498588919476815,
+      "longitude" : 0,
+      "observedAt" : 1700000405.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1410.125,
+        "utc" : 1700000410.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/410",
+      "latitude" : 0.008633487156293907,
+      "longitude" : 0,
+      "observedAt" : 1700000410.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1415.125,
+        "utc" : 1700000415.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/415",
+      "latitude" : 0.008768385393110999,
+      "longitude" : 0,
+      "observedAt" : 1700000415.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1420.125,
+        "utc" : 1700000420.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/420",
+      "latitude" : 0.008903283629928092,
+      "longitude" : 0,
+      "observedAt" : 1700000420.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1425.125,
+        "utc" : 1700000425.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/425",
+      "latitude" : 0.009038181866745184,
+      "longitude" : 0,
+      "observedAt" : 1700000425.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1430.125,
+        "utc" : 1700000430.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/430",
+      "latitude" : 0.009173080103562277,
+      "longitude" : 0,
+      "observedAt" : 1700000430.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1435.125,
+        "utc" : 1700000435.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/435",
+      "latitude" : 0.009307978340379369,
+      "longitude" : 0,
+      "observedAt" : 1700000435.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1440.125,
+        "utc" : 1700000440.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/440",
+      "latitude" : 0.00944287657719646,
+      "longitude" : 0,
+      "observedAt" : 1700000440.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1445.125,
+        "utc" : 1700000445.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/445",
+      "latitude" : 0.009577774814013553,
+      "longitude" : 0,
+      "observedAt" : 1700000445.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1450.125,
+        "utc" : 1700000450.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/450",
+      "latitude" : 0.009712673050830645,
+      "longitude" : 0,
+      "observedAt" : 1700000450.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1455.125,
+        "utc" : 1700000455.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/455",
+      "latitude" : 0.009847571287647738,
+      "longitude" : 0,
+      "observedAt" : 1700000455.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1460.125,
+        "utc" : 1700000460.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/460",
+      "latitude" : 0.00998246952446483,
+      "longitude" : 0,
+      "observedAt" : 1700000460.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1465.125,
+        "utc" : 1700000465.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/465",
+      "latitude" : 0.010117367761281922,
+      "longitude" : 0,
+      "observedAt" : 1700000465.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1470.125,
+        "utc" : 1700000470.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/470",
+      "latitude" : 0.010252265998099015,
+      "longitude" : 0,
+      "observedAt" : 1700000470.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1475.125,
+        "utc" : 1700000475.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/475",
+      "latitude" : 0.010387164234916106,
+      "longitude" : 0,
+      "observedAt" : 1700000475.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1480.125,
+        "utc" : 1700000480.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/480",
+      "latitude" : 0.0105220624717332,
+      "longitude" : 0,
+      "observedAt" : 1700000480.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1485.125,
+        "utc" : 1700000485.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/485",
+      "latitude" : 0.010656960708550291,
+      "longitude" : 0,
+      "observedAt" : 1700000485.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1490.125,
+        "utc" : 1700000490.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/490",
+      "latitude" : 0.010791858945367385,
+      "longitude" : 0,
+      "observedAt" : 1700000490.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1495.125,
+        "utc" : 1700000495.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/495",
+      "latitude" : 0.010926757182184476,
+      "longitude" : 0,
+      "observedAt" : 1700000495.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1500.125,
+        "utc" : 1700000500.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/500",
+      "latitude" : 0.011061655419001568,
+      "longitude" : 0,
+      "observedAt" : 1700000500.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1505.125,
+        "utc" : 1700000505.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/505",
+      "latitude" : 0.011196553655818661,
+      "longitude" : 0,
+      "observedAt" : 1700000505.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1510.125,
+        "utc" : 1700000510.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/510",
+      "latitude" : 0.011331451892635753,
+      "longitude" : 0,
+      "observedAt" : 1700000510.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1515.125,
+        "utc" : 1700000515.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/515",
+      "latitude" : 0.011466350129452846,
+      "longitude" : 0,
+      "observedAt" : 1700000515.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1520.125,
+        "utc" : 1700000520.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/520",
+      "latitude" : 0.011601248366269938,
+      "longitude" : 0,
+      "observedAt" : 1700000520.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1525.125,
+        "utc" : 1700000525.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/525",
+      "latitude" : 0.01173614660308703,
+      "longitude" : 0,
+      "observedAt" : 1700000525.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1530.125,
+        "utc" : 1700000530.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/530",
+      "latitude" : 0.011871044839904123,
+      "longitude" : 0,
+      "observedAt" : 1700000530.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1535.125,
+        "utc" : 1700000535.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/535",
+      "latitude" : 0.012005943076721214,
+      "longitude" : 0,
+      "observedAt" : 1700000535.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1540.125,
+        "utc" : 1700000540.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/540",
+      "latitude" : 0.012140841313538308,
+      "longitude" : 0,
+      "observedAt" : 1700000540.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1545.125,
+        "utc" : 1700000545.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/545",
+      "latitude" : 0.0122757395503554,
+      "longitude" : 0,
+      "observedAt" : 1700000545.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1550.125,
+        "utc" : 1700000550.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/550",
+      "latitude" : 0.01241063778717249,
+      "longitude" : 0,
+      "observedAt" : 1700000550.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1555.125,
+        "utc" : 1700000555.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/555",
+      "latitude" : 0.012545536023989584,
+      "longitude" : 0,
+      "observedAt" : 1700000555.25,
+      "source" : "synthetic"
+    },
+    {
+      "altitude" : -2.5,
+      "delivered" : {
+        "epoch" : "00000000-0000-4000-8000-000000000200",
+        "uptime" : 1560.125,
+        "utc" : 1700000560.375
+      },
+      "horizontalAccuracy" : 5,
+      "id" : "gps\/560",
+      "latitude" : 0.012680434260806676,
+      "longitude" : 0,
+      "observedAt" : 1700000560.25,
+      "source" : "synthetic"
+    }
+  ],
+  "run" : {
+    "activeSeconds" : 530,
+    "appVersion" : "sync-fixture",
+    "checkpoint" : {
+      "epoch" : "00000000-0000-4000-8000-000000000200",
+      "uptime" : 1560,
+      "utc" : 1700000560.25
+    },
+    "endedAt" : 1700000560.25,
+    "formatVersion" : 2,
+    "generation" : "00000000-0000-4000-8000-000000000105",
+    "heartRate" : {
+      "source" : {
+        "_0" : {
+          "device" : "00000000-0000-4000-8000-000000000400",
+          "id" : "bluetooth:00000000-0000-4000-8000-000000000400",
+          "name" : "Synthetic HRM"
+        }
+      }
+    },
+    "id" : {
+      "value" : "00000000-0000-4000-8000-000000000005"
+    },
+    "intervals" : [
+      {
+        "clockAmbiguous" : false,
+        "end" : 1700000300.25,
+        "seconds" : 300,
+        "start" : 1700000000.25
+      },
+      {
+        "clockAmbiguous" : false,
+        "end" : 1700000560.25,
+        "seconds" : 230,
+        "start" : 1700000330.25
+      }
+    ],
+    "localOffsetSeconds" : 3600,
+    "revision" : 10,
+    "startedAt" : 1700000000.25,
+    "state" : "saved"
+  }
+}

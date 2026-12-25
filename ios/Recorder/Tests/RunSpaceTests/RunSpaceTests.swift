@@ -44,6 +44,18 @@ private func prepared(_ inspection: RecordingInspection, key: String = RecordKey
     #expect(await host.records.isEmpty)
 }
 
+/// The fixture is 94 steps of 15 metres at 3 m/s, with a minute's stop and half a minute's pause. Android tests the same numbers.
+@Test func aFinishedRunCountsTheTimeSpentMoving() throws {
+    let activity = try RunDocument(recording("splits")).activity
+    #expect(activity.elapsedTime == 560 && activity.movingTime == 470)
+    #expect(activity.distance.flatMap(Double.init).map { abs($0 - 1_410) < 0.1 } == true)
+    let laps = try #require(activity.laps)
+    #expect(laps.map(\.movingTimeMs) == [333_333, 136_667])
+    #expect(laps.map(\.avgHeartRate) == [136, nil])
+    // 100 seconds at 120 and 65 at 160. Averaging the readings themselves would give 150.
+    #expect(activity.metrics?.avgHeartRate == 136 && activity.metrics?.maxHeartRate == 160)
+}
+
 @Test func preparingLeavesAnExistingRingAlone() async throws {
     let host = FakeHost()
     let space = RunSpace(session: try await signedIn(host))

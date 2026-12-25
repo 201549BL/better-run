@@ -76,8 +76,31 @@ import CryptoKit
         late.events.append(lateEvent)
         var empty = recording(4, format: 2, heartRate: .gpsOnly)
         empty.locations = []
+        // 1.4 km at 3 m/s, standing still for a minute and paused for half of one. Heart rate comes five times as often
+        // at the higher rate, so an average of the readings isn't the average over time.
+        var splits = recording(5, format: 2, heartRate: .source(belt))
+        let pauseStart = 300.0, pauseEnd = 330.0, finish = 560.0
+        splits.run.endedAt = start.addingTimeInterval(finish)
+        splits.run.activeSeconds = finish - (pauseEnd - pauseStart)
+        splits.run.checkpoint = mark(finish)
+        splits.run.intervals = [
+            ActiveInterval(start: start, end: start.addingTimeInterval(pauseStart), seconds: pauseStart, clockAmbiguous: false),
+            ActiveInterval(start: start.addingTimeInterval(pauseEnd), end: start.addingTimeInterval(finish), seconds: finish - pauseEnd, clockAmbiguous: false)
+        ]
+        var metres = 0.0
+        splits.locations = stride(from: 0.0, through: finish, by: 5).map { time in
+            let isStill = (201...260).contains(time) || (pauseStart + 1...pauseEnd).contains(time)
+            if time > 0, !isStill { metres += 15 }
+            return location("gps/\(Int(time))", time, metres / 111_194.93)
+        }
+        let readings = stride(from: 0.0, to: 100, by: 5).map { ($0, UInt8(120)) } + stride(from: 100.0, through: 160, by: 1).map { ($0, UInt8(160)) }
+        splits.heartRates = readings.map { time, bpm in
+            HRObservation(id: "hr/\(Int(time))", packet: Data([0, bpm]), delivered: mark(time), source: belt)
+        }
+        splits.checkpoints = [TimingCheckpoint(at: mark(finish), state: .saved, activeSeconds: splits.run.activeSeconds)]
         let fixtures = [("legacy-gps.json", gps), ("legacy-healthkit.json", legacy),
-                        ("bluetooth-r10.json", bluetooth), ("bluetooth-r11.json", late), ("empty.json", empty)]
+                        ("bluetooth-r10.json", bluetooth), ("bluetooth-r11.json", late), ("empty.json", empty),
+                        ("splits.json", splits)]
         func value(_ number: Double?) -> Any { number.map { $0 as Any } ?? NSNull() }
         var index: [[String: Any]] = []
         for (name, inspection) in fixtures {
@@ -93,6 +116,12 @@ import CryptoKit
                             "distanceMetres": value(metrics.summary.distanceMetres), "secondsPerKilometre": value(metrics.summary.secondsPerKilometre)],
                 "heartRate": ["averageBPM": value(metrics.heartRate.averageBPM), "maximumBPM": value(metrics.heartRate.maximumBPM),
                               "coveredActiveSeconds": metrics.heartRate.coveredActiveSeconds],
+                "stoppedSeconds": value(metrics.movement?.stoppedSeconds),
+                "splits": metrics.splits.map { split in
+                    ["kind": String(describing: split.kind), "distanceMetres": split.distanceMetres, "activeSeconds": split.activeSeconds,
+                     "secondsPerKilometre": value(split.secondsPerKilometre),
+                     "averageBPM": value(metrics.splitHeartRates[split.ordinal]?.averageBPM)] as [String: Any]
+                },
                 "issues": metrics.issues.map(\.rawValue).sorted()
             ])
         }
