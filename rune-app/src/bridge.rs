@@ -1,81 +1,54 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use rune::Waker;
 
-use super::model::{Action, Snapshot};
-
-#[cfg(target_os = "ios")]
-pub(super) type ActionHandler = extern "C" fn(*const u8, usize);
+use super::model::{Action, Screen};
 
 struct Bridge {
-    snapshot: Option<Arc<Snapshot>>,
+    screen: Option<Arc<Screen>>,
     wake: Option<Waker>,
-    #[cfg(target_os = "ios")]
-    handler: Option<ActionHandler>,
-    #[cfg(target_os = "android")]
+    /// Waiting for the Android host to take them. The iPhone's screens have no buttons.
     actions: Vec<Action>,
 }
 
 static BRIDGE: Mutex<Bridge> = Mutex::new(Bridge {
-    snapshot: None,
+    screen: None,
     wake: None,
-    #[cfg(target_os = "ios")]
-    handler: None,
-    #[cfg(target_os = "android")]
     actions: Vec::new(),
 });
 
+fn bridge() -> MutexGuard<'static, Bridge> {
+    BRIDGE.lock().expect("Better Run bridge poisoned")
+}
+
 pub(super) fn subscribe(wake: Waker) {
-    BRIDGE.lock().expect("Better Run bridge poisoned").wake = Some(wake);
+    bridge().wake = Some(wake);
 }
 
-pub(super) fn snapshot() -> Option<Arc<Snapshot>> {
-    BRIDGE
-        .lock()
-        .expect("Better Run bridge poisoned")
-        .snapshot
-        .clone()
+pub(super) fn screen() -> Option<Arc<Screen>> {
+    bridge().screen.clone()
 }
 
-pub(super) fn publish(bytes: &[u8]) {
-    let Ok(snapshot) = serde_json::from_slice::<Snapshot>(bytes) else {
-        eprintln!("Better Run received an invalid native snapshot");
-        return;
-    };
+/// Shows the host's screen. If it can't be read, the last one stays.
+pub(super) fn publish(json: &[u8]) -> Result<(), serde_json::Error> {
+    let screen = serde_json::from_slice(json)?;
     let wake = {
-        let mut bridge = BRIDGE.lock().expect("Better Run bridge poisoned");
-        bridge.snapshot = Some(Arc::new(snapshot));
+        let mut bridge = bridge();
+        bridge.screen = Some(Arc::new(screen));
         bridge.wake.clone()
     };
     if let Some(wake) = wake {
         wake();
     }
+    Ok(())
 }
 
-#[cfg(target_os = "ios")]
-pub(super) fn set_handler(handler: Option<ActionHandler>) {
-    BRIDGE.lock().expect("Better Run bridge poisoned").handler = handler;
-}
-
-#[cfg(target_os = "ios")]
 pub(super) fn send(action: Action) {
-    let handler = BRIDGE.lock().expect("Better Run bridge poisoned").handler;
-    if let (Some(handler), Ok(json)) = (handler, serde_json::to_vec(&action)) {
-        handler(json.as_ptr(), json.len());
-    }
-}
-
-#[cfg(target_os = "android")]
-pub(super) fn send(action: Action) {
-    BRIDGE
-        .lock()
-        .expect("Better Run bridge poisoned")
-        .actions
-        .push(action);
+    bridge().actions.push(action);
 }
 
 #[cfg(target_os = "android")]
 pub(super) fn drain_actions() -> String {
-    let actions = std::mem::take(&mut BRIDGE.lock().expect("Better Run bridge poisoned").actions);
-    serde_json::to_string(&actions).unwrap_or_else(|_| "[]".into())
+    let actions = std::mem::take(&mut bridge().actions);
+    serde_json::to_string(&actions).expect("actions are plain JSON")
 }

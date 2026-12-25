@@ -1,0 +1,12 @@
+{
+  "screen": "recordStats",
+  "stats": {
+    "activeTime": { "text": "0:31:07", "size": 25 },
+    "pace": { "text": "5:12 /km", "size": 21.5 },
+    "distance": { "text": "5.98 km", "size": 25 },
+    "labelSize": 12,
+    "labelLineHeight": 14.25,
+    "valueSize": 25,
+    "valueLineHeight": 29.75
+  }
+}

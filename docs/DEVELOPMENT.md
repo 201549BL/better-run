@@ -53,7 +53,7 @@ Use Rune for new interface components intended for both phones. The iPhone and A
 
 ## Build and test
 
-You need Xcode 27.3 with the Swift 6.4.4 toolchain, XcodeGen, Node, and the [pinned Rune and Rust setup](../rune-app/README.md). The app targets iOS 26 or later. The Swift recorder package's only remote dependency is Garmin's FIT library. The default **BetterRun** scheme uses `DebugRune` for run and test and `ReleaseRune` for archive.
+You need Xcode 27.3 with the Swift 6.4.4 toolchain, XcodeGen, Node, and the [pinned Rune and Rust setup](../rune-app/README.md). The app targets iOS 26 or later. The Swift recorder package's only remote dependency is Garmin's FIT library.
 
 Run the everyday checks from the repository root before every push:
 

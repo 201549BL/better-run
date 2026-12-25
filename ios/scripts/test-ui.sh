@@ -11,7 +11,7 @@ xcodebuild -project BetterRun.xcodeproj -scheme BetterRun -destination "$destina
     -derivedDataPath .build/simulator CODE_SIGNING_ALLOWED=NO build-for-testing
 
 products=.build/simulator/Build/Products
-xcrun simctl install "$SIM_UDID" "$products/DebugRune-iphonesimulator/BetterRun.app"
+xcrun simctl install "$SIM_UDID" "$products/Debug-iphonesimulator/BetterRun.app"
 xcrun simctl privacy "$SIM_UDID" grant location no.eirikbjorndal.BetterRun
 # Recording needs a fix that keeps moving, for longer than the tests take.
 xcrun simctl location "$SIM_UDID" clear

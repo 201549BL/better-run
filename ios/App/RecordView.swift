@@ -2,16 +2,14 @@ import SwiftUI
 import UIKit
 import MapKit
 import RecorderCore
+import RuneContract
 
 struct RecordView: View {
     @Bindable var model: RunModel
     let isSelected: Bool
     var showHistory: () -> Void
-    #if BETTER_RUN_RUNE
-    var runeStats: ((RuneRecordStats) -> AnyView)? = nil
-    var runeSplits: (([RuneSplit]) -> AnyView)? = nil
     @ScaledMetric(relativeTo: .title2) private var compactValueSize = 25
-    #endif
+    @State private var rune = RuneViewHost()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
@@ -325,23 +323,17 @@ struct RecordView: View {
     }
 
     @ViewBuilder private var compactStatsSurface: some View {
-        #if BETTER_RUN_RUNE
-        if let runeStats, !dynamicTypeSize.isAccessibilitySize {
+        if isSelected, !dynamicTypeSize.isAccessibilitySize {
             compactStatsContent.hidden()
                 .overlay {
                     GeometryReader { geometry in
-                        runeStats(compactRecordStats(width: geometry.size.width))
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                        RuneContainer(host: rune, screen: .recordStats(compactRecordStats(width: geometry.size.width)))
                     }
                 }
                 .accessibilityRepresentation { compactStatsContent }
         } else {
             compactStatsContent
         }
-        #else
-        compactStatsContent
-        #endif
     }
 
     private var compactStatsContent: some View {
@@ -353,26 +345,21 @@ struct RecordView: View {
         }
     }
 
-    #if BETTER_RUN_RUNE
     private func compactRecordStats(width: CGFloat) -> RuneRecordStats {
-        let activeTime = RunFormatting.duration(activeSeconds)
-        let pace = RunFormatting.pace(averagePace)
-        let distance = "\(distanceInKilometres) km"
         let labelFont = UIFont.preferredFont(forTextStyle: .caption1)
         let valueFont = UIFont.monospacedDigitSystemFont(ofSize: compactValueSize, weight: .semibold)
         let columnWidth = max(0, (width - 40) / 3)
-        let sizes = [activeTime, pace, distance].map { value in
-            let ideal = (value as NSString).size(withAttributes: [.font: valueFont]).width
+        func fitted(_ text: String) -> RuneRecordStats.Value {
+            let ideal = (text as NSString).size(withAttributes: [.font: valueFont]).width
             // Leave SwiftUI's trailing glyph clearance when fitting a value to one line.
             let scale = ideal > columnWidth ? max(0.65, (columnWidth - 3) / ideal) : 1
-            return Double(compactValueSize * scale)
+            return .init(text: text, size: Double(compactValueSize * scale))
         }
-        return RuneRecordStats(activeTime: activeTime, pace: pace, distance: distance,
-                               labelSize: Double(labelFont.pointSize), valueSize: Double(compactValueSize),
-                               valueSizes: sizes, labelLineHeight: Double(labelFont.lineHeight),
-                               valueLineHeight: Double(valueFont.lineHeight))
+        return RuneRecordStats(activeTime: fitted(RunFormatting.duration(activeSeconds)), pace: fitted(RunFormatting.pace(averagePace)),
+                               distance: fitted("\(distanceInKilometres) km"),
+                               labelSize: Double(labelFont.pointSize), labelLineHeight: Double(labelFont.lineHeight),
+                               valueSize: Double(compactValueSize), valueLineHeight: Double(valueFont.lineHeight))
     }
-    #endif
 
     private var expandedStats: some View {
         let splits = canShowRecordingMap ? latestMetrics?.splits ?? [] : []
@@ -418,22 +405,18 @@ struct RecordView: View {
     }
 
     @ViewBuilder private func recentSplits(_ splits: ArraySlice<RunSplit>) -> some View {
-        #if BETTER_RUN_RUNE
-        if let runeSplits, dynamicTypeSize == .large {
+        if isSelected, dynamicTypeSize == .large {
             let stats = splits.map { split in
                 RuneSplit(ordinal: split.ordinal, pace: split.secondsPerKilometre.map { RunFormatting.pace($0) } ?? "–:––",
                           progress: min(1, split.distanceMetres / 1_000), partial: split.kind == .partial)
             }
             let content = recentSplitsContent(splits)
             content.hidden()
-                .overlay { runeSplits(stats).allowsHitTesting(false).accessibilityHidden(true) }
+                .overlay { RuneContainer(host: rune, screen: .recordSplits(stats)) }
                 .accessibilityRepresentation { content }
         } else {
             recentSplitsContent(splits)
         }
-        #else
-        recentSplitsContent(splits)
-        #endif
     }
 
     private func recentSplitsContent(_ splits: ArraySlice<RunSplit>) -> some View {

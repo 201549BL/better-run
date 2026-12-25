@@ -1,0 +1,21 @@
+{
+  "screen": "record",
+  "state": "ready",
+  "activeTime": "0:00:00",
+  "distance": "0.00",
+  "splits": [],
+  "gps": {
+    "status": "Precise location permission is needed",
+    "action": { "command": "findGps", "label": "Allow location", "enabled": true, "style": "primary" }
+  },
+  "belt": {
+    "status": "Wear your belt in open connection mode.",
+    "nearby": [{ "id": "C8:9A:01:23:45:67", "name": "Chest belt" }],
+    "actions": [{ "command": "findBelts", "label": "Find heart-rate belts", "enabled": true, "style": "primary" }]
+  },
+  "notices": [],
+  "controls": [
+    { "command": "startWithoutHeartRate", "label": "Start without heart rate", "enabled": false, "style": "primary" }
+  ],
+  "more": [{ "command": "showDiagnostics", "label": "Recording diagnostics", "enabled": true, "style": "secondary" }]
+}

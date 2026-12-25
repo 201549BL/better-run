@@ -1,0 +1,20 @@
+{
+  "screen": "run",
+  "id": "00000000-0000-4000-8000-000000000001",
+  "title": "Outdoor run",
+  "date": "December 23, 2026 · 17:40",
+  "distance": "Unavailable",
+  "pace": "Unavailable",
+  "activeTime": "0:00:20",
+  "elapsedTime": "0:00:20",
+  "route": [],
+  "heartRate": [],
+  "splits": [],
+  "notices": [],
+  "issue": "This phone can’t save right now. Try again.",
+  "actions": [
+    { "command": "resume", "label": "Resume recording", "enabled": true, "style": "secondary" },
+    { "command": "discard", "label": "Discard run", "enabled": true, "style": "destructive" },
+    { "command": "save", "label": "Save locally", "enabled": true, "style": "primary" }
+  ]
+}

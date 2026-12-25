@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     var body: some Scene {
         WindowGroup {
-            rootView
+            RunTabs(model: model)
                 .task { await model.boot() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .background { model.capture.stopPreviews() }
@@ -27,25 +27,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in model.batteryObservation() }
         }
     }
-
-    @ViewBuilder private var rootView: some View {
-        #if BETTER_RUN_RUNE
-        RuneAppView(model: model)
-        #else
-        RunTabs(model: model)
-        #endif
-    }
 }
 
 private enum RunTab: Hashable { case history, record, account }
 
 struct RunTabs: View {
     @Bindable var model: RunModel
-    #if BETTER_RUN_RUNE
-    var runeStats: ((RuneRecordStats) -> AnyView)? = nil
-    var runeSplits: (([RuneSplit]) -> AnyView)? = nil
-    var runeAccountStatus: (() -> AnyView)? = nil
-    #endif
     @State private var selectedTab: RunTab = .record
     @State private var signingIn = false
 
@@ -60,11 +47,11 @@ struct RunTabs: View {
                 .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
                 .tag(RunTab.history)
             NavigationStack {
-                recordScreen
+                RecordView(model: model, isSelected: selectedTab == .record, showHistory: { selectedTab = .history })
             }
                 .tabItem { Label("Record", systemImage: "record.circle") }
                 .tag(RunTab.record)
-            NavigationStack { accountScreen }
+            NavigationStack { AccountView(model: model.account, runs: model, signIn: { signingIn = true }) }
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
                 .tag(RunTab.account)
         }
@@ -74,26 +61,5 @@ struct RunTabs: View {
         // Signing in rebuilds History, so the sheet belongs to the tabs.
         .sheet(isPresented: $signingIn) { SignInView(model: model.account) }
         .tint(RunStyle.accent)
-    }
-
-    private var recordScreen: some View {
-        #if BETTER_RUN_RUNE
-        RecordView(model: model, isSelected: selectedTab == .record,
-                   showHistory: { selectedTab = .history },
-                   runeStats: selectedTab == .record ? runeStats : nil,
-                   runeSplits: selectedTab == .record ? runeSplits : nil)
-        #else
-        RecordView(model: model, isSelected: selectedTab == .record,
-                   showHistory: { selectedTab = .history })
-        #endif
-    }
-
-    @ViewBuilder private var accountScreen: some View {
-        #if BETTER_RUN_RUNE
-        if selectedTab == .account, let runeAccountStatus { runeAccountStatus() }
-        else { AccountView(model: model.account, runs: model, signIn: { signingIn = true }) }
-        #else
-        AccountView(model: model.account, runs: model, signIn: { signingIn = true })
-        #endif
     }
 }

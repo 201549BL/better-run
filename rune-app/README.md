@@ -1,6 +1,8 @@
 # Better Run in Rune
 
-Rune is the default mobile build for Better Run on iPhone and Android. The desktop preview uses synthetic recordings from Better Run’s Swift test fixtures.
+Rune draws the Android app's pages, and two parts of the iPhone's recording screen. The desktop preview shows the Android pages with the samples in `contract/`.
+
+A host sends one JSON message for the screen it wants, and Rune sends back what the runner pressed. [`src/model.rs`](src/model.rs) defines both. A missing or unknown field is an error. The samples in `contract/` are checked by the Rust, Swift and Kotlin tests, so a message can't change on one side only.
 
 ## Desktop development
 
@@ -15,21 +17,21 @@ cargo test --locked
 cargo run --locked
 ```
 
-For live patches on macOS or Linux, put Dioxus CLI `0.7.10` on `PATH` and run `rune dev --mode hot`. Eligible edits inside `src/view.rs` update the running preview. Structural changes trigger a rebuild and restart. `rune dev --mode restart` starts the watch loop with Cargo alone. [Dioxus downloads](https://github.com/DioxusLabs/dioxus/releases/tag/v0.7.10) · [Rune CLI guide](https://github.com/anomalyco/rune/blob/91e2fb895f8d14243879a495ba23579ce3c38906/crates/rune-cli/README.md)
+For live patches on macOS or Linux, put Dioxus CLI `0.7.10` on `PATH` and run `rune dev --mode hot`. Eligible edits inside `src/android_pages.rs` and `src/android_record.rs` update the running preview. Structural changes trigger a rebuild and restart. `rune dev --mode restart` starts the watch loop with Cargo alone. [Dioxus downloads](https://github.com/DioxusLabs/dioxus/releases/tag/v0.7.10) · [Rune CLI guide](https://github.com/anomalyco/rune/blob/91e2fb895f8d14243879a495ba23579ce3c38906/crates/rune-cli/README.md)
 
 The desktop binary can render snapshots at mobile dimensions.
 
 ```sh
 cargo run --locked -- --size 402x800 --snap /tmp/better-run-history.png
-cargo run --locked -- --size 402x800 --scene record --snap /tmp/better-run-record.png
-cargo run --locked -- --size 402x800 --scene detail --snap /tmp/better-run-detail.png
+cargo run --locked -- --size 402x800 --scene recording --snap /tmp/better-run-recording.png
+cargo run --locked -- --size 402x800 --scene run --snap /tmp/better-run-run.png
 ```
 
-To refresh the preview data after the Swift fixtures change, run `cargo test --locked regenerate_history_samples -- --ignored`. The regular test suite checks that `samples/history.json` matches the Swift fixtures.
+The other scenes are `ready`, `recovery`, `review` and `account`.
 
 ## iOS
 
-The default **BetterRun** Xcode scheme embeds Rune in the compact recording metrics, expanded recording splits, and the Account status shown when cloud backup is unconfigured. SwiftUI provides the original Liquid Glass navigation, MapKit, recording controls, rounded workout numerals, History, and account workflows. Both schemes use the original app ID, SQLite recorder, Keychain, background capabilities, Live Activity, and cloud client. The **BetterRunSwiftUI** reference scheme draws all screens in SwiftUI for comparison.
+Rune draws the compact recording metrics and the expanded splits. SwiftUI draws everything else, and handles taps and VoiceOver for those two as well.
 
 From the repository root on Apple Silicon, set `SIM_UDID` to a dedicated booted simulator from `xcrun simctl list devices booted`.
 
@@ -38,7 +40,7 @@ rustup target add --toolchain 1.99.1 aarch64-apple-ios-sim
 xcodebuild -project ios/BetterRun.xcodeproj -scheme BetterRun \
   -destination "platform=iOS Simulator,id=$SIM_UDID" \
   -derivedDataPath ios/.build/rune CODE_SIGNING_ALLOWED=NO build
-xcrun simctl install "$SIM_UDID" ios/.build/rune/Build/Products/DebugRune-iphonesimulator/BetterRun.app
+xcrun simctl install "$SIM_UDID" ios/.build/rune/Build/Products/Debug-iphonesimulator/BetterRun.app
 xcrun simctl launch "$SIM_UDID" no.eirikbjorndal.BetterRun
 ```
 

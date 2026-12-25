@@ -10,6 +10,7 @@ let package = Package(
         .library(name: "Atproto", targets: ["Atproto"]),
         .library(name: "RunSpace", targets: ["RunSpace"]),
         .library(name: "TrackFiles", targets: ["TrackFiles"]),
+        .library(name: "RuneContract", targets: ["RuneContract"]),
         .executable(name: "recorder-probe", targets: ["RecorderProbe"]),
         .executable(name: "run-space-probe", targets: ["RunSpaceProbe"])
     ],
@@ -23,6 +24,8 @@ let package = Package(
         .target(name: "Atproto"),
         .target(name: "TrackFiles", dependencies: ["RecorderCore", .product(name: "FITSwiftSDK", package: "fit-swift-sdk")]),
         .testTarget(name: "TrackFilesTests", dependencies: ["TrackFiles", "RecorderCore"]),
+        .target(name: "RuneContract"),
+        .testTarget(name: "RuneContractTests", dependencies: ["RuneContract"]),
         .target(name: "RunSpace", dependencies: ["Atproto", "RecorderCore", "TrackFiles"]),
         .testTarget(name: "RunSpaceTests", dependencies: ["RunSpace", "Atproto", "RecorderCore", "SQLiteRecordingStore", "TrackFiles"]),
         .executableTarget(name: "RunSpaceProbe", dependencies: ["RunSpace", "Atproto", "RecorderCore"]),

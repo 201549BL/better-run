@@ -116,7 +116,7 @@ Use UTC timestamps for storage and preserve the run's local date offset for disp
 
 | Part | Proposed choice | Responsibility |
 | --- | --- | --- |
-| iPhone interface | SwiftUI with embedded Rune views. | SwiftUI provides native navigation, recording controls, history, and account workflows. Rune draws the compact recording metrics, expanded splits, and unconfigured account status. |
+| iPhone interface | SwiftUI with embedded Rune views. | SwiftUI provides native navigation, recording controls, history, and account workflows. Rune draws the compact recording metrics and the expanded splits. |
 | Android interface | Rune with an Android host. | Rune draws recording controls and stats, history, and run review. Android provides navigation, the map, permissions, and file export. |
 | Platform workout integration | Optional HealthKit workout sessions. | Apple Health workout and supported recovery; local recording remains authoritative. |
 | Route capture | Core Location. | Timestamped location observations during the workout. |

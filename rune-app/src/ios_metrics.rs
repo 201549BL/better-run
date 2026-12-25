@@ -1,6 +1,6 @@
 use rune::{Align, Color, El, TextStyle, col, row, text, tok::Family};
 
-use super::model::RecordStats;
+use super::model::{Fitted, RecordStats};
 
 pub(super) fn instrument() -> El {
     // Match the surrounding SwiftUI card's sRGB instrument fill.
@@ -10,36 +10,24 @@ pub(super) fn instrument() -> El {
         .fill(rune::color::hex("#131d1f").unwrap())
 }
 
-pub(super) fn compact(stats: Option<&RecordStats>) -> El {
-    let Some(stats) = stats else {
-        return instrument();
-    };
-    let slots = [
-        ("Active time", stats.active_time.as_str()),
-        ("Avg. pace", stats.pace.as_str()),
-        ("Distance", stats.distance.as_str()),
-    ];
-
-    instrument().child(
-        row().w_full().gap(20.0).items_start().children(
-            slots
-                .into_iter()
-                .zip(stats.value_sizes)
-                .map(|((label, value), size)| metric(stats, label, value, size)),
-        ),
-    )
+pub(super) fn compact(stats: &RecordStats) -> El {
+    instrument().child(row().w_full().gap(20.0).items_start().children([
+        metric(stats, "Active time", &stats.active_time),
+        metric(stats, "Avg. pace", &stats.pace),
+        metric(stats, "Distance", &stats.distance),
+    ]))
 }
 
-fn metric(stats: &RecordStats, label: &str, value: &str, size: f32) -> El {
+fn metric(stats: &RecordStats, label: &str, value: &Fitted) -> El {
     let font = Family::Named("System Font");
     let label_style = TextStyle::new(stats.label_size, 400.0)
         .family(font)
         .lh(stats.label_line_height);
-    let value_style = TextStyle::new(size, 600.0)
+    let value_style = TextStyle::new(value.size, 600.0)
         .family(font)
         .features("'tnum' 1");
     // SwiftUI top-aligns values as the text shrinks to fit a column.
-    let baseline_adjustment = -2.0 / 3.0 - (stats.value_size - size) * 0.44;
+    let baseline_adjustment = -2.0 / 3.0 - (stats.value_size - value.size) * 0.44;
     col()
         .w(0.0)
         .min_w(0.0)
@@ -52,7 +40,7 @@ fn metric(stats: &RecordStats, label: &str, value: &str, size: f32) -> El {
                 .offset(0.0, 1.0 / 3.0),
         )
         .child(
-            text(value)
+            text(&value.text)
                 .font(value_style)
                 .color(Color::WHITE)
                 .truncate()

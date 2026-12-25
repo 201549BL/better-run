@@ -28,6 +28,7 @@ part_replays() {
 part_rust() {
     source "$root/scripts/rune-env.sh"
     cd "$root/rune-app"
+    cargo fmt --check
     cargo test --locked
 }
 

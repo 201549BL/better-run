@@ -2,9 +2,9 @@ use rune::{
     Align, Color, Cx, El, ScrollSpec, Shape, TextStyle, canvas, col, color::hex, row, text,
 };
 
-use super::model::{Activity, Button, Detail, Metric};
-use super::view::route_preview;
-use super::{State, Tab};
+use super::State;
+use super::model::{Account, Action, Activity, Button, Command, History, Metric, Run, Style, Tab};
+use super::route::route_preview;
 
 const PAGE_INSET: f32 = 16.0;
 const CARD_INSET: f32 = 16.0;
@@ -64,18 +64,6 @@ impl Palette {
     }
 }
 
-pub(super) fn page(state: &State, cx: &mut Cx<State>) -> El {
-    let p = Palette::new(cx);
-    if let Some(run) = &state.snapshot.detail {
-        return detail(run, &p);
-    }
-    match state.tab {
-        Tab::History => history(state, &p),
-        Tab::Account => account(state, &p),
-        Tab::Record => unreachable!("Record has its own Android page"),
-    }
-}
-
 fn scrolling_page(key: &str, background: Color) -> El {
     col()
         .key(key)
@@ -90,103 +78,30 @@ fn scrolling_page(key: &str, background: Color) -> El {
         .gap(16.0)
 }
 
-fn history(state: &State, p: &Palette) -> El {
-    let history = &state.snapshot.history;
-    let mut page = scrolling_page("history", p.background).h_full();
-    if !history.pending.is_empty() {
-        page = page.child(
-            card(p)
-                .child(p.heading("Pending upload", 18.0, 2))
-                .children(history.pending.iter().map(|run| {
-                    col()
-                        .key(&run.id)
-                        .gap(4.0)
-                        .child(p.text(&run.date, 15.0, 600.0, p.text))
-                        .child(
-                            p.text(
-                                run.issue
-                                    .as_deref()
-                                    .unwrap_or("Waiting for the server to confirm the save."),
-                                14.0,
-                                400.0,
-                                p.secondary,
-                            ),
-                        )
-                }))
-                .child(command_button(
-                    "retryUploads",
-                    "Retry uploads",
-                    None,
-                    true,
-                    Tone::Secondary,
-                    p,
-                )),
-        );
-    }
-    page = page.children(
-        history
-            .pending_issue
-            .as_deref()
-            .map(|issue| p.text(issue, 14.0, 400.0, p.secondary)),
-    );
-
-    if !history.signed_in && !history.local {
-        return page.child(empty_history(
-            "Your activities",
-            "Sign in from Account to see your saved runs.",
-            "Open Account",
-            Tab::Account,
-            p,
-        ));
-    }
-    page = page.children(
+pub(super) fn history(history: &History, cx: &Cx<State>) -> El {
+    let p = &Palette::new(cx);
+    let page = scrolling_page("history", p.background).h_full().children(
         history
             .note
             .as_deref()
             .map(|note| card(p).child(p.text(note, 16.0, 400.0, p.secondary))),
     );
-    if let Some(issue) = &history.issue {
-        page = page.child(
-            card(p)
-                .child(p.text(issue, 16.0, 400.0, p.secondary))
-                .child(command_button(
-                    "refreshHistory",
-                    "Try again",
-                    None,
-                    !history.loading,
-                    Tone::Secondary,
-                    p,
-                )),
-        );
-    } else if history.runs.is_empty() {
-        if !history.loaded || history.loading {
-            return page.child(p.text("Loading activities…", 16.0, 400.0, p.secondary));
-        }
-        if history.note.is_some() {
-            return page;
-        }
-        return page.child(empty_history(
-            "No saved runs yet",
-            "Record a run and save it to see it here.",
-            "Open Record",
-            Tab::Record,
-            p,
-        ));
+    // With an issue or a note there may be more runs than these, so "none yet" could be wrong.
+    if history.runs.is_empty() && history.issue.is_none() && history.note.is_none() {
+        return page.child(no_runs(p));
     }
-    page.children(history.runs.iter().map(|run| activity(run, p)))
-        .children(history.has_more.then(|| {
-            command_button(
-                "loadMoreHistory",
-                "Load more runs",
-                None,
-                !history.loading,
-                Tone::Secondary,
-                p,
+    page.children(history.issue.as_deref().map(|issue| {
+        card(p)
+            .child(p.text(issue, 16.0, 400.0, p.secondary))
+            .child(
+                button("refresh-history", "Try again", true, Style::Secondary, p)
+                    .on_press(|state: &mut State| state.send(Action::RefreshHistory)),
             )
-        }))
+    }))
+    .children(history.runs.iter().map(|run| activity(run, p)))
 }
 
-fn empty_history(title: &str, description: &str, action: &str, tab: Tab, p: &Palette) -> El {
+fn no_runs(p: &Palette) -> El {
     col()
         .w_full()
         .items_center()
@@ -194,15 +109,20 @@ fn empty_history(title: &str, description: &str, action: &str, tab: Tab, p: &Pal
         .pt(18.0)
         .gap(12.0)
         .child(runner(52.0, p.secondary))
-        .child(p.heading(title, 22.0, 2).align(Align::Center))
+        .child(p.heading("No saved runs yet", 22.0, 2).align(Align::Center))
         .child(
-            p.text(description, 16.0, 400.0, p.secondary)
-                .max_w(270.0)
-                .align(Align::Center),
+            p.text(
+                "Record a run and save it to see it here.",
+                16.0,
+                400.0,
+                p.secondary,
+            )
+            .max_w(270.0)
+            .align(Align::Center),
         )
         .child(
-            button(action, action, true, Tone::Primary, p)
-                .on_press(move |state: &mut State| state.select(tab)),
+            button("open-record", "Open Record", true, Style::Primary, p)
+                .on_press(|state: &mut State| state.send(Action::OpenTab { tab: Tab::Record })),
         )
 }
 
@@ -229,7 +149,7 @@ fn activity(run: &Activity, p: &Palette) -> El {
         .label(format!("Outdoor run, {}", run.date))
         .focusable(true)
         .press_on_return()
-        .on_press(move |state: &mut State| state.dispatch("openRun", Some(id.clone())))
+        .on_press(move |state: &mut State| state.send(Action::OpenRun { run: id.clone() }))
         .child(preview)
         .child(
             col()
@@ -263,12 +183,8 @@ fn activity(run: &Activity, p: &Palette) -> El {
         )
 }
 
-fn account(state: &State, p: &Palette) -> El {
-    let account = &state.snapshot.account;
-    let status = account
-        .note
-        .as_deref()
-        .unwrap_or("The Better Run server is not configured for this build.");
+pub(super) fn account(account: &Account, cx: &Cx<State>) -> El {
+    let p = &Palette::new(cx);
     let section = col()
         .w_full()
         .gap(8.0)
@@ -279,40 +195,27 @@ fn account(state: &State, p: &Palette) -> El {
                 .radius(24.0)
                 .fill(p.card)
                 .padding(16.0)
-                .gap(8.0)
-                .child(p.text(status, 16.0, 400.0, p.secondary))
-                .children(
-                    account
-                        .issue
-                        .as_deref()
-                        .map(|issue| p.text(issue, 15.0, 400.0, p.destructive)),
-                ),
+                .child(p.text(&account.note, 16.0, 400.0, p.secondary)),
         );
     scrolling_page("account", p.grouped).h_full().child(section)
 }
 
-fn detail(run: &Detail, p: &Palette) -> El {
-    let title = if run.title.is_empty() {
-        "Outdoor run"
-    } else {
-        &run.title
-    };
+pub(super) fn run(run: &Run, cx: &Cx<State>) -> El {
+    let p = &Palette::new(cx);
     let overview = col()
         .gap(6.0)
-        .children((!run.date.is_empty()).then(|| p.text(&run.date, 15.0, 400.0, p.secondary)))
-        .child(p.heading(title, 34.0, 1));
-    let mut body = scrolling_page("run-detail", p.background);
-    if run.loading {
-        return body.h_full().child(overview).child(p.text(
-            "Loading this run…",
-            16.0,
-            400.0,
-            p.secondary,
-        ));
-    }
+        .children(
+            run.date
+                .as_deref()
+                .map(|date| p.text(date, 15.0, 400.0, p.secondary)),
+        )
+        .child(p.heading(&run.title, 34.0, 1));
     let route = route_preview(&run.route, p.route, p.accent).map(|view| view.h(220.0));
-    let seen_recording = !run.actions.is_empty();
-    body = body
+    let (footer, actions): (Vec<_>, Vec<_>) = run
+        .actions
+        .iter()
+        .partition(|button| matches!(button.command, Command::Discard | Command::Save));
+    let body = scrolling_page("run", p.background)
         .children(
             run.issue
                 .as_deref()
@@ -321,7 +224,8 @@ fn detail(run: &Detail, p: &Palette) -> El {
         .child(
             card(p)
                 .children(route.or_else(|| {
-                    seen_recording.then(|| {
+                    // Diagnostics have no actions, and say what is missing in words.
+                    (!run.actions.is_empty()).then(|| {
                         col()
                             .min_h(78.0)
                             .center()
@@ -353,57 +257,38 @@ fn detail(run: &Detail, p: &Palette) -> El {
                     .map(|notice| p.text(notice, 15.0, 400.0, p.secondary)),
             )
         }))
-        .children(
-            run.actions
-                .iter()
-                .filter(|button| !review_footer_button(run, button))
-                .map(|button| detail_button(run, button, p)),
-        );
+        .children(actions.into_iter().map(|button| run_button(run, button, p)));
 
-    let mut footer = ["discardRun", "saveRun"]
-        .into_iter()
-        .filter_map(|kind| {
-            run.actions
-                .iter()
-                .find(|button| review_footer_button(run, button) && button.kind == kind)
-        })
-        .peekable();
     col()
         .w_full()
         .h_full()
         .fill(p.background)
         .child(body)
-        .children(footer.peek().is_some().then(|| {
+        .children((!footer.is_empty()).then(|| {
             let layout = if p.stacked {
                 col().gap(8.0)
             } else {
                 row().gap(12.0)
             };
-            layout
-                .w_full()
-                .padding(16.0)
-                .children(footer.map(|button| detail_button(run, button, p).grow(1.0)))
+            layout.w_full().padding(16.0).children(
+                footer
+                    .into_iter()
+                    .map(|button| run_button(run, button, p).grow(1.0)),
+            )
         }))
 }
 
-fn review_footer_button(run: &Detail, button: &Button) -> bool {
-    run.is_review && matches!(button.kind.as_str(), "saveRun" | "discardRun")
-}
-
-fn detail_button(run: &Detail, button: &Button, p: &Palette) -> El {
-    let tone = match button.style.as_deref() {
-        Some("primary") => Tone::Primary,
-        Some("destructive") => Tone::Destructive,
-        _ => Tone::Secondary,
-    };
-    command_button(
-        &button.kind,
-        &button.label,
-        Some(run.id.clone()),
-        button.enabled,
-        tone,
+fn run_button(run: &Run, model: &Button, p: &Palette) -> El {
+    let command = model.command;
+    let id = run.id.clone();
+    button(
+        &format!("run-{command:?}"),
+        &model.label,
+        model.enabled,
+        model.style,
         p,
     )
+    .on_press(move |state: &mut State| state.press(command, Some(id.clone())))
 }
 
 fn card(p: &Palette) -> El {
@@ -493,34 +378,14 @@ fn summary(distance: &str, pace: &str, active: &str, p: &Palette) -> El {
     )
 }
 
-#[derive(Clone, Copy)]
-enum Tone {
-    Primary,
-    Secondary,
-    Destructive,
-}
-
-fn command_button(
-    kind: &str,
-    title: &str,
-    id: Option<String>,
-    enabled: bool,
-    tone: Tone,
-    p: &Palette,
-) -> El {
-    let action = kind.to_string();
-    button(kind, title, enabled, tone, p)
-        .on_press(move |state: &mut State| state.dispatch(action.clone(), id.clone()))
-}
-
-fn button(key: &str, title: &str, enabled: bool, tone: Tone, p: &Palette) -> El {
+fn button(key: &str, title: &str, enabled: bool, style: Style, p: &Palette) -> El {
     let (fill, text) = if !enabled {
         (p.grouped, p.secondary)
     } else {
-        match tone {
-            Tone::Primary => (p.action, Color::WHITE),
-            Tone::Secondary => (p.accent.alpha(0.10), p.accent),
-            Tone::Destructive => (p.destructive.alpha(0.10), p.destructive),
+        match style {
+            Style::Primary => (p.action, Color::WHITE),
+            Style::Secondary => (p.accent.alpha(0.10), p.accent),
+            Style::Destructive => (p.destructive.alpha(0.10), p.destructive),
         }
     };
     row()

@@ -1,3 +1,3 @@
 [dev]
-patch = ["src/view.rs"]
+patch = ["src/android_pages.rs", "src/android_record.rs"]
 bin = "better-run-rune"

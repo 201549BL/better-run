@@ -1,16 +1,19 @@
-#if BETTER_RUN_RUNE
+import RuneContract
 import SwiftUI
 import UIKit
 
+/// Rune's picture of a screen. SwiftUI keeps the taps and the accessibility.
 @MainActor
 struct RuneContainer: View {
     let host: RuneViewHost
-    let snapshot: Data
+    let screen: RuneScreen
     @State private var slot = RuneViewSlot()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        RuneMount(slot: slot, host: host, snapshot: snapshot, visible: scenePhase != .background)
+        RuneMount(slot: slot, host: host, screen: screen, visible: scenePhase != .background)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
             .onAppear { host.activate(slot) }
             .onDisappear { host.deactivate(slot) }
     }
@@ -20,7 +23,7 @@ struct RuneContainer: View {
 private final class RuneViewSlot {
     weak var host: RuneViewHost?
     weak var view: UIView?
-    var snapshot = Data()
+    var screen: RuneScreen?
     var visible = true
 }
 
@@ -28,7 +31,7 @@ private final class RuneViewSlot {
 private struct RuneMount: UIViewRepresentable {
     let slot: RuneViewSlot
     let host: RuneViewHost
-    let snapshot: Data
+    let screen: RuneScreen
     let visible: Bool
 
     func makeCoordinator() -> RuneViewSlot { slot }
@@ -44,7 +47,7 @@ private struct RuneMount: UIViewRepresentable {
 
     func updateUIView(_ view: UIView, context: Context) {
         let slot = context.coordinator
-        slot.snapshot = snapshot
+        slot.screen = screen
         slot.visible = visible
         host.refresh(slot)
     }
@@ -59,7 +62,7 @@ private struct RuneMount: UIViewRepresentable {
 final class RuneViewHost {
     private weak var activeSlot: RuneViewSlot?
     private var runeView: UIView?
-    private var snapshot: Data?
+    private var screen: RuneScreen?
     private var rendering = false
 
     // SwiftUI retains inactive tab views. Their updates cannot take the shared runtime.
@@ -76,7 +79,7 @@ final class RuneViewHost {
 
     fileprivate func refresh(_ slot: RuneViewSlot) {
         guard activeSlot === slot, let container = slot.view else { return }
-        publish(slot.snapshot)
+        if let screen = slot.screen { publish(screen) }
 
         guard let view = runeView ?? createRuneView() else {
             if container.subviews.isEmpty {
@@ -113,10 +116,12 @@ final class RuneViewHost {
         slot.addSubview(view)
     }
 
-    private func publish(_ snapshot: Data) {
-        guard snapshot != self.snapshot else { return }
-        self.snapshot = snapshot
-        snapshot.withUnsafeBytes { bytes in
+    private func publish(_ screen: RuneScreen) {
+        guard screen != self.screen else { return }
+        self.screen = screen
+        // Only a number that isn't finite can't be sent. Rune then keeps the picture it has.
+        guard let json = try? screen.json() else { return }
+        json.withUnsafeBytes { bytes in
             let payload = bytes.bindMemory(to: UInt8.self)
             better_run_rune_set_snapshot(payload.baseAddress, payload.count)
         }
@@ -131,4 +136,3 @@ final class RuneViewHost {
         else { rune_ios_view_pause(pointer) }
     }
 }
-#endif
