@@ -7,6 +7,9 @@ enum RunStyle {
             : UIColor(red: 0.72, green: 0.13, blue: 0.37, alpha: 1)
     })
     static let action = Color(red: 0.72, green: 0.13, blue: 0.37)
+    /// Elevation, both in its own chart and behind the others.
+    static let terrain = Color(.systemGray)
+    static let terrainReadout = Color(white: 0.35)
     static let background = Color(.systemBackground)
     static let surface = Color(.secondarySystemGroupedBackground)
     static let wash = Color(.secondarySystemBackground)

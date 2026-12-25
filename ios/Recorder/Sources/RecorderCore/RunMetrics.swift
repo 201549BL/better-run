@@ -38,12 +38,6 @@ public struct RunSplit: Sendable {
     public let secondsPerKilometre: Double?
 }
 
-public struct RunPaceSpan: Sendable {
-    public let startActiveSeconds: Double
-    public let endActiveSeconds: Double
-    public let secondsPerKilometre: Double
-}
-
 public struct SplitHeartRate: Sendable {
     public let averageBPM: Double
     public let coveredActiveSeconds: Double
@@ -91,7 +85,6 @@ public struct RunMetrics: Sendable {
     public let gpsCoveredActiveSeconds: Double
     public let clockAmbiguousActiveSeconds: Double
     public let splits: [RunSplit]
-    public let paceSpans: [RunPaceSpan]
     public let splitHeartRates: [Int: SplitHeartRate]
     public let movement: RunMovement?
     public let bestEfforts: [RunBestEffort]

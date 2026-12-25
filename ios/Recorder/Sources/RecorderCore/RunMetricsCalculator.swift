@@ -32,7 +32,6 @@ public enum RunMetricsCalculator {
             gpsCoveredActiveSeconds: timeline.valid ? min(path.coveredSeconds, timeline.activeSeconds ?? 0) : 0,
             clockAmbiguousActiveSeconds: timeline.ambiguousSeconds,
             splits: splits,
-            paceSpans: complete && timeline.valid ? RunPerformance.paceSpans(path.edges) : [],
             splitHeartRates: complete ? RunPerformance.splitHeartRates(splits, spans: heartRate.spans) : [:],
             movement: complete && timeline.valid ? RunPerformance.movement(path.edges) : nil,
             bestEfforts: complete && timeline.valid ? RunPerformance.bestEfforts(path.edges) : [],

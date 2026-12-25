@@ -39,6 +39,7 @@
 		86920E7879BAF99917C0EF79 /* LiveStatsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB80E5A913F030A5608B0E15 /* LiveStatsCard.swift */; };
 		8E612AB16B53DA03D45A9F31 /* AccountModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41131B912225E581343EF7D5 /* AccountModel.swift */; };
 		8F176164556CEC2CB3A6A450 /* SQLiteRecordingStore in Frameworks */ = {isa = PBXBuildFile; productRef = 0AED8572515E2FEE64ACD88B /* SQLiteRecordingStore */; };
+		8F3681A27C2F278A359C2F7C /* RunChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E2F6E04115C98EB3782BA58 /* RunChartView.swift */; };
 		9069FBE64469AB47916C1456 /* RunActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52A0D983ACBBD89FF75336A /* RunActivityWidget.swift */; };
 		94C3A4F293F322C4F577DED6 /* UnsyncedRunsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 132FEC3D679DB7583F60E385 /* UnsyncedRunsView.swift */; };
 		9AA10B1C4A44F8D9AC2C241A /* TrackFiles in Frameworks */ = {isa = PBXBuildFile; productRef = 86762C7AB51EF83DEB615796 /* TrackFiles */; };
@@ -121,6 +122,7 @@
 		570E6D14EEC01BFF0ADF6502 /* InterruptedRunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterruptedRunView.swift; sourceTree = "<group>"; };
 		58AFD4EEC2C46702E3A7623E /* RunRouteMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunRouteMap.swift; sourceTree = "<group>"; };
 		5CBF224C382266507DA96B9F /* RunActivityWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RunActivityWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E2F6E04115C98EB3782BA58 /* RunChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunChartView.swift; sourceTree = "<group>"; };
 		5EBD3608CB7F8A1DDB385FE3 /* SavedRunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedRunView.swift; sourceTree = "<group>"; };
 		655B07D824BCDCCF74B5E5BC /* AccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
 		667EBB9970C29E6218EF0439 /* RunModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunModel.swift; sourceTree = "<group>"; };
@@ -280,6 +282,7 @@
 			isa = PBXGroup;
 			children = (
 				42954F7A70881D56A84CB74A /* LoadingValue.swift */,
+				5E2F6E04115C98EB3782BA58 /* RunChartView.swift */,
 				A5EF00BA645D61604BFBBF47 /* RunExportLink.swift */,
 				A25ED0B904C823D9930135F9 /* RunHeadlineSection.swift */,
 				1ACD28B628789E946474711D /* RunPage.swift */,
@@ -516,6 +519,7 @@
 				7F64BEFA512E79150E5B6258 /* RecordingNotices.swift in Sources */,
 				E1CFB27FC7B8A0D2D5B7E66B /* RecordingStatus.swift in Sources */,
 				4DDB58C35A4EC2D81E1FF573 /* RunActivityAttributes.swift in Sources */,
+				8F3681A27C2F278A359C2F7C /* RunChartView.swift in Sources */,
 				B2FCA63CEF2C31C0DE474B29 /* RunExportLink.swift in Sources */,
 				39F94CB52A63C16CD8421DB8 /* RunFormatting.swift in Sources */,
 				D3A79154C5CC7C0B67A0CA76 /* RunHeadlineSection.swift in Sources */,

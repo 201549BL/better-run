@@ -103,7 +103,7 @@ import Testing
         let drawn = TrackMetrics(track)
         #expect(drawn.routeSegments.isEmpty)
         #expect(drawn.splits.map { $0.distanceMetres.rounded() } == [1000, 200])
-        #expect(drawn.heartRateSpans.count == 1)
+        #expect(drawn.heartRateChart?.axis == .metres && drawn.heartRateChart?.lines.count == 1)
     }
 
     @Test func impossibleTrackValuesAreSkipped() {

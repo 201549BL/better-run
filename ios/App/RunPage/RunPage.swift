@@ -1,5 +1,3 @@
-import Charts
-import CoreLocation
 import RecorderCore
 import RunSpace
 import SwiftUI
@@ -70,119 +68,69 @@ struct RunPage: View {
 
     @ViewBuilder private var heartRate: some View {
         let average = activity.metrics?.avgHeartRate, maximum = activity.metrics?.maxHeartRate
-        let hasTotals = average != nil || maximum != nil, spans = track?.heartRateSpans ?? []
-        if hasTotals || !spans.isEmpty {
+        let hasTotals = average != nil || maximum != nil, chart = track?.heartRateChart
+        if hasTotals || chart != nil {
             card("Heart rate", "heartRate") {
+                if let chart {
+                    RunChartView(chart: chart, measure: .heartRate, terrain: track?.elevationChart)
+                        .accessibilityLabel("Heart rate along the run. Gaps have no readings.")
+                } else if isLoading {
+                    loadingChart
+                }
                 if hasTotals {
                     RunMetricRow {
                         RunMetric(title: "Average", value: RunFormatting.bpm(average.map(Double.init)))
                         RunMetric(title: "Maximum", value: RunFormatting.bpm(maximum.map(Double.init)))
                     }
                 }
-                if let track, !spans.isEmpty {
-                    Chart {
-                        ForEach(spans.indices, id: \.self) { index in
-                            RuleMark(xStart: .value("Start active seconds", spans[index].startActiveSeconds),
-                                     xEnd: .value("End active seconds", spans[index].endActiveSeconds), y: .value("BPM", spans[index].bpm))
-                                .lineStyle(StrokeStyle(lineWidth: 3))
-                                .foregroundStyle(RunStyle.accent)
-                        }
-                    }
-                    .chartXScale(domain: 0...max(1, track.activeSeconds))
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .chartXAxisLabel("Active seconds")
-                    .chartYAxisLabel("BPM")
-                    .frame(height: 200)
-                    .accessibilityLabel("Heart rate over active time. Gaps have no readings.")
-                } else if isLoading {
-                    loadingChart
-                }
             }
         }
     }
 
     @ViewBuilder private var pace: some View {
-        let spans = track?.paceSpans ?? []
-        if !spans.isEmpty || isLoading && activity.secondsPerKilometre != nil {
+        let chart = track?.paceChart
+        if chart != nil || isLoading && activity.secondsPerKilometre != nil {
             card("Pace", "pace") {
+                if let chart {
+                    RunChartView(chart: chart, measure: .pace, terrain: track?.elevationChart)
+                        .accessibilityLabel("Pace along the run, without stops. Faster pace is higher on the chart.")
+                } else {
+                    loadingChart
+                }
                 RunMetricRow {
                     RunMetric(title: "Average pace", value: RunFormatting.pace(activity.secondsPerKilometre))
                     if let adjusted = track?.elevation?.change.gradeAdjustedPace {
                         RunMetric(title: "Grade-adjusted", value: RunFormatting.pace(adjusted.secondsPerKilometre))
                     }
                 }
-                if let track, !spans.isEmpty {
-                    Chart {
-                        ForEach(spans, id: \.startActiveSeconds) { span in
-                            RuleMark(xStart: .value("Start active seconds", span.startActiveSeconds),
-                                     xEnd: .value("End active seconds", span.endActiveSeconds),
-                                     y: .value("Pace", -span.secondsPerKilometre))
-                                .foregroundStyle(RunStyle.accent)
-                                .lineStyle(StrokeStyle(lineWidth: 3))
-                        }
-                    }
-                    .chartXScale(domain: 0...max(1, track.activeSeconds),
-                                 range: .plotDimension(endPadding: 20))
-                    .chartYScale(domain: paceScale(spans))
-                    .chartYAxis {
-                        AxisMarks { mark in
-                            AxisGridLine()
-                            AxisValueLabel {
-                                if let seconds = mark.as(Double.self) {
-                                    Text(RunFormatting.pace(-seconds, includeUnit: false)).frame(width: 42, alignment: .leading)
-                                }
-                            }
-                        }
-                    }
-                    .chartXAxisLabel("Active seconds")
-                    .chartYAxisLabel("Min/km")
-                    .frame(height: 200)
-                    .accessibilityLabel("Pace over active time. Faster pace is higher on the chart.")
-                } else {
-                    loadingChart
-                }
             }
         }
     }
 
-    /// Lines of altitude by distance, from the record if it has them and otherwise from the track.
-    private var elevationLines: [[(kilometres: Double, metres: Double)]] {
+    /// From the track if there is one. The record keeps only the points that shape its route, so it can miss a hill on a straight road.
+    private var elevationChart: RunChart? {
+        if let chart = track?.elevationChart { return chart }
         let profile = activity.elevationProfile
-        if (profile.last?.metresAlong ?? 0) > 0 { return [profile.map { ($0.metresAlong / 1_000, $0.altitudeMetres) }] }
-        return (track?.elevation?.segments ?? []).map { $0.map { ($0.metresAlong / 1_000, $0.altitudeMetres) } }
+        return RunChart(altitudes: [profile.map { ($0.metresAlong, $0.altitudeMetres) }], metres: profile.last?.metresAlong ?? 0)
     }
 
     @ViewBuilder private var elevation: some View {
         let gain = ActivityRecord.number(activity.elevationGain), loss = ActivityRecord.number(activity.elevationLoss)
-        let hasTotals = gain != nil || loss != nil, lines = elevationLines
-        if hasTotals || !lines.isEmpty {
+        let hasTotals = gain != nil || loss != nil, chart = elevationChart
+        if hasTotals || chart != nil {
             card("Elevation", "elevation") {
+                if let chart {
+                    RunChartView(chart: chart, measure: .elevation)
+                        .accessibilityLabel("Elevation along the run")
+                        .accessibilityIdentifier("detail.elevationChart")
+                } else if isLoading {
+                    loadingChart
+                }
                 if hasTotals {
                     RunMetricRow {
                         RunMetric(title: "Climbed", value: gain.map(RunFormatting.elevation) ?? "Unavailable")
                         RunMetric(title: "Descended", value: loss.map(RunFormatting.elevation) ?? "Unavailable")
                     }
-                }
-                if !lines.isEmpty {
-                    Chart {
-                        ForEach(lines.indices, id: \.self) { line in
-                            ForEach(lines[line].indices, id: \.self) { index in
-                                LineMark(x: .value("Kilometres", lines[line][index].kilometres),
-                                         y: .value("Elevation", lines[line][index].metres),
-                                         series: .value("Segment", line))
-                                    .foregroundStyle(RunStyle.accent)
-                            }
-                        }
-                    }
-                    .chartXScale(domain: 0...max(0.001, lines.joined().map(\.kilometres).max() ?? 0), range: .plotDimension(endPadding: 20))
-                    .chartYScale(domain: RunFormatting.elevationScale(lines.joined().map(\.metres)))
-                    .chartXAxisLabel("Kilometres")
-                    .chartYAxisLabel("Metres")
-                    .frame(height: 200)
-                    .accessibilityLabel("Elevation along the route")
-                    .accessibilityIdentifier("detail.elevationChart")
-                } else if isLoading {
-                    loadingChart
                 }
             }
         }
@@ -200,15 +148,7 @@ struct RunPage: View {
     }
 
     private var loadingChart: some View {
-        LoadingChart().opacity(stage == .opening ? 0 : 1).frame(height: 200)
-    }
-
-    private func paceScale(_ spans: [RunPaceSpan]) -> ClosedRange<Double> {
-        let paces = spans.lazy.map(\.secondsPerKilometre)
-        guard let fastest = paces.min(), let slowest = paces.max() else { return -600 ... -300 }
-        let padding = max(15, (90 - (slowest - fastest)) / 2)
-        // Chart coordinates are negated so faster paces appear higher.
-        return -(slowest + padding) ... -max(0, fastest - padding)
+        LoadingChart().opacity(stage == .opening ? 0 : 1).frame(height: RunChartView.height)
     }
 
     private var details: [(title: String, value: String)] {
