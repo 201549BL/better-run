@@ -29,7 +29,7 @@ struct RunPage: View {
         }
         if let failure { retry(failure) }
         if !splits.isEmpty {
-            RunSplitsSection(rows: splits, stage: hasLaps ? .done : stage,
+            RunSplitsSection(rows: splits, stage: hasLaps ? .done : stage, elevationStage: stage,
                              note: (activity.laps?.count ?? 0) > Self.splitLimit ? "Only the first \(Self.splitLimit) splits are shown." : nil)
         }
         heartRate
