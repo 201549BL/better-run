@@ -16,6 +16,13 @@ internal class StorageNoticeTests {
         assertEquals("This phone’s storage is full. Free some space, then try again.", storageNotice(StorageFailure.FULL, Capture.IDLE))
     }
 
+    @Test fun `a paused run is not called recorded`() {
+        assertEquals(
+            "This phone’s storage is full. Your run is paused. Free some space and keep the app open.",
+            storageNotice(StorageFailure.FULL, Capture.PAUSED),
+        )
+    }
+
     @Test fun `only a recording that takes readings is called recorded`() {
         for (failure in StorageFailure.entries) for (capture in Capture.entries) {
             assertEquals(capture == Capture.RUNNING, "still being recorded" in storageNotice(failure, capture))

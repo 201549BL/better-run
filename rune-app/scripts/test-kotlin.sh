@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the tests for the plain Kotlin in recorder/ on this computer.
+# Runs the tests for the plain Kotlin in json/, recorder/ and screens/ on this computer.
 # Android's classes and org.json aren't on the classpath, so importing them there fails the build.
 set -euo pipefail
 
@@ -16,6 +16,7 @@ fi
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-kotlinc android/src/com/betterrun/runepreview/recorder android/test \
+plain=android/src/com/betterrun/runepreview
+kotlinc "$plain/json" "$plain/recorder" "$plain/screens" android/test \
     -cp "$kotlin_test" -jvm-target 11 -include-runtime -d "$out/tests.jar"
 java -cp "$out/tests.jar:$kotlin_test" com.betterrun.runepreview.RunTestsKt "$out/tests.jar"

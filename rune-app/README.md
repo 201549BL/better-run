@@ -59,7 +59,13 @@ rustup target add aarch64-linux-android
 
 The script builds `target/android/better-run-rune-arm64-v8a.apk` with a local debug key. For installation and launch, set `ANDROID_SERIAL` to a running ARM64 emulator or device from `adb devices` and add `--install`. Use the same pinned Rune checkout for the Android host and the Rust dependency.
 
-The recorder's rules that don't need Android are plain Kotlin in `android/src/com/betterrun/runepreview/recorder/`. Their tests run on your computer with the Kotlin compiler and JDK above:
+Most of the rules don't need Android. They are plain Kotlin in three folders in `android/src/com/betterrun/runepreview/`:
+
+- `recorder/`: keeping readings safe, and distance and splits during a run.
+- `screens/`: the messages to and from Rune, and which screen shows.
+- `json/`: reading and writing JSON.
+
+Their tests run on your computer with the Kotlin compiler and JDK above:
 
 ```sh
 ./scripts/test-kotlin.sh

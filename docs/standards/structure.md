@@ -13,7 +13,9 @@ Where code goes, and what may import what.
 | `ios/Recorder`: `RunSpace` | A runner's runs in their account: the queue, uploads, deletes and history | The targets above |
 | `ios/App` | Screens, sensors and the platform | Every library target |
 | `rune-app/android`, `recorder/` | The Android recorder's rules, models and metrics | Plain Kotlin only: no `android.*`, no `org.json` |
-| `rune-app/android`, the rest | Android's sensors, storage, service and activity | `recorder/` |
+| `rune-app/android`, `json/` | Reading and writing JSON | Plain Kotlin only |
+| `rune-app/android`, `screens/` | The messages to and from Rune, and which screen shows | `json/` and `recorder/`, and otherwise plain Kotlin |
+| `rune-app/android`, the rest | Android's sensors, storage, service and activity | The three above |
 | `rune-app/src` | The Rune screens. They draw what a host sends and send actions back | Rune |
 | `sign-in` | The Worker that signs client assertions | Effect |
 

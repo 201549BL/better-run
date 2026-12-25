@@ -6,6 +6,15 @@ import com.betterrun.runepreview.recorder.ActiveInterval
 import com.betterrun.runepreview.recorder.ActiveTime
 import com.betterrun.runepreview.recorder.Fix
 import com.betterrun.runepreview.recorder.RunProgress
+import com.betterrun.runepreview.screens.Activity
+import com.betterrun.runepreview.screens.Metric
+import com.betterrun.runepreview.screens.OpenRun
+import com.betterrun.runepreview.screens.Screen
+import com.betterrun.runepreview.screens.coordinates
+import com.betterrun.runepreview.screens.distanceOrUnavailable
+import com.betterrun.runepreview.screens.duration
+import com.betterrun.runepreview.screens.paceOrUnavailable
+import com.betterrun.runepreview.screens.routePreview
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -14,25 +23,9 @@ import java.util.Locale
 import java.util.SimpleTimeZone
 import kotlin.math.roundToInt
 
-internal fun duration(seconds: Double): String {
-    val value = seconds.coerceAtLeast(0.0).toLong()
-    return String.format(Locale.ROOT, "%d:%02d:%02d", value / 3600, value / 60 % 60, value % 60)
-}
-
-internal fun distance(metres: Double?) = metres?.let { String.format(Locale.ROOT, "%.2f km", it / 1000) } ?: "Unavailable"
-
-internal fun pace(metres: Double?, seconds: Double): String {
-    if (metres == null || metres < 100 || seconds <= 0) return "Unavailable"
-    val value = (seconds * 1000 / metres).roundToInt()
-    return String.format(Locale.ROOT, "%d:%02d /km", value / 60, value % 60)
-}
-
-internal fun runDate(run: Run): String = SimpleDateFormat("MMMM d, yyyy · HH:mm", Locale.getDefault()).apply {
+private fun runDate(run: Run): String = SimpleDateFormat("MMMM d, yyyy · HH:mm", Locale.getDefault()).apply {
     timeZone = SimpleTimeZone(run.body.getInt("localOffsetSeconds") * 1000, "Recorded offset")
 }.format(Date((run.startedAt * 1000).toLong()))
-
-internal fun action(kind: String, label: String, enabled: Boolean = true, style: String? = null) =
-    json("kind" to kind, "label" to label, "enabled" to enabled, "style" to style)
 
 internal fun runProgress(): RunProgress {
     val result = FloatArray(1)
@@ -42,7 +35,7 @@ internal fun runProgress(): RunProgress {
     }
 }
 
-internal class LocalRunMetrics(archive: JSONObject) {
+internal class LocalRunMetrics(private val archive: JSONObject) {
     private val run = Run(archive.getJSONObject("run"))
     private val active = ActiveTime(objects(run.body.getJSONArray("intervals")).map {
         ActiveInterval(
@@ -60,51 +53,38 @@ internal class LocalRunMetrics(archive: JSONObject) {
             Fix(it.getDouble("latitude"), it.getDouble("longitude"), it.getDouble("horizontalAccuracy"), it.getDouble("observedAt"))
         }, active)
     }
-    private val metres = progress.metres
-    private val route = routeJson(progress.route)
-    private val splits = JSONArray(progress.kilometres.map { metric("${it.number} km", duration(it.seconds)) })
+    private val date = runDate(run)
+    private val distance = distanceOrUnavailable(progress.metres)
+    private val pace = paceOrUnavailable(progress.metres, run.activeSeconds)
+    private val activeTime = duration(run.activeSeconds)
 
-    fun summary() = json(
-        "id" to run.id, "date" to runDate(run), "distance" to distance(metres),
-        "pace" to pace(metres, run.activeSeconds), "activeTime" to duration(run.activeSeconds), "route" to routeThumbnail(),
+    fun activity() = Activity(run.id, date, distance, pace, activeTime, routePreview(progress.route))
+
+    /** The page of a run that is saved or under review. */
+    fun openRun() = openRun(if (run.state == "reviewing") OpenRun.Kind.REVIEW else OpenRun.Kind.SAVED, "Outdoor run", emptyList())
+
+    /** What storage holds of the run so far. [sensors] says how the sensors are doing. */
+    fun diagnostics(sensors: List<String>, issue: String?) = openRun(
+        OpenRun.Kind.DIAGNOSTICS, OpenRun.Kind.DIAGNOSTICS.title,
+        sensors + "${archive.getJSONArray("locations").length()} committed GPS fixes" +
+            "${archive.getJSONArray("heartRates").length()} committed heart-rate packets" + listOfNotNull(issue),
     )
 
-    private fun routeThumbnail(): JSONArray = JSONArray().also { thumbnail ->
-        val segmentCount = route.length().coerceAtMost(12)
-        for (index in 0 until segmentCount) {
-            val segment = route.getJSONArray(index * route.length() / segmentCount)
-            val pointCount = segment.length().coerceAtMost(12)
-            if (pointCount < 2) continue
-            val points = JSONArray()
-            for (point in 0 until pointCount) {
-                points.put(segment.getJSONObject(point * (segment.length() - 1) / (pointCount - 1)))
-            }
-            thumbnail.put(points)
-        }
+    private fun openRun(kind: OpenRun.Kind, title: String, notices: List<String>): OpenRun {
+        val elapsed = run.body.optDouble("endedAt", run.checkpoint.utc) - run.startedAt
+        return OpenRun(kind, Screen.Run(
+            id = run.id, title = title, date = date, distance = distance, pace = pace, activeTime = activeTime,
+            elapsedTime = duration(elapsed), route = coordinates(progress.route), heartRate = heartRate(),
+            splits = progress.kilometres.map { Metric("${it.number} km", duration(it.seconds)) },
+            notices = notices, issue = null, actions = kind.actions,
+        ))
     }
 
-    fun detail(): JSONObject {
-        val elapsed = (run.body.optDouble("endedAt", run.checkpoint.utc) - run.startedAt).coerceAtLeast(0.0)
-        val hr = JSONArray()
-        if (readings.isNotEmpty()) {
-            hr.put(metric("Average reading", "${readings.average().roundToInt()} bpm"))
-            hr.put(metric("Maximum", "${readings.max()} bpm"))
-            hr.put(metric("Readings", "${readings.size}"))
-        }
-        val reviewing = run.state == "reviewing"
-        val buttons = JSONArray()
-        if (reviewing) {
-            buttons.put(action("saveRun", "Save locally", style = "primary"))
-            buttons.put(action("resumeRun", "Resume recording"))
-            buttons.put(action("discardRun", "Discard run", style = "destructive"))
-        } else {
-            buttons.put(action("exportRun", "Share recording JSON"))
-        }
-        return summary().put("title", "Outdoor run").put("elapsedTime", duration(elapsed))
-            .put("route", route).put("heartRate", hr).put("splits", splits).put("actions", buttons)
-            .put("isReview", reviewing)
-    }
+    private fun heartRate() = if (readings.isEmpty()) emptyList() else listOf(
+        Metric("Average reading", "${readings.average().roundToInt()} bpm"),
+        Metric("Maximum", "${readings.max()} bpm"),
+        Metric("Readings", "${readings.size}"),
+    )
 
-    private fun metric(label: String, value: String) = json("label" to label, "value" to value)
     private fun objects(array: JSONArray) = (0 until array.length()).map(array::getJSONObject)
 }

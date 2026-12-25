@@ -33,8 +33,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
-import org.json.JSONArray
-import org.json.JSONObject
+import com.betterrun.runepreview.screens.Coordinate
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -84,18 +83,6 @@ internal class NativeRunMap(context: Context) : FrameLayout(context) {
         }
     }
 
-    var bottomInsetPx: Int = 0
-        set(value) {
-            val inset = value.coerceAtLeast(0)
-            if (field == inset) return
-            field = inset
-            map.bottomInsetPx = inset
-            (attribution.layoutParams as LayoutParams).let {
-                it.bottomMargin = inset + dp(6)
-                attribution.layoutParams = it
-            }
-        }
-
     init {
         addView(map, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(attribution, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
@@ -108,18 +95,14 @@ internal class NativeRunMap(context: Context) : FrameLayout(context) {
         })
     }
 
-    fun update(record: JSONObject) {
-        val location = record.optJSONObject("location").mapPoint()
-        val route = segments(record.optJSONArray("route"))
-        map.update(location, route)
+    fun update(location: Coordinate?, route: List<List<Coordinate>>) {
+        map.update(location?.mapPoint(), route.map { stretch -> stretch.map(Coordinate::mapPoint) })
         val canCenter = location != null || route.isNotEmpty()
         if (recenter.isEnabled != canCenter) {
             recenter.isEnabled = canCenter
             recenter.alpha = if (canCenter) 1f else 0.6f
         }
     }
-
-    fun centerOnLocation() = map.centerOnLocation()
 
     fun close() = map.close()
 
@@ -139,15 +122,6 @@ internal class NativeRunMap(context: Context) : FrameLayout(context) {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
-
-    private fun segments(source: JSONArray?): List<List<MapPoint>> = buildList {
-        if (source == null) return@buildList
-        for (i in 0 until source.length()) {
-            val segment = source.optJSONArray(i) ?: continue
-            val points = (0 until segment.length()).mapNotNull { segment.optJSONObject(it).mapPoint() }
-            if (points.size > 1) add(points)
-        }
-    }
 }
 
 private class LocationTarget(private val size: Int) : Drawable() {
@@ -180,10 +154,7 @@ private class LocationTarget(private val size: Int) : Drawable() {
 
 private data class MapPoint(val x: Double, val y: Double)
 
-private fun JSONObject?.mapPoint(): MapPoint? {
-    val latitude = this?.optDouble("lat") ?: return null
-    val longitude = optDouble("lon")
-    if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return null
+private fun Coordinate.mapPoint(): MapPoint {
     val radians = Math.toRadians(latitude.coerceIn(-85.05112878, 85.05112878))
     val ordinate = (1.0 - ln(tan(Math.PI / 4.0 + radians / 2.0)) / Math.PI) / 2.0
     return MapPoint((longitude + 180.0) / 360.0, ordinate.coerceIn(0.0, 1.0))
@@ -207,13 +178,6 @@ private class MapCanvas(context: Context) : View(context) {
     private var route: List<List<MapPoint>> = emptyList()
     private var zoom = 16.0
     private var following = true
-    var bottomInsetPx = 0
-        set(value) {
-            field = value
-            invalidate()
-        }
-
-    private val viewportHeight get() = (height - bottomInsetPx).coerceAtLeast(0)
     private val worldSize get() = 256.0 * density * 2.0.pow(zoom)
     private val scale = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -252,11 +216,10 @@ private class MapCanvas(context: Context) : View(context) {
         invalidate()
     }
 
-    fun centerOnLocation(): Boolean {
-        center = location ?: route.lastOrNull()?.lastOrNull() ?: return false
+    fun centerOnLocation() {
+        center = location ?: route.lastOrNull()?.lastOrNull() ?: return
         following = true
         invalidate()
-        return true
     }
 
     private fun move(x: Double, y: Double) {
@@ -270,7 +233,7 @@ private class MapCanvas(context: Context) : View(context) {
         val oldScale = worldSize
         zoom = (zoom + delta).coerceIn(3.0, 19.0)
         val offsetX = focusX - width / 2f
-        val offsetY = focusY - viewportHeight / 2f
+        val offsetY = focusY - height / 2f
         move(center.x + offsetX / oldScale - offsetX / worldSize,
             center.y + offsetY / oldScale - offsetY / worldSize)
     }
@@ -293,7 +256,7 @@ private class MapCanvas(context: Context) : View(context) {
     override fun performAccessibilityAction(action: Int, arguments: Bundle?): Boolean {
         if (center != null && (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) {
             val step = if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) 1.0 else -1.0
-            changeZoom(step, width / 2f, viewportHeight / 2f)
+            changeZoom(step, width / 2f, height / 2f)
             return true
         }
         return super.performAccessibilityAction(action, arguments)
@@ -302,12 +265,12 @@ private class MapCanvas(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val center = center
-        if (center == null || viewportHeight == 0 || width == 0) {
+        if (center == null || height == 0 || width == 0) {
             tiles.display(emptySet())
             return
         }
         canvas.save()
-        canvas.clipRect(0, 0, width, viewportHeight)
+        canvas.clipRect(0, 0, width, height)
         drawTiles(canvas, center)
         drawRoute(canvas, center)
         location?.let { drawLocation(canvas, center, it) }
@@ -319,9 +282,9 @@ private class MapCanvas(context: Context) : View(context) {
         val count = 1 shl tileZoom
         val tileSize = worldSize / count
         val left = center.x * worldSize - width / 2.0
-        val top = center.y * worldSize - viewportHeight / 2.0
+        val top = center.y * worldSize - height / 2.0
         val visible = mutableSetOf<MapTile>()
-        for (y in floor(top / tileSize).toInt()..floor((top + viewportHeight - 1) / tileSize).toInt()) {
+        for (y in floor(top / tileSize).toInt()..floor((top + height - 1) / tileSize).toInt()) {
             if (y !in 0 until count) continue
             for (x in floor(left / tileSize).toInt()..floor((left + width - 1) / tileSize).toInt()) {
                 val tile = MapTile(tileZoom, Math.floorMod(x, count), y)
@@ -371,7 +334,7 @@ private class MapCanvas(context: Context) : View(context) {
     }
 
     private fun projectY(point: MapPoint, center: MapPoint) =
-        (viewportHeight / 2.0 + (point.y - center.y) * worldSize).toFloat()
+        (height / 2.0 + (point.y - center.y) * worldSize).toFloat()
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)

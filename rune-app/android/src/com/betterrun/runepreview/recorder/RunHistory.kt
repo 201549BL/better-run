@@ -7,8 +7,7 @@ internal data class ReadRuns<T>(val runs: List<T>, val unreadable: Int)
 internal data class RunHistory<T>(val runs: List<T> = emptyList(), val unreadable: Int = 0, val failed: Boolean = false) {
     fun readFailed() = copy(failed = true)
 
-    /** Only a read that worked can say that there are no runs. */
-    val loaded get() = !failed
+    /** Null means that these are all the runs there are, so an empty list can be shown as "none yet". */
     val issue: String? get() = when {
         failed -> "Better Run couldn’t read the runs on this phone. Try again."
         unreadable == 1 -> "One run on this phone couldn’t be read. It hasn’t been deleted."

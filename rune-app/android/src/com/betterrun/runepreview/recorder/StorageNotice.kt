@@ -10,6 +10,8 @@ internal class StorageError(val failure: StorageFailure, cause: Throwable) :
 internal enum class Capture {
     /** Readings still arrive, and wait in memory. */
     RUNNING,
+    /** The runner paused, so the run isn't being added to. */
+    PAUSED,
     /** Too many are waiting, so new ones aren't taken. */
     STOPPED,
     /** The recording was interrupted while readings were waiting. */
@@ -25,6 +27,7 @@ internal fun storageNotice(failure: StorageFailure, capture: Capture): String {
     }
     val meaning = when (capture) {
         Capture.RUNNING -> "Your run is still being recorded."
+        Capture.PAUSED -> "Your run is paused."
         Capture.STOPPED -> "New GPS and heart rate aren’t being recorded."
         Capture.ENDED -> "The end of your run isn’t saved yet."
         Capture.IDLE -> null

@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.Log
 import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewGroup
@@ -18,35 +19,40 @@ import android.view.WindowInsetsController
 import android.widget.Toast
 import com.betterrun.runepreview.NativeRunMap
 import com.betterrun.runepreview.RecordingController
-import org.json.JSONArray
-import org.json.JSONObject
+import com.betterrun.runepreview.screens.Action
+import com.betterrun.runepreview.screens.Command
+import com.betterrun.runepreview.screens.Content
+import com.betterrun.runepreview.screens.Screen
+import com.betterrun.runepreview.screens.Tab
+import com.betterrun.runepreview.screens.page
+import com.betterrun.runepreview.screens.readActions
 
 class BetterRunActivity : RuneActivity() {
     private val ui = Handler(Looper.getMainLooper())
     private val recorder by lazy { RecordingController.get(this) }
     private lateinit var chrome: AndroidChrome
     private lateinit var recordingMap: NativeRunMap
-    private var selectedTab = AndroidTab.RECORD
+    private var selectedTab = Tab.RECORD
     private var visible = false
-    private var lastSnapshot: String? = null
-    private var runeSnapshot: String? = null
-    private val redraw = Runnable { if (visible) runeSnapshot?.let(::publishSnapshot) }
-    private var pendingPermissionAction: JSONObject? = null
-    private var permissionResultAction: JSONObject? = null
+    private var shown: Content? = null
+    private var runeScreen: Screen? = null
+    private val redraw = Runnable { if (visible) runeScreen?.let(::draw) }
+    private var pendingPermissionPress: Action.Press? = null
+    private var permissionResultPress: Action.Press? = null
     private var pendingExport: Pair<String, String>? = null
 
-    private external fun publishSnapshot(snapshot: String)
+    /** Returns what is wrong with the screen, or null. */
+    private external fun publishScreen(screen: String): String?
     private external fun takeActions(): String
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        selectedTab = AndroidTab.entries.firstOrNull { it.key == savedInstanceState?.getString(SELECTED_TAB) }
-            ?: AndroidTab.RECORD
+        selectedTab = Tab.entries.firstOrNull { it.key == savedInstanceState?.getString(SELECTED_TAB) } ?: Tab.RECORD
         (runeView.parent as? ViewGroup)?.removeView(runeView)
         chrome = AndroidChrome(
             this, runeView, ::selectTab,
-            onBack = { recorder.dispatch(action("closeDetail")) },
-            onFindGps = { dispatch(action("findGps")) },
+            onBack = { recorder.dispatch(Action.CloseRun) },
+            onFindGps = { press(Action.Press(Command.FIND_GPS)) },
         )
         recordingMap = NativeRunMap(this)
         chrome.setRecordingMap(recordingMap)
@@ -64,7 +70,7 @@ class BetterRunActivity : RuneActivity() {
         setContentView(chrome)
         runeView.requestFocus()
         chrome.requestApplyInsets()
-        if (selectedTab != AndroidTab.RECORD) recorder.dispatch(action(selectedTab.action))
+        recorder.showTab(selectedTab)
         updateBars(resources.configuration)
     }
 
@@ -122,89 +128,76 @@ class BetterRunActivity : RuneActivity() {
     private val bridge = object : Runnable {
         override fun run() {
             if (!visible) return
-            val snapshot = recorder.snapshot
-            if (snapshot != lastSnapshot && snapshot != "{}") {
-                lastSnapshot = snapshot
-                updateSnapshot(snapshot)
-            }
-            val commands = JSONArray(takeActions())
-            for (index in 0 until commands.length()) dispatch(commands.getJSONObject(index))
+            val content = recorder.content
+            if (content != null && content != shown) show(content)
+            val sent = readActions(takeActions())
+            for (problem in sent.problems) Log.e(TAG, "Can't read what Rune sent. $problem")
+            for (action in sent.actions) handle(action)
             if (pendingExport == null) recorder.takeExport()?.let { shareRecording(it) }
             ui.postDelayed(this, 125L)
         }
     }
 
-    private fun updateSnapshot(raw: String) {
-        val snapshot = JSONObject(raw)
-        val record = snapshot.optJSONObject("record")
-        val detail = snapshot.optJSONObject("detail")
-        val isReview = detail?.optBoolean("isReview") == true
-        val title = detail?.let {
-            when (val bodyTitle = it.optString("title")) {
-                "Recording diagnostics", "Recording route" -> bodyTitle
-                else -> if (isReview) "Review run" else "Activity"
-            }
-        }
-        val canvas = selectedTab == AndroidTab.RECORD && record?.optString("state", "ready") in CANVAS_STATES
+    private fun show(content: Content) {
+        shown = content
+        val page = page(selectedTab, content)
         val previousCanvas = chrome.showsRecordingCanvas
-        val previousStats = chrome.showsExpandedStats
-        chrome.setPage(AndroidPage(selectedTab, canvas, title, isReview))
-        if (chrome.showsRecordingCanvas && record != null) {
-            recordingMap.update(record)
-            chrome.setGpsStatus(record.optBoolean("gpsReady"), record.optBoolean("gpsSettings"))
-            chrome.setRecordingAlert(record.optString("alert"))
+        chrome.setFrame(page.frame)
+        if (page.screen is Screen.Record) {
+            recordingMap.update(content.location, content.route)
+            chrome.setGps(content.gps)
+            chrome.setRecordingAlert(page.screen.alert)
         }
-        if (previousCanvas != chrome.showsRecordingCanvas || previousStats != chrome.showsExpandedStats) {
-            updateBars(resources.configuration)
+        if (previousCanvas != chrome.showsRecordingCanvas) updateBars(resources.configuration)
+        if (page.screen != runeScreen) {
+            runeScreen = page.screen
+            draw(page.screen)
         }
-        val payload = snapshot.put("androidTab", selectedTab.key).toString()
-        runeSnapshot = payload
-        publishSnapshot(payload)
     }
 
-    private fun selectTab(tab: AndroidTab) {
+    private fun draw(screen: Screen) {
+        publishScreen(screen.json().encode())?.let { Log.e(TAG, "Rune can't read the screen. $it") }
+    }
+
+    private fun selectTab(tab: Tab) {
         if (selectedTab == tab) return
         selectedTab = tab
-        recorder.dispatch(action(tab.action))
-        lastSnapshot?.let(::updateSnapshot)
+        recorder.showTab(tab)
+        shown?.let(::show)
     }
 
-    private fun action(kind: String) = JSONObject().put("kind", kind)
-
-    private fun dispatch(command: JSONObject) {
-        val kind = command.getString("kind")
-        AndroidTab.entries.firstOrNull { it.action == kind }?.let {
-            selectTab(it)
-            return
-        }
-        if (kind == "recordLayout") {
-            RecordingLayout.entries.firstOrNull { it.key == command.optString("id") }?.let {
-                chrome.setRecordingLayout(it)
+    private fun handle(action: Action) {
+        when (action) {
+            is Action.OpenTab -> selectTab(action.tab)
+            is Action.CoverMap -> {
+                chrome.setCover(action.cover)
                 updateBars(resources.configuration)
             }
-            return
+            is Action.Press -> press(action)
+            is Action.ForRecorder -> recorder.dispatch(action)
         }
-        if (kind == "centerMap") {
-            recordingMap.centerOnLocation()
-            return
-        }
-        if (kind == "discardInterrupted" || kind == "discardRun") {
+    }
+
+    /** Asks for what a press needs before the recorder gets it. */
+    private fun press(press: Action.Press) {
+        val command = press.command
+        if (command == Command.DISCARD) {
             AlertDialog.Builder(this).setTitle("Discard this run?")
                 .setMessage("This run won’t appear in History.")
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Discard run") { _, _ -> recorder.dispatch(command) }
+                .setPositiveButton("Discard run") { _, _ -> recorder.dispatch(press) }
                 .show()
             return
         }
-        if (kind == "findGps" && hasGPS() && getSystemService(LocationManager::class.java)?.isProviderEnabled(LocationManager.GPS_PROVIDER) == false) {
+        if (command == Command.FIND_GPS && hasGPS() && getSystemService(LocationManager::class.java)?.isProviderEnabled(LocationManager.GPS_PROVIDER) == false) {
             startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
             return
         }
         val permission = when {
-            kind == "findGps" && !hasGPS() -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            kind == "browseBelts" && !hasBluetooth() && Build.VERSION.SDK_INT >= 31 -> arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-            kind == "browseBelts" && !hasBluetooth() -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
-            (kind == "start" || kind == "startWithoutHeartRate") && Build.VERSION.SDK_INT >= 33 &&
+            command == Command.FIND_GPS && !hasGPS() -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+            command == Command.FIND_BELTS && !hasBluetooth() && Build.VERSION.SDK_INT >= 31 -> arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            command == Command.FIND_BELTS && !hasBluetooth() -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+            (command == Command.START || command == Command.START_WITHOUT_HEART_RATE) && Build.VERSION.SDK_INT >= 33 &&
                 !allowed(Manifest.permission.POST_NOTIFICATIONS) && !askedNotifications -> {
                 askedNotifications = true
                 arrayOf(Manifest.permission.POST_NOTIFICATIONS)
@@ -212,18 +205,18 @@ class BetterRunActivity : RuneActivity() {
             else -> null
         }
         if (permission != null) {
-            if (pendingPermissionAction == null) {
-                pendingPermissionAction = command
+            if (pendingPermissionPress == null) {
+                pendingPermissionPress = press
                 requestPermissions(permission, REQUEST_PERMISSION)
             }
-        } else recorder.dispatch(command)
+        } else recorder.dispatch(press)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode != REQUEST_PERMISSION) return
-        permissionResultAction = pendingPermissionAction
-        pendingPermissionAction = null
+        permissionResultPress = pendingPermissionPress
+        pendingPermissionPress = null
         ui.post {
             supplyPermissions()
             dispatchPermissionResult()
@@ -232,9 +225,9 @@ class BetterRunActivity : RuneActivity() {
 
     private fun dispatchPermissionResult() {
         if (!visible) return
-        val command = permissionResultAction ?: return
-        permissionResultAction = null
-        recorder.dispatch(command)
+        val press = permissionResultPress ?: return
+        permissionResultPress = null
+        recorder.dispatch(press)
     }
 
     private fun supplyPermissions() = recorder.permissionState(visible, hasGPS(), hasBluetooth())
@@ -279,6 +272,6 @@ class BetterRunActivity : RuneActivity() {
         private const val REQUEST_PERMISSION = 1401
         private const val REQUEST_EXPORT = 1402
         private const val SELECTED_TAB = "selectedTab"
-        private val CANVAS_STATES = setOf("ready", "starting", "recording", "paused", "finishing", "reviewing")
+        private const val TAG = "BetterRun"
     }
 }

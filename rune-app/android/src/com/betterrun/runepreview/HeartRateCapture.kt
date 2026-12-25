@@ -23,7 +23,6 @@ import java.util.UUID
 
 internal data class Belt(val address: String, val name: String) {
     private val stableId get() = UUID.nameUUIDFromBytes("BetterRun Android $address".toByteArray()).toString()
-    fun describe() = json("id" to address, "name" to name)
     fun source() = json("id" to "bluetooth:$stableId", "name" to name, "device" to stableId)
 }
 
@@ -63,7 +62,6 @@ internal class HeartRateCapture(
         private set
     var lastReading: Pair<Int, Mark>? = null
         private set
-    val browsing get() = scanner != null
     val found get() = candidates.values.toList()
     val ready get() = lastReading?.let { Mark.now().uptime - it.second.uptime in 0.0..10.0 } ?: false
 
