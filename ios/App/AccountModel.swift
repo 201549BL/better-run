@@ -60,14 +60,16 @@ final class AccountModel {
     private(set) var accountBusy = false
     /// The last account signed in. It outlives an expired session, so runs recorded meanwhile still
     /// belong to it, and ends when the runner signs out.
-    private(set) var owner: Owner? = UserDefaults.standard.data(forKey: ownerKey).flatMap { try? JSONDecoder().decode(Owner.self, from: $0) } {
-        didSet { UserDefaults.standard.set(owner.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.ownerKey) }
+    private(set) var owner: Owner? {
+        didSet { preferences.set(owner.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.ownerKey) }
     }
     var accountIssue: String?
     var pendingIssue: String?
     var historyIssue: String?
 
     private static let ownerKey = "atprotoOwner"
+    private let preferences: UserDefaults
+    private let directory: URL?
     private let session: AtprotoSession?
     private let space: RunSpace?
     @ObservationIgnored private var queue: RunQueue?
@@ -82,12 +84,15 @@ final class AccountModel {
     private var historyRefreshPending = false
     private var historyRevision = 0
 
-    init() {
+    init(data: AppData?) {
+        directory = data?.directory
+        preferences = data?.preferences ?? .standard
+        owner = preferences.data(forKey: Self.ownerKey).flatMap { try? JSONDecoder().decode(Owner.self, from: $0) }
         var configured = Bundle.main.object(forInfoDictionaryKey: "BetterRunSignInURL") as? String
         #if DEBUG
         configured = ProcessInfo.processInfo.environment["BETTER_RUN_SIGN_IN_URL"] ?? configured
         #endif
-        session = configured.flatMap(AtprotoSession.origin).map { AtprotoSession(origin: $0, store: KeychainSessionStore()) }
+        session = configured.flatMap(AtprotoSession.origin).map { AtprotoSession(origin: $0, store: data?.session ?? KeychainSessionStore()) }
         space = session.map(RunSpace.init)
     }
 
@@ -107,8 +112,8 @@ final class AccountModel {
     func boot(_ recorder: Recorder) async {
         self.recorder = recorder
         do {
-            let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            queue = try RunQueue(directory: base.appendingPathComponent("PendingRuns", isDirectory: true), recorder: recorder)
+            guard let directory else { throw AtprotoError.storage }
+            queue = try RunQueue(directory: directory.appendingPathComponent("PendingRuns", isDirectory: true), recorder: recorder)
         } catch { pendingIssue = Self.message(for: error) }
         await restoreAccount()
         await refreshPending()

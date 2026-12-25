@@ -1,6 +1,6 @@
 {
-  "syncCommit": "c22d8e2ff38867c7e9fe46aaec7a6c20e224808c",
-  "sourceMappingReview": "The cloud-confirmed retirement methods are outside the modeled save boundary. The mapped methods match the source sync commit.",
+  "syncCommit": "b2d891345b8d4feba8314848ce5b98e9f46a77a2",
+  "sourceMappingReview": "Reviewed 25 December 2026. Finish and review share closeRecording. Its finishing and reviewing states, CompleteReview and ResumeReview are in the model. Retirement after an upload, discard events and the platform's own failure messages are outside the modeled save boundary. Where the app keeps its preferences doesn't affect it either.",
   "property": "Visible saved implies durable saved state and all eligible observations accepted before the stop fence are durable.",
   "invariant": "SavedMeansDurable",
   "sources": [
@@ -8,13 +8,17 @@
       "path": "Recorder/Sources/RecorderCore/Recorder.swift",
       "functions": [
         "finish",
+        "prepareReview",
+        "closeRecording",
+        "resume",
+        "discard",
         "retry",
         "checkpoint",
         "ingest",
         "transition",
         "persist"
       ],
-      "sha256": "b01c7837f31e7d5fccbb1f46b115c75fee4120e0f24c98e9a807719f285f9f8d"
+      "sha256": "25128db8d85cfe3ea2b596a99f33916a8406d06606148380d964d448ff2be9a8"
     },
     {
       "path": "Recorder/Sources/RecorderCore/CaptureDeliveryQueue.swift",
@@ -33,7 +37,7 @@
         "GPSObservation",
         "HRObservation"
       ],
-      "sha256": "f9fe9493cbbb1f35f57699b4cc5489404eeef3aac6eca4850447476b49549d53"
+      "sha256": "41337b412c751e454f6eb9d7746736fd2adb8252fa3fb75796c9bcd97a9f8893"
     },
     {
       "path": "Recorder/Sources/SQLiteRecordingStore/SQLiteStore.swift",
@@ -52,7 +56,7 @@
         "enqueue",
         "receive"
       ],
-      "sha256": "73954bd27b8ab295e5d8d5e9baeb49df6fb4bce891bfe7bfcde71615068dbe5b"
+      "sha256": "ed0a130257ca06064314ef2d35535c740b01d5f084703dc9eac97805a23e6c73"
     }
   ],
   "model": {
@@ -77,9 +81,11 @@
       "BacklogFull": "Ordinary delivery fails; durable delivery schedules a recovery checkpoint before re-ingest.",
       "WorkerCheckpoint / TimerCheckpoint": "Recorder.persist and synchronous SQLiteStore.commit succeed atomically or roll back; queue retirement is a later MainActor action.",
       "RetireHead": "Retire after successful ingest, and for durable mode after successful checkpoint.",
-      "BeginFinish": "Recorder.finish commits saving and closes the interval before its first await. Failed initial commit leaves recording.",
+      "BeginFinish": "Recorder.closeRecording, which finish and prepareReview share, commits saving or finishing and closes the interval before its first await. Failed initial commit leaves recording.",
       "StopFence": "Source-reviewed synchronous AppleCapture fence; callbacks before this point remain eligible if inside the frozen window.",
-      "FinishDrainReturns / Save": "Finish resumes only after its own durable worker completes. Saved commit uses current pending payload, never the accepted set."
+      "FinishDrainReturns / Save": "Finish resumes only after its own durable worker completes. Saved commit uses current pending payload, never the accepted set.",
+      "CompleteReview": "Recorder.finish and Recorder.discard from reviewing commit the final state in one synchronous transition. No await comes before the commit.",
+      "ResumeReview": "Recorder.resume from reviewing drains, then commits recording. The model joins those steps, because evidence that arrives between them is dropped on purpose and never accepted."
     },
     "abstractions": [
       "One started generation, current source, valid coordinates and timestamps, and no wall-clock discontinuity. All modeled identities are eligible.",
@@ -88,6 +94,8 @@
       "Timer checkpoints can occur arbitrarily often, with no fairness or eventual-success assertion.",
       "Earlier fences caused by backlog or ordinary-drain errors are omitted, allowing extra acceptance until the Finish fence. This overapproximates acceptance for this safety property.",
       "Cursor bytes, timestamps and frozen cutoff are checked in Swift, not represented in the TLA+ invariant.",
+      "A resumed run gets a new generation. Between resume and the commit of its new interval, Recorder.ingest drops that generation's evidence, because it belongs to no active interval. The model treats it as not eligible.",
+      "Recorder.checkpoint writes nothing while reviewing with nothing pending. The model lets that checkpoint commit an empty payload, which changes nothing it tracks.",
       "No checkpoint revision, diagnostics, native platform delivery, process crash, or independent active worker is modeled.",
       "Saved history, explicit-ID inspection and current inspection/status reads are synchronous observations only; they stutter with respect to modeled state. Their ordering/coherence is tested separately, not formally proved here."
     ],

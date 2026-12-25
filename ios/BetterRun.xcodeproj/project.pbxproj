@@ -20,39 +20,34 @@
 		56D3E80A4BA8B9A3BA3801FF /* RunActivityWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5CBF224C382266507DA96B9F /* RunActivityWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		6186BA18603962EB2117935B /* AccountView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62BF0A45FCF0FB09B2C9112F /* AccountView.swift */; };
 		677C063357D7863453D250B2 /* DiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD187172AA11FE8F4579072 /* DiagnosticsView.swift */; };
+		6C60A6B02B05B9FABFAE0D3A /* RecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF2F7D50275A1F7BE9D82EC /* RecordingTests.swift */; };
 		6DE1654BA846249C914B84A8 /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F943EC6A24ABDB870ED27C0 /* CoreLocation.framework */; };
-		7C70AF4DBF1779D56DE3418B /* BetterRunRuneJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B38F7132C8793F9E3E134135 /* BetterRunRuneJourneyTests.swift */; };
 		894A7F71875D481A468B02BE /* RuneAppView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A870FFB7C6F43F5112C1E8B4 /* RuneAppView.swift */; };
 		8F176164556CEC2CB3A6A450 /* SQLiteRecordingStore in Frameworks */ = {isa = PBXBuildFile; productRef = 0AED8572515E2FEE64ACD88B /* SQLiteRecordingStore */; };
 		9069FBE64469AB47916C1456 /* RunActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52A0D983ACBBD89FF75336A /* RunActivityWidget.swift */; };
 		9AA10B1C4A44F8D9AC2C241A /* TrackFiles in Frameworks */ = {isa = PBXBuildFile; productRef = 86762C7AB51EF83DEB615796 /* TrackFiles */; };
 		9C50BB8A0F6D7D327E4C4C7B /* AppleCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27C4CD105AAC996FEEA8EAA8 /* AppleCapture.swift */; };
 		9C7583655277934682D352F4 /* RunDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CC00882ED46909F6942CC60 /* RunDetailView.swift */; };
-		A44923A4339FD940DDA6C90F /* RecordingJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5124697646B8BD6446807B3D /* RecordingJourneyTests.swift */; };
+		A59DD573A11A6E0B3C168510 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9298441373C5E4385CB5C58A /* AppData.swift */; };
 		AD8F8CE192A7D4F7223947C7 /* RuneAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F28DC4301AC7BF4545E1E0 /* RuneAppModel.swift */; };
 		AE1878DE2EE81246B4F98134 /* RunStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BBA0960D046AA912AD39691 /* RunStyle.swift */; };
 		B476BCA868B983B0459DCC43 /* AccountModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5536594EC8AA03E05F0EF2 /* AccountModel.swift */; };
 		C42BD4E45F5A4E418C1AE829 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981409C33F48ADFA997DB9F2 /* SignInView.swift */; };
 		C4B09BE4A5EF984137653DBF /* RawRecordingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A3723463FB99FF2148DE11 /* RawRecordingView.swift */; };
 		C957FB6E076CCE9215FDFEFF /* RuneContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 107E1FD03C67B35E0828FEC0 /* RuneContainer.swift */; };
-		D70C1E76AAEA016CBF4AF4B0 /* AccountJourneyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D980FD00E13FF811B0D434 /* AccountJourneyTests.swift */; };
+		D480BFD293A6C49161F43282 /* AccountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 655B07D824BCDCCF74B5E5BC /* AccountTests.swift */; };
 		D8853075FD8A6974685E39FB /* RunPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E28715F4A6AE2979F39C8674 /* RunPage.swift */; };
 		EC3C6C2FED0D7F2B2B090A3D /* CoreBluetooth.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C942C41160A40CCE338C31E5 /* CoreBluetooth.framework */; };
 		F04AD20C3671D7870CBD69B0 /* RunModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C689B83DAF78875DDBC9D6B2 /* RunModel.swift */; };
 		F175D7E179FBEFA021BDB39C /* UnsyncedRunsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D2A3F3C1CD677077B8312D8 /* UnsyncedRunsView.swift */; };
+		F25548A482E1ADAB75DA545E /* JourneyTestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = D687B20C0FC6F015DDD4372B /* JourneyTestCase.swift */; };
 		F551E1206C61832F4A170104 /* RecorderCore in Frameworks */ = {isa = PBXBuildFile; productRef = F3B6F07DD15AB99160EEB083 /* RecorderCore */; };
 		F5D4A114079C41255FBE93DF /* RecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A9F6708A9A086758E26A68 /* RecordView.swift */; };
 		F608B95A200A1441EAFA27EC /* HeartRateLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A3E508F90CDC9461579AB4 /* HeartRateLink.swift */; };
+		FAA8224C118CCF2BB16BAAAB /* RecordScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33179AEFF99F6B3B25F4A8E5 /* RecordScreenTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		43FBD88CD68D56AAC7050DDF /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = EF26EED5B3A70EE2242A658C /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = F61C7C65A681FF7F4E946DE8;
-			remoteInfo = BetterRun;
-		};
 		823A72358DD25FDAB9EA8C2D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = EF26EED5B3A70EE2242A658C /* Project object */;
@@ -85,34 +80,35 @@
 
 /* Begin PBXFileReference section */
 		0A5536594EC8AA03E05F0EF2 /* AccountModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountModel.swift; sourceTree = "<group>"; };
+		0CF2F7D50275A1F7BE9D82EC /* RecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingTests.swift; sourceTree = "<group>"; };
 		0CFB6613DD1BD033E79F654B /* Recorder */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Recorder; path = Recorder; sourceTree = SOURCE_ROOT; };
 		107E1FD03C67B35E0828FEC0 /* RuneContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneContainer.swift; sourceTree = "<group>"; };
 		1BBA0960D046AA912AD39691 /* RunStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunStyle.swift; sourceTree = "<group>"; };
 		1D2A3F3C1CD677077B8312D8 /* UnsyncedRunsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnsyncedRunsView.swift; sourceTree = "<group>"; };
-		27301A8D21FB660B1E83C8BE /* BetterRunRuneUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BetterRunRuneUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		27C4CD105AAC996FEEA8EAA8 /* AppleCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleCapture.swift; sourceTree = "<group>"; };
 		2D0FF4A3B607447929A34BB5 /* BetterRun.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BetterRun.entitlements; sourceTree = "<group>"; };
+		33179AEFF99F6B3B25F4A8E5 /* RecordScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordScreenTests.swift; sourceTree = "<group>"; };
 		4193533325D1A4D09D07D63F /* AccountViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountViews.swift; sourceTree = "<group>"; };
-		5124697646B8BD6446807B3D /* RecordingJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingJourneyTests.swift; sourceTree = "<group>"; };
 		531CAE36D5536E3346A9AC5E /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		5CBF224C382266507DA96B9F /* RunActivityWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RunActivityWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CC00882ED46909F6942CC60 /* RunDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunDetailView.swift; sourceTree = "<group>"; };
 		62BF0A45FCF0FB09B2C9112F /* AccountView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountView.swift; sourceTree = "<group>"; };
+		655B07D824BCDCCF74B5E5BC /* AccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
 		6F943EC6A24ABDB870ED27C0 /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
 		72A3723463FB99FF2148DE11 /* RawRecordingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RawRecordingView.swift; sourceTree = "<group>"; };
 		7AECF36BC44C069DFDB8B22B /* RunLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunLiveActivity.swift; sourceTree = "<group>"; };
 		830BD2006A73D0905A1177EF /* RunFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunFormatting.swift; sourceTree = "<group>"; };
 		85BB9BBBA2F0FEE3A0A406DE /* BetterRunUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BetterRunUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9298441373C5E4385CB5C58A /* AppData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
 		97F28DC4301AC7BF4545E1E0 /* RuneAppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneAppModel.swift; sourceTree = "<group>"; };
 		981409C33F48ADFA997DB9F2 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		A870FFB7C6F43F5112C1E8B4 /* RuneAppView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuneAppView.swift; sourceTree = "<group>"; };
 		A9DC39F3C631E0E6A3F5DBFB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		A9FE3C89B4CE28F6795C70B4 /* RoutePreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutePreview.swift; sourceTree = "<group>"; };
 		B1A9F6708A9A086758E26A68 /* RecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordView.swift; sourceTree = "<group>"; };
-		B38F7132C8793F9E3E134135 /* BetterRunRuneJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetterRunRuneJourneyTests.swift; sourceTree = "<group>"; };
-		B6D980FD00E13FF811B0D434 /* AccountJourneyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountJourneyTests.swift; sourceTree = "<group>"; };
 		C689B83DAF78875DDBC9D6B2 /* RunModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunModel.swift; sourceTree = "<group>"; };
 		C942C41160A40CCE338C31E5 /* CoreBluetooth.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreBluetooth.framework; path = System/Library/Frameworks/CoreBluetooth.framework; sourceTree = SDKROOT; };
+		D687B20C0FC6F015DDD4372B /* JourneyTestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyTestCase.swift; sourceTree = "<group>"; };
 		D7A3E508F90CDC9461579AB4 /* HeartRateLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeartRateLink.swift; sourceTree = "<group>"; };
 		E28715F4A6AE2979F39C8674 /* RunPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunPage.swift; sourceTree = "<group>"; };
 		E52A0D983ACBBD89FF75336A /* RunActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunActivityWidget.swift; sourceTree = "<group>"; };
@@ -160,14 +156,6 @@
 			name = Packages;
 			sourceTree = "<group>";
 		};
-		6A846C1247AEDFFEEDB19C42 /* RuneUITests */ = {
-			isa = PBXGroup;
-			children = (
-				B38F7132C8793F9E3E134135 /* BetterRunRuneJourneyTests.swift */,
-			);
-			path = RuneUITests;
-			sourceTree = "<group>";
-		};
 		6D08B574C3E8F20636B097E1 = {
 			isa = PBXGroup;
 			children = (
@@ -175,7 +163,6 @@
 				45A401BCB70AD1F8CE7A5A71 /* Packages */,
 				F5603E33F67EF5FC712459C9 /* RunActivity */,
 				447B39B66665F0210F380CCB /* RunActivityWidget */,
-				6A846C1247AEDFFEEDB19C42 /* RuneUITests */,
 				A82CF811118FED526F3CF5C9 /* UITests */,
 				76336C17A0DC3470D68A029D /* Frameworks */,
 				D59E66D839D32C9AAAB1CAEE /* Products */,
@@ -198,6 +185,7 @@
 				0A5536594EC8AA03E05F0EF2 /* AccountModel.swift */,
 				62BF0A45FCF0FB09B2C9112F /* AccountView.swift */,
 				4193533325D1A4D09D07D63F /* AccountViews.swift */,
+				9298441373C5E4385CB5C58A /* AppData.swift */,
 				27C4CD105AAC996FEEA8EAA8 /* AppleCapture.swift */,
 				2D0FF4A3B607447929A34BB5 /* BetterRun.entitlements */,
 				FC65B24964D45D7AE8B72432 /* BetterRunApp.swift */,
@@ -226,8 +214,10 @@
 		A82CF811118FED526F3CF5C9 /* UITests */ = {
 			isa = PBXGroup;
 			children = (
-				B6D980FD00E13FF811B0D434 /* AccountJourneyTests.swift */,
-				5124697646B8BD6446807B3D /* RecordingJourneyTests.swift */,
+				655B07D824BCDCCF74B5E5BC /* AccountTests.swift */,
+				D687B20C0FC6F015DDD4372B /* JourneyTestCase.swift */,
+				0CF2F7D50275A1F7BE9D82EC /* RecordingTests.swift */,
+				33179AEFF99F6B3B25F4A8E5 /* RecordScreenTests.swift */,
 			);
 			path = UITests;
 			sourceTree = "<group>";
@@ -236,7 +226,6 @@
 			isa = PBXGroup;
 			children = (
 				F43295D5C963AA1B92E30CC9 /* BetterRun.app */,
-				27301A8D21FB660B1E83C8BE /* BetterRunRuneUITests.xctest */,
 				85BB9BBBA2F0FEE3A0A406DE /* BetterRunUITests.xctest */,
 				5CBF224C382266507DA96B9F /* RunActivityWidget.appex */,
 			);
@@ -315,24 +304,6 @@
 			productReference = F43295D5C963AA1B92E30CC9 /* BetterRun.app */;
 			productType = "com.apple.product-type.application";
 		};
-		FDFE10A120AD056F64E9C710 /* BetterRunRuneUITests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = C881F853ADE0A49D9E87D28D /* Build configuration list for PBXNativeTarget "BetterRunRuneUITests" */;
-			buildPhases = (
-				0C8AB7750B8569B309D2A649 /* Sources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				B7B80012A0770BE5CC57D209 /* PBXTargetDependency */,
-			);
-			name = BetterRunRuneUITests;
-			packageProductDependencies = (
-			);
-			productName = BetterRunRuneUITests;
-			productReference = 27301A8D21FB660B1E83C8BE /* BetterRunRuneUITests.xctest */;
-			productType = "com.apple.product-type.bundle.ui-testing";
-		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -351,10 +322,6 @@
 					};
 					F61C7C65A681FF7F4E946DE8 = {
 						DevelopmentTeam = "";
-					};
-					FDFE10A120AD056F64E9C710 = {
-						DevelopmentTeam = "";
-						TestTargetID = F61C7C65A681FF7F4E946DE8;
 					};
 				};
 			};
@@ -378,7 +345,6 @@
 				F61C7C65A681FF7F4E946DE8 /* BetterRun */,
 				245D25119299F02229ECA89E /* RunActivityWidget */,
 				7FA87ABAFFC086F20C1E7780 /* BetterRunUITests */,
-				FDFE10A120AD056F64E9C710 /* BetterRunRuneUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -407,14 +373,6 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		0C8AB7750B8569B309D2A649 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				7C70AF4DBF1779D56DE3418B /* BetterRunRuneJourneyTests.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		4C31364CF3A42245486043D3 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -422,6 +380,7 @@
 				B476BCA868B983B0459DCC43 /* AccountModel.swift in Sources */,
 				6186BA18603962EB2117935B /* AccountView.swift in Sources */,
 				3F0EF951065E77CCB0CD48CA /* AccountViews.swift in Sources */,
+				A59DD573A11A6E0B3C168510 /* AppData.swift in Sources */,
 				9C50BB8A0F6D7D327E4C4C7B /* AppleCapture.swift in Sources */,
 				2B11FA622AF83D8EC09894CD /* BetterRunApp.swift in Sources */,
 				677C063357D7863453D250B2 /* DiagnosticsView.swift in Sources */,
@@ -457,8 +416,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D70C1E76AAEA016CBF4AF4B0 /* AccountJourneyTests.swift in Sources */,
-				A44923A4339FD940DDA6C90F /* RecordingJourneyTests.swift in Sources */,
+				D480BFD293A6C49161F43282 /* AccountTests.swift in Sources */,
+				F25548A482E1ADAB75DA545E /* JourneyTestCase.swift in Sources */,
+				FAA8224C118CCF2BB16BAAAB /* RecordScreenTests.swift in Sources */,
+				6C60A6B02B05B9FABFAE0D3A /* RecordingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -469,11 +430,6 @@
 			isa = PBXTargetDependency;
 			target = 245D25119299F02229ECA89E /* RunActivityWidget */;
 			targetProxy = CEBE433D9344CF69741D208B /* PBXContainerItemProxy */;
-		};
-		B7B80012A0770BE5CC57D209 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = F61C7C65A681FF7F4E946DE8 /* BetterRun */;
-			targetProxy = 43FBD88CD68D56AAC7050DDF /* PBXContainerItemProxy */;
 		};
 		EFEBAF8E6EE8C1FF7A16400C /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -590,23 +546,6 @@
 				TEST_TARGET_NAME = BetterRun;
 			};
 			name = DebugRune;
-		};
-		560DA3EF76DC2BE51372B6DB /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = no.eirikbjorndal.BetterRunRuneUITests;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = BetterRun;
-			};
-			name = Debug;
 		};
 		71065F170FA5FABCBC4DC5AE /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -761,23 +700,6 @@
 			};
 			name = ReleaseRune;
 		};
-		8DECDF6D5FDA267072C3EB1C /* ReleaseRune */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = no.eirikbjorndal.BetterRunRuneUITests;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = BetterRun;
-			};
-			name = ReleaseRune;
-		};
 		96ACD4E6E15C970127C76759 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -887,23 +809,6 @@
 			};
 			name = Debug;
 		};
-		AC8243586E84D4F6DA22BC0B /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = no.eirikbjorndal.BetterRunRuneUITests;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = BetterRun;
-			};
-			name = Release;
-		};
 		BB9F1F31FA3B64D5CD3F45AD /* DebugRune */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -922,23 +827,6 @@
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = DebugRune;
-		};
-		BBE47B8D3540D1E047C81479 /* DebugRune */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				BUNDLE_LOADER = "$(TEST_HOST)";
-				GENERATE_INFOPLIST_FILE = YES;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-					"@loader_path/Frameworks",
-				);
-				PRODUCT_BUNDLE_IDENTIFIER = no.eirikbjorndal.BetterRunRuneUITests;
-				SDKROOT = iphoneos;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = BetterRun;
 			};
 			name = DebugRune;
 		};
@@ -1135,17 +1023,6 @@
 				481767491DE502490BC347C1 /* DebugRune */,
 				13788E78D420F512220CE836 /* Release */,
 				831F1960E6EF8E1B71D971FC /* ReleaseRune */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = DebugRune;
-		};
-		C881F853ADE0A49D9E87D28D /* Build configuration list for PBXNativeTarget "BetterRunRuneUITests" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				560DA3EF76DC2BE51372B6DB /* Debug */,
-				BBE47B8D3540D1E047C81479 /* DebugRune */,
-				AC8243586E84D4F6DA22BC0B /* Release */,
-				8DECDF6D5FDA267072C3EB1C /* ReleaseRune */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = DebugRune;

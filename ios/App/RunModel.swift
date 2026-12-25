@@ -36,7 +36,7 @@ struct RunDetail: Sendable {
 @MainActor @Observable
 final class RunModel {
     let capture: AppleCapture
-    let account = AccountModel()
+    let account: AccountModel
     let recorder: Recorder?
     var snapshot: RecorderSnapshot?
     var currentMetrics: RunMetrics?
@@ -58,10 +58,12 @@ final class RunModel {
 
     init() {
         let clock = SystemRecordingClock()
-        capture = AppleCapture(clock: clock)
+        let data = Result { try AppData() }
+        let preferences = (try? data.get().preferences) ?? .standard
+        capture = AppleCapture(clock: clock, preferences: preferences)
+        account = AccountModel(data: try? data.get())
         do {
-            var directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                .appendingPathComponent("Recordings", isDirectory: true)
+            var directory = try data.get().directory.appendingPathComponent("Recordings", isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             var values = URLResourceValues()
             values.isExcludedFromBackup = true

@@ -4,19 +4,7 @@ set -euo pipefail
 app=$(cd "$(dirname "$0")/../../rune-app" && pwd)
 cd "$app"
 
-if ! command -v cargo >/dev/null 2>&1; then
-    pin=$(sed -nE '/^rune[[:space:]]*=/s/.*rev[[:space:]]*=[[:space:]]*"([a-f0-9]+)".*/\1/p' Cargo.toml)
-    rune_env="$HOME/.local/share/better-run-rune/${pin:0:8}/env.sh"
-    if [[ -r $rune_env ]]; then
-        source "$rune_env"
-    else
-        export PATH="$HOME/.cargo/bin:$PATH"
-    fi
-fi
-if ! command -v cargo >/dev/null 2>&1; then
-    echo "error: The Rune build requires Cargo and the Rust toolchain in rune-app/rust-toolchain.toml." >&2
-    exit 1
-fi
+source ../scripts/rune-env.sh
 
 : "${DERIVED_FILE_DIR:?Run this script as part of the BetterRun Xcode build.}"
 : "${ARCHS:?Xcode must supply the architectures for the Rune library.}"

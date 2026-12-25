@@ -88,6 +88,11 @@ let (inspection, run) = try await prepare(arguments[2])
 
 try await space.prepare()
 print("✓ The private ring is ready")
+var failed = false
+@MainActor func check(_ passed: Bool, _ success: String, _ failure: String) {
+    if !passed { failed = true }
+    print(passed ? "✓ \(success)" : "✗ \(failure)")
+}
 do {
     let key = try await space.save(run, file: file, for: account)
     guard key == run.key else {
@@ -98,13 +103,14 @@ do {
     print("✓ Saved and verified the run")
     _ = try await space.save(run, file: file, for: account)
     let copies = try await space.list().runs.filter { $0.key == run.key && !$0.isPublic }
-    print(copies.count == 1 ? "✓ A retry left one copy" : "✗ Found \(copies.count) copies")
+    check(copies.count == 1, "A retry left one copy", "Found \(copies.count) copies")
     var track: RunFile?
     if let copy = copies.first { track = try await space.file(for: copy) }
-    print(track?.data == (try RunDocument(inspection).file) ? "✓ Read back the identical file" : "✗ The file differs")
-} catch { print("✗ \(error)") }
+    check(track?.data == (try RunDocument(inspection).file), "Read back the identical file", "The file differs")
+} catch { check(false, "", "\(error)") }
 try await space.delete(run.key)
 let remaining = try await space.list().runs.contains { $0.key == run.key && !$0.isPublic }
-print(remaining ? "✗ The test run is still there" : "✓ Deleted the test run")
+check(!remaining, "Deleted the test run", "The test run is still there")
 try await session.signOut()
 print("✓ Signed out")
+exit(failed ? 1 : 0)

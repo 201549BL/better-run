@@ -114,17 +114,6 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: no.eirikbjorndal.BetterRunUITests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: BetterRun
-  BetterRunRuneUITests:
-    type: bundle.ui-testing
-    platform: iOS
-    sources: [RuneUITests]
-    dependencies:
-      - target: BetterRun
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: no.eirikbjorndal.BetterRunRuneUITests
-        GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: BetterRun
 schemes:
   BetterRun:
     build:
@@ -135,7 +124,7 @@ schemes:
     test:
       config: DebugRune
       targets:
-        - name: BetterRunRuneUITests
+        - name: BetterRunUITests
           parallelizable: false
     analyze:
       config: DebugRune

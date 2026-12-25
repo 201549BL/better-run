@@ -123,7 +123,8 @@ func aRetryAfterALostReplyLeavesOneRun(_ method: String) async throws {
 @Test(arguments: ["bluetooth-r10", "bluetooth-r11"])
 func lapsFollowEachOtherAndAddUp(_ name: String) throws {
     let inspection = try recording(name), run = try prepared(inspection).activity
-    guard let laps = run.laps else { return }
+    let laps = try #require(run.laps)
+    #expect(!laps.isEmpty)
     #expect(laps.first?.startOffsetMs == 0)
     for (lap, next) in zip(laps, laps.dropFirst()) { #expect(lap.startOffsetMs! + lap.elapsedTimeMs == next.startOffsetMs) }
     #expect(laps.allSatisfy { ($0.movingTimeMs ?? 0) <= $0.elapsedTimeMs })

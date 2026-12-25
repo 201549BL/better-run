@@ -36,13 +36,14 @@ History reads from the recorder's existing store. A pure, versioned calculator d
 - `ios/` is the iPhone app:
   - `App/` holds the iOS host, native workflows, and native capture.
   - `Recorder/` is a Swift package with the recorder core, SQLite store, AT Protocol client, and the `recorder-probe` and `run-space-probe` tools.
-  - `RuneUITests/` holds the default app's UI journeys. `UITests/` covers the SwiftUI reference.
+  - `UITests/` holds the UI tests.
   - `formal/` holds the TLA+ recording-durability model.
   - `scripts/` holds the verification scripts.
   - `project.yml` is the XcodeGen spec. `BetterRun.xcodeproj` is generated from it and committed.
 - `sign-in/` is the sign-in Worker.
 - `rune-app/` holds the Rune views, desktop preview, and Android host.
-- `docs/` holds the product spec, these guides, and research notes.
+- `scripts/` holds the check command.
+- `docs/` holds the product spec, the [coding standards](standards/README.md), these guides, and research notes.
 
 The former Cloud prototype is kept at the `archive/cloud-prototype` tag. The earlier backend, with Apple sign-in, run storage and coaching, was last in the repository at commit `b1246a1`. Its Worker, `better-run-backend`, is still deployed. Before you remove it, export the recordings in its R2 bucket and add them with `run-space-probe import`.
 
@@ -52,32 +53,47 @@ Use Rune for new interface components intended for both phones. The iPhone and A
 
 ## Build and test
 
-You need Xcode 27.2 with the Swift 6.4.2 toolchain, XcodeGen, and the [pinned Rune and Rust setup](../rune-app/README.md). The app targets iOS 26 or later. The Swift recorder package's only remote dependency is Garmin's FIT library. The default **BetterRun** scheme uses `DebugRune` for run and test and `ReleaseRune` for archive. Use **BetterRunSwiftUI** for comparison and its reference UI tests.
+You need Xcode 27.3 with the Swift 6.4.4 toolchain, XcodeGen, Node, and the [pinned Rune and Rust setup](../rune-app/README.md). The app targets iOS 26 or later. The Swift recorder package's only remote dependency is Garmin's FIT library. The default **BetterRun** scheme uses `DebugRune` for run and test and `ReleaseRune` for archive.
 
-Run these from `ios/`:
+Run the everyday checks from the repository root before every push:
 
 ```sh
-mkdir -p /private/tmp/better-run-module-cache
-CLANG_MODULE_CACHE_PATH=/private/tmp/better-run-module-cache \
-SWIFTPM_MODULECACHE_OVERRIDE=/private/tmp/better-run-module-cache \
-swift test --package-path Recorder --scratch-path .build/host --disable-sandbox
-./scripts/verify-persistence.sh
-./scripts/verify-bluetooth-replay.sh
-./scripts/check-fixtures.sh
-xcodegen generate
+./scripts/check.sh
+```
+
+| Part | What it checks |
+|---|---|
+| `swift` | The recorder package's tests, and recovery across separate processes |
+| `replays` | The shared fixtures, and the Bluetooth policy against scripted events |
+| `rust` | The Rune screens |
+| `kotlin` | The Android recorder |
+| `worker` | The sign-in Worker's lint, types and tests |
+
+Name parts to run only those, such as `./scripts/check.sh swift worker`. The same parts run on GitHub for each pull request and each push to `main`. Three slower parts run only when you name them, or with `all`: `durability`, `ui` and `android`. A part that can't run counts as failed.
+
+The Bluetooth replay doesn't use a radio, and it doesn't prove delivery while the phone is locked.
+
+### Test the screens
+
+Boot a simulator that nothing else uses, then run:
+
+```sh
+SIM_UDID=<simulator> ./scripts/check.sh ui
+```
+
+The script builds the BetterRun scheme, allows location, and starts a simulated GPS route. Each test gets storage of its own through `BETTER_RUN_TEST_DATA`, so it never sees another test's runs. The tests don't sign in. AT Protocol sign-in needs a Worker on a public HTTPS address, and the app's associated domain has to match it. See the [sign-in README](../sign-in/README.md).
+
+### Build for a phone
+
+From `ios/`:
+
+```sh
 xcodebuild -project BetterRun.xcodeproj -scheme BetterRun \
   -destination 'generic/platform=iOS' -derivedDataPath .build/device \
   CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project BetterRun.xcodeproj -scheme BetterRun \
-  -destination 'generic/platform=iOS Simulator' -arch arm64 -derivedDataPath .build/simulator \
-  CODE_SIGNING_ALLOWED=NO build
 ```
 
-After you change `project.yml`, regenerate and commit the Xcode project.
-
-`verify-bluetooth-replay.sh` runs the production Bluetooth policy against scripted events. It doesn't use a radio, and it doesn't prove delivery while the phone is locked.
-
-Run the BetterRun scheme's UI tests on a dedicated test simulator. Grant location access and start a simulated GPS route for the recording journey. They don't sign in. AT Protocol sign-in needs a Worker on a public HTTPS address, and the app's associated domain has to match it. See the [sign-in README](../sign-in/README.md).
+After you change `project.yml` or add a file, run `xcodegen generate` and commit the Xcode project.
 
 ### Check recording durability
 

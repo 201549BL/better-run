@@ -44,9 +44,9 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "FDFE10A120AD056F64E9C710"
-               BuildableName = "BetterRunRuneUITests.xctest"
-               BlueprintName = "BetterRunRuneUITests"
+               BlueprintIdentifier = "7FA87ABAFFC086F20C1E7780"
+               BuildableName = "BetterRunUITests.xctest"
+               BlueprintName = "BetterRunUITests"
                ReferencedContainer = "container:BetterRun.xcodeproj">
             </BuildableReference>
          </TestableReference>

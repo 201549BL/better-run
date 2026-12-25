@@ -39,8 +39,8 @@ final class AppleCapture: NSObject, CaptureDriver, @preconcurrency CLLocationMan
         }
     }
 
-    init(clock: any RecordingClock) {
-        self.clock = clock; self.heartRate = HeartRateLink(clock: clock)
+    init(clock: any RecordingClock, preferences: UserDefaults) {
+        self.clock = clock; self.heartRate = HeartRateLink(clock: clock, preferences: preferences)
         super.init()
         configureLocation()
         heartRate.onPacket = { [weak self] envelope in self?.receive(envelope) }
