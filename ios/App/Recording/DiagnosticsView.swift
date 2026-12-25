@@ -2,8 +2,21 @@ import SwiftUI
 import UIKit
 import RecorderCore
 
+struct DiagnosticsLink: View {
+    let model: RunModel
+
+    var body: some View {
+        NavigationLink {
+            DiagnosticsView(model: model).toolbarVisibility(.visible, for: .navigationBar)
+        } label: {
+            Label("Recording diagnostics", systemImage: "info.circle")
+        }
+        .accessibilityIdentifier("diagnostics.open")
+    }
+}
+
 struct DiagnosticsView: View {
-    @Bindable var model: RunModel
+    let model: RunModel
 
     var body: some View {
         Form {

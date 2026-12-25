@@ -24,15 +24,19 @@ final class RecordingTests: JourneyTestCase {
     }
 
     func testAReviewSurvivesARelaunchAndExports() {
+        // Norwegian distances have a decimal comma, on every screen.
+        app.launchArguments += ["-AppleLocale", "nb_NO"]
         app.launch()
         startGPSRun()
         waitForTheClock()
+        waitForDistance(matching: #"\d+,\d\d km"#)
         tap("record.finish")
         XCTAssertTrue(app.navigationBars["Review run"].waitForExistence(timeout: 10))
 
         relaunch()
         XCTAssertTrue(app.navigationBars["Review run"].waitForExistence(timeout: 10))
         XCTAssertTrue(element("detail.summary").waitForExistence(timeout: 15))
+        waitForDistance(matching: #"\d+,\d\d km"#)
         attach("Review run before saving")
         // The simulated route moves, so this run has one.
         tap("detail.expandRoute")

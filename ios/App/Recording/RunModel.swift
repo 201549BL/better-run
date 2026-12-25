@@ -49,6 +49,7 @@ final class RunModel {
     private var issueIsAboutSaving = false
     var busy = false
     let protection: String
+    private var gpsSearchStartedAt: Date?
     private var started = false
     private var retiredGenerations: Set<UUID> = []
     private var desiredCurrent: RunRevision?
@@ -79,6 +80,16 @@ final class RunModel {
         guard let run = snapshot?.run, let currentMetrics,
               RunRevision(run).matches(currentMetrics.source) else { return nil }
         return currentMetrics.summary.distanceMetres
+    }
+
+    func findGPS() {
+        gpsSearchStartedAt = .now
+        capture.prepareLocation()
+    }
+    /// Whether to say that the app is looking. After a few seconds the runner can ask again.
+    func isFindingGPS(at date: Date) -> Bool {
+        guard let gpsSearchStartedAt, !capture.needsLocationSettings, !capture.usableFix else { return false }
+        return date.timeIntervalSince(gpsSearchStartedAt) < 8
     }
 
     func boot() async {

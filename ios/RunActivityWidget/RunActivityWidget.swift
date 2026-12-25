@@ -115,7 +115,7 @@ private struct RunActivityMetrics: View {
             RunActivityMetric(title: "Active time") { RunActivityElapsed(state: state, status: status) }
             RunActivityMetric(title: "Distance") {
                 if let distance = state.distanceMetres {
-                    Text("\(distance / 1_000, format: .number.precision(.fractionLength(2))) km")
+                    Text(DistanceFormat.kilometres(distance) + " km")
                 } else {
                     Text("—").accessibilityLabel("Unavailable")
                 }

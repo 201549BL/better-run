@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 private enum RunTab: Hashable { case history, record, account }
 
 struct RunTabs: View {
-    @Bindable var model: RunModel
+    let model: RunModel
     @State private var selectedTab: RunTab = .record
     @State private var signingIn = false
 

@@ -34,7 +34,8 @@ History reads from the recorder's existing store. A pure, versioned calculator d
 ## Repository layout
 
 - `ios/` is the iPhone app:
-  - `App/` holds the iOS host, native workflows, and native capture.
+  - `App/` holds the app: its screens, sensors and platform code, with a folder for each feature.
+  - `RunActivityWidget/` is the Live Activity. `RunActivity/` holds what it shares with the app.
   - `Recorder/` is a Swift package with the recorder core, SQLite store, AT Protocol client, and the `recorder-probe` and `run-space-probe` tools.
   - `UITests/` holds the UI tests.
   - `formal/` holds the TLA+ recording-durability model.

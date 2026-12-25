@@ -16,7 +16,7 @@ nonisolated enum RunFormatting {
     }
     static func distance(_ metres: Double?) -> String {
         guard let metres, metres.isFinite else { return "Unavailable" }
-        return String(format: "%.2f km", metres / 1_000)
+        return DistanceFormat.kilometres(metres) + " km"
     }
     static func elevation(_ metres: Double) -> String {
         metres.formatted(.number.precision(.fractionLength(0))) + " m"

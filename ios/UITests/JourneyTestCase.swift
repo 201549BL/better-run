@@ -42,6 +42,12 @@ class JourneyTestCase: XCTestCase {
         wait(for: [moved], timeout: 12)
     }
 
+    /// Waits for a "Distance" that looks like `pattern`, on whichever screen is in front.
+    func waitForDistance(matching pattern: String) {
+        let distance = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Distance, " + pattern)).firstMatch
+        XCTAssertTrue(distance.waitForExistence(timeout: 15), "No distance looks like \(pattern)")
+    }
+
     func discardReviewedRun() {
         tap("record.discard")
         app.alerts["Discard this run?"].buttons["Discard run"].tap()
