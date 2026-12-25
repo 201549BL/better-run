@@ -7,16 +7,16 @@ import {
   AssertionResponse,
   callbackPath,
   ClientMetadata,
-  ClientUnavailable,
-  InvalidAssertionRequest,
+  ClientUnavailableError,
+  InvalidAssertionRequestError,
   metadataPath,
-} from "./ClientAssertion.ts";
+} from "./ClientContract.ts";
 
 export class RateLimitAssertions extends HttpApiMiddleware.Service<RateLimitAssertions>()("better-run/RateLimitAssertions", {
   error: [HttpApiSchema.Empty(429), HttpApiError.ServiceUnavailable],
 }) {}
 
-const Unavailable = ClientUnavailable.pipe(HttpApiSchema.status(503));
+const Unavailable = ClientUnavailableError.pipe(HttpApiSchema.status(503));
 
 /** Lets iOS hand the callback URL straight to Better Run. */
 const AppSiteAssociation = Schema.Struct({
@@ -30,7 +30,7 @@ export const SignInApi = HttpApi.make("BetterRunSignIn").add(HttpApiGroup.make("
     headers: { dpop: Schema.NonEmptyString.check(Schema.isMaxLength(4_096)) },
     payload: AssertionRequest,
     success: AssertionResponse,
-    error: [InvalidAssertionRequest.pipe(HttpApiSchema.status(400)), Unavailable],
+    error: [InvalidAssertionRequestError.pipe(HttpApiSchema.status(400)), Unavailable],
   }).middleware(RateLimitAssertions),
   HttpApiEndpoint.get("callback", callbackPath, { success: Schema.String.pipe(HttpApiSchema.asText({ contentType: "text/plain; charset=utf-8" })) }),
   HttpApiEndpoint.get("appSiteAssociation", "/.well-known/apple-app-site-association", { success: AppSiteAssociation }),

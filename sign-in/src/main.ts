@@ -4,12 +4,12 @@ import { HttpRouter, HttpServer, HttpServerRequest } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 
 import { SignInApi } from "./Api.ts";
-import { ClientAssertionsLive } from "./ClientAssertions.ts";
+import { ClientAssertions } from "./ClientAssertions.ts";
 import { AssertionsRateLimit, OAuthHttp } from "./Http.ts";
 
 const live = HttpApiBuilder.layer(SignInApi).pipe(
   Layer.provide(OAuthHttp(() => env.APPLE_APP_ID)),
-  Layer.provide(ClientAssertionsLive(() => ({ origin: env.CLIENT_ORIGIN, privateKey: env.CLIENT_PRIVATE_KEY }))),
+  Layer.provide(ClientAssertions.layer(() => ({ origin: env.CLIENT_ORIGIN, privateKey: env.CLIENT_PRIVATE_KEY }))),
   Layer.provide(AssertionsRateLimit(() => env.RATE_LIMIT)),
   Layer.provide(HttpServer.layerServices),
 );
