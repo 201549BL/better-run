@@ -8,8 +8,12 @@ public enum RunSpaceError: Error, Equatable, Sendable {
     case unfinished
     /// The stored data doesn't match what was uploaded.
     case damaged
-    /// Another recording already uses this run's key.
+    /// The run belongs to another account, or another recording already uses its key.
     case conflict
+    /// This phone's storage is full.
+    case phoneFull
+    /// This phone couldn't read or write one of its own files, for this reason.
+    case phoneStorage(String)
 }
 
 /// The runner's private ring on their own PDS, where every run lives.

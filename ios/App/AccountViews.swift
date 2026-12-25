@@ -191,8 +191,7 @@ struct SavedRunView: View {
                         if deleting {
                             ProgressView("Deleting run…")
                         } else if isWaitingToDelete {
-                            Text(model.deleteIssue(run).map { "This run isn’t deleted yet. \($0)" }
-                                 ?? "Your account hasn’t confirmed that this run is deleted. Better Run tries again by itself.")
+                            Text(model.deleteIssue(run) ?? "Your account hasn’t confirmed that this run is deleted. Better Run tries again by itself.")
                                 .foregroundStyle(.secondary)
                             Button("Try again now") { Task { await model.syncNow() } }
                         } else if let deleteIssue {
@@ -286,9 +285,9 @@ struct SavedRunView: View {
             }
         } catch is CancellationError {
         } catch let error as TrackFileError {
-            failure = RunLoadFailure(message: AccountModel.message(for: error), retry: nil)
+            failure = RunLoadFailure(message: AccountMessage.open(error), retry: nil)
         } catch {
-            failure = RunLoadFailure(message: AccountModel.message(for: error)) { attempt += 1 }
+            failure = RunLoadFailure(message: AccountMessage.open(error)) { attempt += 1 }
         }
     }
 
@@ -304,7 +303,7 @@ struct SavedRunView: View {
 
     private func uploadAgain() async {
         uploadIssue = nil
-        do { try await model.uploadAgain(run.key) } catch { uploadIssue = AccountModel.message(for: error) }
+        do { try await model.uploadAgain(run.key) } catch { uploadIssue = AccountMessage.uploadAgain(error) }
     }
 
     private func delete() async {
@@ -316,6 +315,6 @@ struct SavedRunView: View {
             try await model.deleteRun(run)
             dismiss()
         } catch is CancellationError {
-        } catch { deleteIssue = "Better Run couldn’t confirm that the run was deleted." }
+        } catch { deleteIssue = AccountMessage.delete(error) }
     }
 }

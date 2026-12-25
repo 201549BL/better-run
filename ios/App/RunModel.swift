@@ -3,7 +3,6 @@ import Observation
 import UIKit
 import RecorderCore
 import RunSpace
-import SQLiteRecordingStore
 
 struct RunRevision: Hashable {
     let id: RunID
@@ -48,7 +47,7 @@ final class RunModel {
     var historyLoaded = false
     var issue: String?
     var busy = false
-    var protection = ""
+    let protection: String
     private var started = false
     private var retiredGenerations: Set<UUID> = []
     private var desiredCurrent: RunRevision?
@@ -56,26 +55,13 @@ final class RunModel {
     private let runActivity = RunLiveActivity()
     @ObservationIgnored private var metricsTask: Task<Void, Never>?
 
-    init() {
-        let clock = SystemRecordingClock()
-        let data = Result { try AppData() }
-        let preferences = (try? data.get().preferences) ?? .standard
-        capture = AppleCapture(clock: clock, preferences: preferences)
-        account = AccountModel(data: try? data.get())
-        do {
-            var directory = try data.get().directory.appendingPathComponent("Recordings", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            var values = URLResourceValues()
-            values.isExcludedFromBackup = true
-            try directory.setResourceValues(values)
-            let store = try SQLiteStore(url: directory.appendingPathComponent("recordings.sqlite"))
-            protection = try store.protectionDescription().sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" }.joined(separator: "\n")
-            let recorder = Recorder(store: store, driver: capture, clock: clock)
-            self.recorder = recorder; capture.recorder = recorder
-        } catch {
-            recorder = nil
-            issue = "Local storage could not open: \(error.localizedDescription)"
-        }
+    /// Without a recorder this iPhone's storage couldn't open, and `storageError` says why.
+    init(capture: AppleCapture, account: AccountModel, recorder: Recorder? = nil, protection: String = "", storageError: (any Error)? = nil) {
+        self.capture = capture
+        self.account = account
+        self.recorder = recorder
+        self.protection = protection
+        issue = storageError.map { "Local storage could not open: \($0.localizedDescription)" }
         UIDevice.current.isBatteryMonitoringEnabled = true
     }
 
@@ -103,7 +89,7 @@ final class RunModel {
         started = true; busy = true
         do {
             try await recorder.open()
-            await account.boot(recorder)
+            await account.boot()
             if await recorder.snapshot().run?.state == .finishing {
                 try await recorder.prepareReview()
             }

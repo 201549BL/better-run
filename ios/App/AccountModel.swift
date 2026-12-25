@@ -69,7 +69,8 @@ final class AccountModel {
     private(set) var accountIssue: String?
 
     private(set) var sync = RunSync.State()
-    private var storageIssue: String?
+    /// Why this iPhone can't upload at all.
+    private let storageIssue: String?
 
     private var runs = RunHistory()
     var history: [RunHistory.Entry] { runs.entries }
@@ -84,20 +85,18 @@ final class AccountModel {
 
     private static let ownerKey = "atprotoOwner"
     private let preferences: UserDefaults
-    private let directory: URL?
     private let session: AtprotoSession?
     private let space: RunSpace?
-    @ObservationIgnored private var queue: RunQueue?
-    @ObservationIgnored private var syncing: RunSync?
+    private let queue: RunQueue?
+    private let syncing: RunSync?
 
-    init(data: AppData?) {
-        directory = data?.directory
-        preferences = data?.preferences ?? .standard
-        var configured = Bundle.main.object(forInfoDictionaryKey: "BetterRunSignInURL") as? String
-        #if DEBUG
-        configured = ProcessInfo.processInfo.environment["BETTER_RUN_SIGN_IN_URL"] ?? configured
-        #endif
-        session = configured.flatMap(AtprotoSession.origin).map { AtprotoSession(origin: $0, store: data?.session ?? KeychainSessionStore()) }
+    /// Without a session, this build has no server to sign in through. Without a queue, this iPhone's storage failed.
+    init(session: AtprotoSession?, preferences: UserDefaults, queue: RunQueue? = nil, sync: RunSync? = nil, storageIssue: String? = nil) {
+        self.session = session
+        self.preferences = preferences
+        self.queue = queue
+        self.syncing = sync
+        self.storageIssue = storageIssue
         space = session.map(RunSpace.init)
         let owner = preferences.data(forKey: Self.ownerKey).flatMap { try? JSONDecoder().decode(Owner.self, from: $0) }
         // `boot` reads the session, which says whether it is still good.
@@ -105,17 +104,12 @@ final class AccountModel {
     }
 
     /// Opens what this iPhone has. Recording waits for this, so nothing here may ask a server.
-    func boot(_ recorder: Recorder) async {
-        do {
-            guard let directory else { throw AtprotoError.storage }
-            let queue = try RunQueue(directory: directory.appendingPathComponent("PendingRuns", isDirectory: true), recorder: recorder)
-            let syncing = RunSync(queue: queue, recorder: recorder, session: session, device: .init(manufacturer: "Apple", model: UIDevice.current.model))
-            self.queue = queue
-            self.syncing = syncing
+    func boot() async {
+        if let syncing {
             Task { [weak self] in
                 for await state in syncing.states { await self?.follow(state) }
             }
-        } catch { storageIssue = Self.message(for: error) }
+        }
         await followSession()
         await syncing?.refresh()
     }
@@ -150,7 +144,7 @@ final class AccountModel {
                 resetHistory()
             default: break
             }
-        } catch { accountIssue = Self.message(for: error) }
+        } catch { accountIssue = AccountMessage.session(error) }
     }
 
     func signIn(handle: String, browser: AtprotoSession.Browser) async throws {
@@ -175,7 +169,7 @@ final class AccountModel {
         resetHistory()
         do {
             if let syncing { try await syncing.signOut() } else { try await session.signOut() }
-        } catch { accountIssue = Self.message(for: error) }
+        } catch { accountIssue = AccountMessage.signOut(error) }
     }
 
     // ── Runs on this iPhone ──
@@ -188,7 +182,7 @@ final class AccountModel {
 
     var pendingIssue: String? {
         if let storageIssue { return storageIssue }
-        if let error = sync.storageError { return Self.message(for: error) }
+        if let error = sync.storageError { return AccountMessage.phoneStorage(error) }
         let count = sync.unreadable.count
         guard count > 0 else { return nil }
         return "Better Run can’t read the upload details of \(count == 1 ? "1 run" : "\(count) runs") on this iPhone. If a run is missing from your account, add it again from Not synced."
@@ -197,7 +191,10 @@ final class AccountModel {
     func issue(for id: RunID) -> String? {
         switch sync.issues[id] {
         case nil: nil
-        case .assign(let error), .upload(let error), .delete(let error), .cleanup(let error): Self.message(for: error)
+        case .assign(let error): AccountMessage.assign(error)
+        case .upload(let error): AccountMessage.upload(error)
+        case .delete(let error): AccountMessage.delete(error)
+        case .cleanup(let error): AccountMessage.cleanup(error)
         case .originalInUse: "Saved to your account. Local cleanup will retry."
         case .changedSinceUpload: "This run was saved again after it was uploaded. The newer recording is still on this iPhone."
         }
@@ -227,22 +224,23 @@ final class AccountModel {
     func syncNow() async { await syncing?.kick() }
 
     func uploadAgain(_ key: String) async throws {
-        guard let syncing else { throw AtprotoError.storage }
-        try await syncing.uploadAgain(key)
+        // The runs to upload again come from the queue, so there is one.
+        try await syncing?.uploadAgain(key)
     }
 
     /// Whether the runner deleted this run and the account hasn't confirmed it yet.
     func isDeleting(_ run: RunSpace.Run) -> Bool { sync.isDeleting(run, for: account) }
-    /// Why the account refused to delete it, if it did.
-    func deleteIssue(_ run: RunSpace.Run) -> String? {
-        sync.deleteError(of: run, for: account).flatMap { $0 as? AtprotoError == .unavailable ? nil : Self.message(for: $0) }
-    }
+    /// What stops the account from deleting it, if this iPhone has heard.
+    func deleteIssue(_ run: RunSpace.Run) -> String? { sync.deleteError(of: run, for: account).map(AccountMessage.delete) }
 
     /// Deletes every private record of the workout, whichever app saved it.
     func deleteRun(_ run: RunSpace.Run) async throws {
-        guard let syncing else { throw AtprotoError.storage }
         let requested = account
-        do { try await syncing.delete(run) } catch {
+        do {
+            if let syncing { try await syncing.delete(run) }
+            // This iPhone can't keep the request, so it has to succeed now.
+            else if let space { for key in run.privateKeys { try await space.delete(key) } }
+        } catch {
             await followSession()
             throw error
         }
@@ -304,7 +302,7 @@ final class AccountModel {
             runs.append(page)
         } catch {
             guard account == requested, historyRevision == revision else { return }
-            historyIssue = Self.message(for: error)
+            historyIssue = AccountMessage.history(error)
             await followSession()
         }
     }
@@ -337,22 +335,5 @@ final class AccountModel {
         historyIssue = nil
         loadingHistory = false
         historyRefreshPending = false
-    }
-
-    static func message(for error: any Error) -> String {
-        switch error {
-        case AtprotoError.signedOut: "Sign in again to continue."
-        case AtprotoError.unavailable: "Your account’s server can’t be reached. Pending runs will retry."
-        case AtprotoError.unsupported: "Your account’s server doesn’t support private storage yet. Your runs stay on this iPhone."
-        case AtprotoError.identity: "Better Run couldn’t find that account. Check the handle."
-        case AtprotoError.denied: "Sign-in wasn’t approved."
-        case AtprotoError.storage: "Better Run couldn’t use this iPhone’s secure storage."
-        case AtprotoError.rejected(status: 403, _): "Better Run isn’t allowed to store runs in this account. Sign out, then sign in again."
-        case AtprotoError.rejected(status: 413, _): "This recording is larger than your account’s server accepts. It’s still on this iPhone."
-        case RunSpaceError.conflict: "This run has different data in your account. Its recording is still on this iPhone."
-        case RunSpaceError.damaged: "Better Run could not verify this run’s file."
-        case is TrackFileError: "Better Run can’t read the file saved with this run."
-        default: "Better Run could not complete the request."
-        }
     }
 }

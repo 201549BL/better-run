@@ -97,9 +97,7 @@ struct SignInView: View {
                 if offered.isEmpty { dismiss() }
             } catch is CancellationError {
             } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
-            } catch AtprotoError.unavailable {
-                issue = "Better Run couldn’t reach your account’s server. Check your connection, then try again."
-            } catch { issue = AccountModel.message(for: error) }
+            } catch { issue = AccountMessage.signIn(error) }
         }
     }
 

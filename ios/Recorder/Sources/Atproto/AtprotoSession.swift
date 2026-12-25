@@ -255,7 +255,7 @@ public actor AtprotoSession {
         let id = "\(origin.absoluteString)/oauth-client-metadata.json"
         guard let url = URL(string: id) else { throw AtprotoError.invalidResponse }
         let response = try await transport.send(URLRequest(url: url), upload: nil, maximumBytes: 64 * 1024)
-        guard response.status == 200 else { throw AtprotoError.unavailable }
+        guard response.status == 200 else { throw AtprotoError.signInServerUnavailable }
         let client = try response.decoded(as: Client.self)
         guard client.client_id == id else { throw AtprotoError.invalidResponse }
         return client
@@ -272,7 +272,7 @@ public actor AtprotoSession {
         request.setValue(try key.proof(method: "POST", url: url, nonce: nil), forHTTPHeaderField: "DPoP")
         let response = try await transport.send(request, upload: nil, maximumBytes: 64 * 1024)
         // A refusal here is ours to fix. It must never look like the runner's session ended.
-        guard response.status == 200 else { throw AtprotoError.unavailable }
+        guard response.status == 200 else { throw AtprotoError.signInServerUnavailable }
         return try response.decoded(as: Assertion.self)
     }
 
@@ -330,7 +330,7 @@ public actor AtprotoSession {
     private func current() throws -> State? {
         if !loaded {
             state = try store.read().map { data in
-                do { return try JSONDecoder().decode(State.self, from: data) } catch { throw AtprotoError.storage }
+                do { return try JSONDecoder().decode(State.self, from: data) } catch { throw AtprotoError.keychain }
             }
             loaded = true
         }

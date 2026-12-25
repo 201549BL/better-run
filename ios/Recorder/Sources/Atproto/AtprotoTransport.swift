@@ -7,16 +7,30 @@ public enum AtprotoError: Error, Equatable, Sendable {
     case signedOut
     /// The runner's host can't do this, usually because it has no private spaces yet.
     case unsupported
-    /// The handle or account doesn't resolve to a usable atproto host.
-    case identity
+    /// Better Run's own server can't sign the app's requests, so nobody can sign in or renew a session.
+    case signInServerUnavailable
+    /// No account answers to this handle.
+    case unknownHandle
+    /// The handle wasn't found where we could look, but one of the two places didn't answer.
+    case unconfirmedHandle
+    /// The account exists, but its server isn't set up in a way the protocol allows.
+    case unusableHost
     /// The runner declined, or the host refused the sign-in.
     case denied
     /// A server sent something the protocol doesn't allow.
     case invalidResponse
     /// The host rejected a request, with its XRPC error name.
     case rejected(status: Int, name: String?)
-    /// The keychain could not be read or written.
-    case storage
+    /// The keychain or the Secure Enclave could not be used.
+    case keychain
+
+    /// Whether the same request may work later without anyone doing anything.
+    public var isTemporary: Bool {
+        switch self {
+        case .unavailable, .signInServerUnavailable: true
+        case .signedOut, .unsupported, .unknownHandle, .unconfirmedHandle, .unusableHost, .denied, .invalidResponse, .rejected, .keychain: false
+        }
+    }
 }
 
 public struct AtprotoResponse: Sendable {

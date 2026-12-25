@@ -97,8 +97,9 @@ private func untilHolding(_ host: FakeHost) async { while await !host.isHolding 
         await untilHolding(phone.host)
 
         let delete = Task { try await sync.delete(run) }
-        // Give a delete that doesn't wait every chance to overtake the write.
-        for _ in 0..<200 { await Task.yield() }
+        // A delete that doesn't wait for the write reaches the host well within this time.
+        for _ in 0..<50 where await !phone.host.calls.contains("com.atproto.space.deleteRecord") { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await !phone.host.calls.contains("com.atproto.space.deleteRecord"))
         await phone.host.release()
         try await delete.value
         let state = try await sync.state { $0.items.isEmpty }

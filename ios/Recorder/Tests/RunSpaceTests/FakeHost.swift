@@ -10,6 +10,10 @@ actor FakeHost: AtprotoTransport {
     static let issuer = "https://auth.host.test"
 
     var claimedHandle = "runner.host.test"
+    var dnsStatus = 200
+    var siteStatus = 404
+    /// Whether the account's own document names a server for it.
+    var hostsAccounts = true
     var subject = FakeHost.did
     var tokenError: String?
     var assertionStatus = 200
@@ -85,12 +89,13 @@ actor FakeHost: AtprotoTransport {
             response = assertionStatus == 200
                 ? json(["client_id": .string("https://better-run.test/oauth-client-metadata.json"), "client_assertion": .string("signed")])
                 : AtprotoResponse(status: assertionStatus)
+        case ("runner.host.test", "/.well-known/atproto-did"): response = AtprotoResponse(status: siteStatus)
         case ("cloudflare-dns.com", _):
-            response = json(["Answer": .array([.object(["type": .integer(16), "data": .string("\"did=\(Self.did)\"")])])])
+            response = dnsStatus != 200 ? AtprotoResponse(status: dnsStatus) : json(["Answer": .array([.object(["type": .integer(16), "data": .string("\"did=\(Self.did)\"")])])])
         case ("plc.directory", _):
-            response = json(["id": .string(Self.did), "alsoKnownAs": .array([.string("at://\(claimedHandle)")]), "service": .array([.object([
+            response = json(["id": .string(Self.did), "alsoKnownAs": .array([.string("at://\(claimedHandle)")]), "service": .array(hostsAccounts ? [.object([
                 "id": .string("#atproto_pds"), "type": .string("AtprotoPersonalDataServer"), "serviceEndpoint": .string("https://pds.host.test"),
-            ])])])
+            ])] : [])])
         case ("pds.host.test", "/.well-known/oauth-protected-resource"):
             response = json(["authorization_servers": .array([.string(Self.issuer)])])
         case ("auth.host.test", "/.well-known/oauth-authorization-server"):

@@ -345,3 +345,20 @@ extension RunQueue.Phase {
         }
     }
 }
+
+@Test func aFileProblemOnThisPhoneIsNotMistakenForTheKeychain() async throws {
+    let phone = try await Phone(finished: false), queue = phone.directory.appendingPathComponent("queue")
+    try FileManager.default.removeItem(at: queue)
+    try Data().write(to: queue)
+    let run = try #require(await phone.recorder.snapshot().run)
+    for attempt in [{ _ = try await phone.queue.items() }, { try await phone.queue.add(run, account: FakeHost.did) }] as [() async throws -> Void] {
+        do {
+            try await attempt()
+            Issue.record("It should fail")
+        } catch {
+            guard case RunSpaceError.phoneStorage = error else { Issue.record("\(error)"); continue }
+        }
+    }
+    #expect(throws: RunSpaceError.phoneFull) { try RunQueue.onDisk { throw CocoaError(.fileWriteOutOfSpace) } }
+    #expect(throws: RunSpaceError.phoneFull) { try RunQueue.onDisk { throw POSIXError(.ENOSPC) } }
+}

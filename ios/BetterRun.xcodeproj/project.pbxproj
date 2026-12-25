@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0474EE445D049BC8E41FF9AA /* RoutePreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9FE3C89B4CE28F6795C70B4 /* RoutePreview.swift */; };
 		0E17EA6F6C87D2693BB37051 /* Atproto in Frameworks */ = {isa = PBXBuildFile; productRef = 87DDE3A7C8ABAC1B2F023431 /* Atproto */; };
+		0EF1C4091F5FC50279350BC4 /* AccountMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD037CDB58364218BEEDD175 /* AccountMessage.swift */; };
 		2B11FA622AF83D8EC09894CD /* BetterRunApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC65B24964D45D7AE8B72432 /* BetterRunApp.swift */; };
 		2EFDA4E8CC5F160FF8C0E6DB /* RunFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 830BD2006A73D0905A1177EF /* RunFormatting.swift */; };
 		3233A50CD27C90F5F5D9A7BA /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 531CAE36D5536E3346A9AC5E /* HealthKit.framework */; };
@@ -32,6 +33,7 @@
 		AD8F8CE192A7D4F7223947C7 /* RuneAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97F28DC4301AC7BF4545E1E0 /* RuneAppModel.swift */; };
 		AE1878DE2EE81246B4F98134 /* RunStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BBA0960D046AA912AD39691 /* RunStyle.swift */; };
 		B476BCA868B983B0459DCC43 /* AccountModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A5536594EC8AA03E05F0EF2 /* AccountModel.swift */; };
+		C2E59A8A5BC91BE3B321B5BD /* Composition.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3AB6F276C925AC10FA07C2F /* Composition.swift */; };
 		C42BD4E45F5A4E418C1AE829 /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981409C33F48ADFA997DB9F2 /* SignInView.swift */; };
 		C4B09BE4A5EF984137653DBF /* RawRecordingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72A3723463FB99FF2148DE11 /* RawRecordingView.swift */; };
 		C957FB6E076CCE9215FDFEFF /* RuneContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 107E1FD03C67B35E0828FEC0 /* RuneContainer.swift */; };
@@ -114,10 +116,12 @@
 		E52A0D983ACBBD89FF75336A /* RunActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunActivityWidget.swift; sourceTree = "<group>"; };
 		E615B9D9CA2876706C39CF97 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		EA069DC371FF5E51207E2CED /* RunActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunActivityAttributes.swift; sourceTree = "<group>"; };
+		F3AB6F276C925AC10FA07C2F /* Composition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composition.swift; sourceTree = "<group>"; };
 		F43295D5C963AA1B92E30CC9 /* BetterRun.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = BetterRun.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F5EB4AECF5F4A82489CB93F0 /* RuneBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RuneBridge.h; sourceTree = "<group>"; };
 		FAD187172AA11FE8F4579072 /* DiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsView.swift; sourceTree = "<group>"; };
 		FC65B24964D45D7AE8B72432 /* BetterRunApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BetterRunApp.swift; sourceTree = "<group>"; };
+		FD037CDB58364218BEEDD175 /* AccountMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountMessage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -182,6 +186,7 @@
 		8D07F79FB72DCBBFD650BF0B /* App */ = {
 			isa = PBXGroup;
 			children = (
+				FD037CDB58364218BEEDD175 /* AccountMessage.swift */,
 				0A5536594EC8AA03E05F0EF2 /* AccountModel.swift */,
 				62BF0A45FCF0FB09B2C9112F /* AccountView.swift */,
 				4193533325D1A4D09D07D63F /* AccountViews.swift */,
@@ -189,6 +194,7 @@
 				27C4CD105AAC996FEEA8EAA8 /* AppleCapture.swift */,
 				2D0FF4A3B607447929A34BB5 /* BetterRun.entitlements */,
 				FC65B24964D45D7AE8B72432 /* BetterRunApp.swift */,
+				F3AB6F276C925AC10FA07C2F /* Composition.swift */,
 				FAD187172AA11FE8F4579072 /* DiagnosticsView.swift */,
 				D7A3E508F90CDC9461579AB4 /* HeartRateLink.swift */,
 				A9DC39F3C631E0E6A3F5DBFB /* Info.plist */,
@@ -377,12 +383,14 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0EF1C4091F5FC50279350BC4 /* AccountMessage.swift in Sources */,
 				B476BCA868B983B0459DCC43 /* AccountModel.swift in Sources */,
 				6186BA18603962EB2117935B /* AccountView.swift in Sources */,
 				3F0EF951065E77CCB0CD48CA /* AccountViews.swift in Sources */,
 				A59DD573A11A6E0B3C168510 /* AppData.swift in Sources */,
 				9C50BB8A0F6D7D327E4C4C7B /* AppleCapture.swift in Sources */,
 				2B11FA622AF83D8EC09894CD /* BetterRunApp.swift in Sources */,
+				C2E59A8A5BC91BE3B321B5BD /* Composition.swift in Sources */,
 				677C063357D7863453D250B2 /* DiagnosticsView.swift in Sources */,
 				F608B95A200A1441EAFA27EC /* HeartRateLink.swift in Sources */,
 				C4B09BE4A5EF984137653DBF /* RawRecordingView.swift in Sources */,

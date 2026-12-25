@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 @main struct BetterRunApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
-    @State private var model = RunModel()
+    @State private var model = Composition.makeModel()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

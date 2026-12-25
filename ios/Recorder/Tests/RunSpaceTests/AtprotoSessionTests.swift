@@ -30,7 +30,23 @@ import Testing
     await host.configure { $0.subject = "did:plc:zzzzzzzzzzzzzzzzzzzzzzzz" }
     await #expect(throws: AtprotoError.denied) { _ = try await signedIn(host) }
     await host.configure { $0.subject = FakeHost.did; $0.claimedHandle = "someone.host.test" }
-    await #expect(throws: AtprotoError.identity) { _ = try await signedIn(host) }
+    await #expect(throws: AtprotoError.unknownHandle) { _ = try await signedIn(host) }
+}
+
+/// A handle can be in DNS or on its own site. Only when both have answered do we know that it doesn't exist.
+@Test(arguments: [
+    (404, 404, AtprotoError.unknownHandle), (503, 503, .unavailable), (503, 404, .unconfirmedHandle), (404, 503, .unconfirmedHandle),
+])
+func aHandleIsOnlyUnknownWhenBothPlacesAnswered(dns: Int, site: Int, expected: AtprotoError) async throws {
+    let host = FakeHost()
+    await host.configure { $0.dnsStatus = dns; $0.siteStatus = site }
+    await #expect(throws: expected) { _ = try await signedIn(host) }
+}
+
+@Test func anAccountWithoutAUsableServerIsNotAMistypedHandle() async throws {
+    let host = FakeHost()
+    await host.configure { $0.hostsAccounts = false }
+    await #expect(throws: AtprotoError.unusableHost) { _ = try await signedIn(host) }
 }
 
 @Test func simultaneousCallsShareOneRefresh() async throws {
@@ -67,7 +83,7 @@ import Testing
     // Our own server failing must never sign the runner out.
     for status in [400, 429, 503] {
         await host.configure { $0.assertionStatus = status }
-        await #expect(throws: AtprotoError.unavailable) { try await session.refresh() }
+        await #expect(throws: AtprotoError.signInServerUnavailable) { try await session.refresh() }
     }
     await host.configure { $0.assertionStatus = 200; $0.tokenError = "invalid_client" }
     await #expect(throws: AtprotoError.unavailable) { try await session.refresh() }

@@ -113,7 +113,7 @@ public actor RunQueue {
 
     func contents() throws -> (items: [Item], unreadable: [RunID]) {
         var items: [Item] = [], unreadable: [RunID] = []
-        for name in try FileManager.default.contentsOfDirectory(atPath: root.path) {
+        for name in try Self.onDisk({ try FileManager.default.contentsOfDirectory(atPath: root.path) }) {
             guard let id = UUID(uuidString: name).map(RunID.init) else { continue }
             // One damaged file must not hide or stop the other runs.
             do { if let item = try load(id) { items.append(item) } } catch { unreadable.append(id) }
@@ -136,7 +136,7 @@ public actor RunQueue {
         }
         try Self.createDirectory(directory(run.id))
         try write(Item(id: run.id, key: RecordKey.make(), account: account, startedAt: run.startedAt, phase: .waiting(nil)))
-        try Self.synchronize(root)
+        try Self.onDisk { try Self.synchronize(root) }
     }
 
     /// Uploads a saved run and returns once the host has it. Returns false if there is nothing to upload:
@@ -260,8 +260,10 @@ public actor RunQueue {
     /// Forgets a run that was discarded instead of saved.
     public func remove(_ id: RunID) throws {
         guard FileManager.default.fileExists(atPath: directory(id).path) else { return }
-        try FileManager.default.removeItem(at: directory(id))
-        try Self.synchronize(root)
+        try Self.onDisk {
+            try FileManager.default.removeItem(at: directory(id))
+            try Self.synchronize(root)
+        }
     }
 
     /// Fixes what will be uploaded before the first attempt, so that every retry is identical.
@@ -299,29 +301,49 @@ public actor RunQueue {
     private func itemFile(_ id: RunID) -> URL { directory(id).appendingPathComponent("item.json") }
 
     private func load(_ id: RunID) throws -> Item? {
-        do { return try JSONDecoder().decode(StoredItem.self, from: Data(contentsOf: itemFile(id))).item }
+        let body: Data
+        do { body = try Data(contentsOf: itemFile(id)) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+        catch { throw Self.storageError(error) }
+        return try JSONDecoder().decode(StoredItem.self, from: body).item
     }
 
     private func write(_ item: Item) throws {
-        try JSONEncoder().encode(StoredItem(item)).write(to: itemFile(item.id), options: .atomic)
-        try Self.synchronize(itemFile(item.id))
-        try Self.synchronize(directory(item.id))
+        let body = try JSONEncoder().encode(StoredItem(item))
+        try Self.onDisk {
+            try body.write(to: itemFile(item.id), options: .atomic)
+            try Self.synchronize(itemFile(item.id))
+            try Self.synchronize(directory(item.id))
+        }
     }
 
     private static func createDirectory(_ url: URL) throws {
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        var url = url
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try url.setResourceValues(values)
+        try onDisk {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            var url = url
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try url.setResourceValues(values)
+        }
     }
 
     private static func synchronize(_ url: URL) throws {
         let handle = open(url.path, O_RDONLY)
-        guard handle >= 0 else { throw AtprotoError.storage }
+        guard handle >= 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
         defer { close(handle) }
-        guard fsync(handle) == 0 else { throw AtprotoError.storage }
+        guard fsync(handle) == 0 else { throw POSIXError(.init(rawValue: errno) ?? .EIO) }
+    }
+
+    /// Turns whatever the file system throws into what a caller can act on.
+    static func onDisk<Value>(_ work: () throws -> Value) throws(RunSpaceError) -> Value {
+        do { return try work() } catch { throw storageError(error) }
+    }
+
+    private static func storageError(_ error: any Error) -> RunSpaceError {
+        switch error {
+        case CocoaError.fileWriteOutOfSpace, POSIXError.ENOSPC: .phoneFull
+        default: .phoneStorage(String(describing: error))
+        }
     }
 }
 

@@ -235,7 +235,7 @@ public actor RunSync {
                 break
             } catch {
                 if case .deleting = item.phase { state.issues[item.id] = .delete(error) } else { state.issues[item.id] = .upload(error) }
-                if error as? AtprotoError == .unavailable { failedForNow = true }
+                if (error as? AtprotoError)?.isTemporary == true { failedForNow = true }
                 // The ring may have been deleted. Look again before the next attempt.
                 preparedAccount = nil
                 continue

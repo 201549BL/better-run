@@ -11,9 +11,9 @@ public enum DPoPKey: Sendable {
         guard SecureEnclave.isAvailable else { return .software(P256.Signing.PrivateKey()) }
         // Uploads refresh in the background, so the key has to work while the phone is locked.
         guard let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage, nil) else {
-            throw AtprotoError.storage
+            throw AtprotoError.keychain
         }
-        do { return .enclave(try SecureEnclave.P256.Signing.PrivateKey(accessControl: access)) } catch { throw AtprotoError.storage }
+        do { return .enclave(try SecureEnclave.P256.Signing.PrivateKey(accessControl: access)) } catch { throw AtprotoError.keychain }
     }
 
     struct Stored: Codable, Sendable {
@@ -34,7 +34,7 @@ public enum DPoPKey: Sendable {
             self = stored.enclave
                 ? .enclave(try SecureEnclave.P256.Signing.PrivateKey(dataRepresentation: stored.data))
                 : .software(try P256.Signing.PrivateKey(rawRepresentation: stored.data))
-        } catch { throw AtprotoError.storage }
+        } catch { throw AtprotoError.keychain }
     }
 
     private var publicKey: P256.Signing.PublicKey {
