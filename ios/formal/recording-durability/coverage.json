@@ -60,7 +60,7 @@
       "sha256": "8d33567666fbfa0dd8f81866c0fcd9af149277c9a8d9eeac63375b1551e9873e"
     },
     {
-      "path": "App/AppleCapture.swift",
+      "path": "App/Recording/AppleCapture.swift",
       "functions": [
         "stop",
         "fenceCapture",

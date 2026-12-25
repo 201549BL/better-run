@@ -12,6 +12,6 @@ swiftc -swift-version 6 -parse-as-library -emit-library -emit-module -module-nam
     Recorder/Sources/SQLiteRecordingStore/*.swift -o "$replay_directory/libSQLiteRecordingStore.dylib"
 swiftc -swift-version 6 -parse-as-library -module-cache-path "$replay_directory/cache" \
     -I "$replay_directory" -I Recorder/Sources/CSQLite -L "$replay_directory" -lRecorderCore -lSQLiteRecordingStore \
-    -Xlinker -rpath -Xlinker "$replay_directory" App/HeartRateLink.swift scripts/HeartRateLinkReplay.swift \
+    -Xlinker -rpath -Xlinker "$replay_directory" App/Recording/HeartRateLink.swift scripts/HeartRateLinkReplay.swift \
     -o "$replay_directory/replay"
 "$replay_directory/replay"
