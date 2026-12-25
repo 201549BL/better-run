@@ -32,7 +32,8 @@ nonisolated final class RunTrack: Sendable {
 final class AccountModel {
     struct Owner: Codable, Equatable {
         let did: String
-        let handle: String
+        /// Nil if only the session is known, as after the app is reinstalled: iOS keeps the keychain.
+        let handle: String?
     }
 
     /// A finished run that no account has confirmed yet.
@@ -93,28 +94,41 @@ final class AccountModel {
     var isConfigured: Bool { session != nil }
 
     var pendingForAccount: [RunQueue.Item] {
-        pending.filter { $0.account == account && isReady($0) && !$0.isDone }
+        pending.filter { $0.account == account && isReady($0) && !$0.isDone && !$0.isDeleting }
     }
+
+    /// Whether the runner deleted this run and the account hasn't confirmed it yet.
+    func isDeleting(_ key: String) -> Bool { pending.contains { $0.key == key && $0.account == account && $0.isDeleting } }
 
     /// Whether there is a finished recording to upload.
     private func isReady(_ item: RunQueue.Item) -> Bool { finishedRunIDs.contains(item.id) || item.isUploadingAgain }
 
+    /// Opens what this iPhone has. Recording waits for this, so nothing here may ask a server.
     func boot(_ recorder: Recorder) async {
         self.recorder = recorder
         do {
             let base = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             queue = try RunQueue(directory: base.appendingPathComponent("PendingRuns", isDirectory: true), recorder: recorder)
         } catch { pendingIssue = Self.message(for: error) }
+        await restoreAccount()
         await refreshPending()
-        await foreground()
     }
 
     func foreground() async {
-        if account == nil, let session {
-            do { account = try await session.account() } catch { accountIssue = Self.message(for: error) }
-        }
+        await restoreAccount()
         kick()
         await reloadHistory()
+    }
+
+    /// Reads the session kept on this iPhone. It asks no server, so launch can wait for it.
+    private func restoreAccount() async {
+        guard account == nil, let session else { return }
+        do {
+            guard let did = try await session.account(), account == nil else { return }
+            account = did
+            // New runs go to the owner, so it has to follow the session.
+            if owner?.did != did { owner = Owner(did: did, handle: nil) }
+        } catch { accountIssue = Self.message(for: error) }
     }
 
     // ── Sign in and out ──
@@ -193,12 +207,14 @@ final class AccountModel {
         guard let queue, let recorder else { return }
         do {
             let items = try await queue.items()
+            let unreadable = try await queue.unreadableItems().count
+            pendingIssue = unreadable == 0 ? nil : "Better Run can’t read the upload details of \(unreadable == 1 ? "1 run" : "\(unreadable) runs") on this iPhone. If a run is missing from your account, add it again from Not synced."
             let tracked = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
             let local = try await recorder.savedRuns()
             pending = items
             finishedRunIDs = Set(local.map(\.id))
             // History already shows a run that is uploading again.
-            unsynced = local.filter { tracked[$0.id].map { !$0.isDone && !$0.isUploadingAgain } ?? true }
+            unsynced = local.filter { tracked[$0.id].map { !$0.isDone && !$0.isUploadingAgain && !$0.isDeleting } ?? true }
                 .map { UnsyncedRun(run: $0, account: tracked[$0.id]?.account) }
         } catch { pendingIssue = Self.message(for: error) }
     }
@@ -221,7 +237,12 @@ final class AccountModel {
                 for item in try await queue.items() {
                     try Task.checkCancellation()
                     do {
-                        var done = item.isDone
+                        if item.isDeleting {
+                            guard item.account == account, let space else { continue }
+                            try await queue.delete(key: item.key, account: item.account, from: space)
+                            receivedSave = true
+                        }
+                        var done = item.isDone || item.isDeleting
                         if !done, item.account == account {
                             done = try await upload(item)
                             receivedSave = receivedSave || done
@@ -370,8 +391,7 @@ final class AccountModel {
             kick()
         }
         do {
-            try await space.delete(key)
-            try await queue.markDeleted(key: key, account: requested)
+            try await queue.delete(key: key, account: requested, from: space)
         } catch { expireSessionIfNeeded(error, account: requested); throw error }
         guard account == requested else { return }
         // A page requested before the delete can still contain this run.

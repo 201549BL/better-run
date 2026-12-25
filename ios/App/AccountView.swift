@@ -63,7 +63,7 @@ struct AccountView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(model.owner == nil ? "Save runs to your account" : "Sign in again")
                             .font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                        Text(model.owner.map { "Your session for \($0.handle) has ended. New runs wait on this iPhone." }
+                        Text(model.owner.map { "Your session\($0.handle.map { " for \($0)" } ?? "") has ended. New runs wait on this iPhone." }
                              ?? "Use Bluesky or another AT Protocol account. Runs go to its private space.")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }

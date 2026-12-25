@@ -73,8 +73,7 @@ private struct Phone {
     #expect(try await phone.upload())
     #expect(try await phone.queue.reclaim(phone.id))
     let key = try #require(try await phone.queue.savedCopies(account: FakeHost.did).first).key
-    try await phone.space.delete(key)
-    try await phone.queue.markDeleted(key: key, account: FakeHost.did)
+    try await phone.queue.delete(key: key, account: FakeHost.did, from: phone.space)
     #expect(try await phone.queue.savedCopies(account: FakeHost.did).isEmpty)
     #expect(try await phone.queue.file(for: key, account: FakeHost.did) == nil)
     #expect(try await phone.queue.reclaim(phone.id))
@@ -131,8 +130,7 @@ private struct Phone {
     await phone.host.configure { $0.loseReply = "getBlob" }
     await #expect(throws: AtprotoError.unavailable) { try await phone.upload() }
     let key = try #require(try await phone.space.list().runs.first).key
-    try await phone.space.delete(key)
-    try await phone.queue.markDeleted(key: key, account: FakeHost.did)
+    try await phone.queue.delete(key: key, account: FakeHost.did, from: phone.space)
     _ = try await phone.upload()
     #expect(await phone.host.records.isEmpty)
     #expect(try await phone.queue.reclaim(phone.id))
@@ -233,8 +231,7 @@ private func phoneWithALostRun() async throws -> (Phone, key: String, original: 
 @Test func aRunTheAccountLostCanBeDeletedFromThePhone() async throws {
     let (phone, key, _) = try await phoneWithALostRun()
     _ = try await phone.queue.uploadAgain(key: key, account: FakeHost.did)
-    try await phone.space.delete(key)
-    try await phone.queue.markDeleted(key: key, account: FakeHost.did)
+    try await phone.queue.delete(key: key, account: FakeHost.did, from: phone.space)
     #expect(try await phone.queue.reclaim(phone.id))
     #expect(try await phone.queue.items().isEmpty)
 }
@@ -262,4 +259,60 @@ private func phoneWithALostRun() async throws -> (Phone, key: String, original: 
     #expect(try await phone.space.file(for: run)?.data == RunDocument(early.recording).file)
     #expect(await phone.host.records.keys.allSatisfy { !$0.hasPrefix(RunSpace.recordingCollection) })
     #expect(try await phone.queue.file(for: early.key, account: FakeHost.did)?.format == .fit)
+}
+
+@Test func aDeleteWhoseReplyIsLostIsFinishedLaterAndNeverUploadsTheRunAgain() async throws {
+    let phone = try await Phone()
+    // The run reached the account, but the phone never heard that it did.
+    await phone.host.configure { $0.loseReply = "getBlob" }
+    await #expect(throws: AtprotoError.unavailable) { try await phone.upload() }
+    let key = try #require(try await phone.space.list().runs.first).key
+
+    await phone.host.configure { $0.loseReply = "deleteRecord" }
+    await #expect(throws: AtprotoError.unavailable) { try await phone.queue.delete(key: key, account: FakeHost.did, from: phone.space) }
+    #expect(try await phone.queue.savedCopies(account: FakeHost.did).isEmpty)
+
+    let relaunched = try RunQueue(directory: phone.directory.appendingPathComponent("queue"), recorder: phone.recorder)
+    #expect(try await relaunched.items().map(\.isDeleting) == [true])
+    #expect(try await phone.upload(relaunched) == false)
+    #expect(try await phone.savedRuns() == 1)
+
+    try await relaunched.delete(key: key, account: FakeHost.did, from: phone.space)
+    #expect(await phone.host.records.isEmpty)
+    #expect(try await relaunched.reclaim(phone.id))
+    #expect(try await relaunched.items().isEmpty)
+    #expect(try await phone.savedRuns() == 0)
+}
+
+@Test func aRunOnlyTheAccountHasCanBeDeleted() async throws {
+    let phone = try await Phone(), other = RecordKey.make()
+    await phone.host.overwrite(ActivityRecord.collection, other, try JSONValue(encoding: RunDocument(await phone.recorder.inspect(phone.id)).activity))
+    try await phone.queue.delete(key: other, account: FakeHost.did, from: phone.space)
+    #expect(await phone.host.records.isEmpty)
+    #expect(try await phone.queue.items().map(\.isDeleting) == [false])
+}
+
+@Test func aDamagedItemDoesNotHideOrStopTheOtherRuns() async throws {
+    let phone = try await Phone(), damaged = RunID()
+    let folder = phone.directory.appendingPathComponent("queue/\(damaged.value.uuidString.lowercased())")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data("{\"id\":".utf8).write(to: folder.appendingPathComponent("item.json"))
+    #expect(try await phone.queue.items().map(\.id) == [phone.id])
+    #expect(try await phone.queue.unreadableItems() == [damaged])
+    #expect(try await phone.upload())
+    #expect(try await phone.queue.savedCopies(account: FakeHost.did).count == 1)
+}
+
+@Test func aRunWithADamagedItemCanBeAddedAgainWithoutASecondCopy() async throws {
+    let phone = try await Phone()
+    await phone.host.configure { $0.loseReply = "getBlob" }
+    await #expect(throws: AtprotoError.unavailable) { try await phone.upload() }
+    let item = phone.directory.appendingPathComponent("queue/\(phone.id.value.uuidString.lowercased())/item.json")
+    try Data("{".utf8).write(to: item)
+    #expect(try await phone.queue.items().isEmpty)
+
+    try await phone.queue.add(try #require(try await phone.recorder.savedRuns().first), account: FakeHost.did)
+    #expect(try await phone.queue.unreadableItems().isEmpty)
+    #expect(try await phone.upload())
+    #expect(try await phone.space.list().runs.count == 1)
 }

@@ -113,6 +113,7 @@ final class RunModel {
             RecoveryNotice.requested = false
         }
         busy = false
+        Task { [weak self] in await self?.account.foreground() }
         Task { [weak self] in
             for await value in await recorder.snapshots() { self?.receive(value) }
         }

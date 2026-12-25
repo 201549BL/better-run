@@ -179,15 +179,21 @@ struct SavedRunView: View {
     /// Signed out, a run on this iPhone can still be read. Another account's can't.
     private var isReadable: Bool { model.account == nil || model.account == account }
     private var canDelete: Bool { signedIn && !run.isPublic }
+    /// The runner deleted the run, but the reply was lost. The app keeps trying.
+    private var isWaitingToDelete: Bool { model.isDeleting(run.key) }
     private var isOnlyOnPhone: Bool { signedIn && model.history.contains { $0.run.key == run.key && $0.isOnlyOnPhone } }
 
     var body: some View {
         List {
             if isReadable {
-                if deleting || deleteIssue != nil {
+                if deleting || isWaitingToDelete || deleteIssue != nil {
                     Section {
                         if deleting {
                             ProgressView("Deleting run…")
+                        } else if isWaitingToDelete {
+                            Text("Your account hasn’t confirmed that this run is deleted. Better Run tries again by itself.")
+                                .foregroundStyle(.secondary)
+                            Button("Try again now") { model.kick() }
                         } else if let deleteIssue {
                             Text(deleteIssue).foregroundStyle(.secondary)
                             Button("Try deleting again", role: .destructive) { confirmingDelete = true }

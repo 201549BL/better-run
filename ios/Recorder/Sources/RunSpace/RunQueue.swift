@@ -23,7 +23,10 @@ public actor RunQueue {
         public fileprivate(set) var isDone = false
         /// Optional, because items written by earlier builds don't have it.
         fileprivate var isDeleted: Bool?
+        fileprivate var deleteRequested: Bool?
         fileprivate var uploadsAgain: Bool?
+        /// The runner deleted this run, and the account hasn't confirmed it yet.
+        public var isDeleting: Bool { deleteRequested == true && isDeleted != true }
         /// The account lost a run it once had, and the runner asked for this phone's copy to go back.
         /// The recorder's original is gone by then.
         public var isUploadingAgain: Bool { uploadsAgain == true && !isDone }
@@ -44,18 +47,32 @@ public actor RunQueue {
         self.recorder = recorder
     }
 
-    public func items() throws -> [Item] {
-        try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
-            .compactMap { UUID(uuidString: $0.lastPathComponent) }
-            .compactMap { try load(RunID($0)) }
-            .sorted { $0.startedAt > $1.startedAt }
+    /// Every run this phone can read, newest first. `unreadableItems` lists the others.
+    public func items() throws -> [Item] { try contents().items }
+
+    /// Runs whose upload details can't be read. Their recordings and track files are left alone.
+    public func unreadableItems() throws -> [RunID] { try contents().unreadable }
+
+    private func contents() throws -> (items: [Item], unreadable: [RunID]) {
+        var items: [Item] = [], unreadable: [RunID] = []
+        for name in try FileManager.default.contentsOfDirectory(atPath: root.path) {
+            guard let id = UUID(uuidString: name).map(RunID.init) else { continue }
+            // One damaged file must not hide or stop the other runs.
+            do { if let item = try load(id) { items.append(item) } } catch { unreadable.append(id) }
+        }
+        return (items.sorted { $0.startedAt > $1.startedAt }, unreadable)
     }
 
     /// Assigns a run to an account. A run that already belongs to one stays there.
     public func add(_ run: RunRecord, account: String) throws {
-        if let item = try load(run.id) {
-            guard item.account == account else { throw RunSpaceError.conflict }
-            return
+        do {
+            if let item = try load(run.id) {
+                guard item.account == account else { throw RunSpaceError.conflict }
+                return
+            }
+        } catch is DecodingError {
+            // Nothing says where this run belongs any more. If an earlier upload reached the account,
+            // the next one finds that record instead of making a second.
         }
         try Self.createDirectory(directory(run.id))
         try write(Item(id: run.id, key: RecordKey.make(), account: account, startedAt: run.startedAt))
@@ -64,7 +81,7 @@ public actor RunQueue {
 
     /// Uploads a saved run and returns once the host has it. Does nothing for an unfinished run.
     public func upload(_ id: RunID, to space: RunSpace, clientID: String, device: ActivityRecord.Device) async throws -> Bool {
-        guard let item = try load(id) else { return false }
+        guard let item = try load(id), !item.isDeleting else { return false }
         if item.isDone { return true }
         guard let run = try await prepare(item, clientID: clientID, device: device) else { return false }
         let key = try await space.save(run, file: file(id), for: item.account)
@@ -80,7 +97,7 @@ public actor RunQueue {
 
     /// Queues this phone's copy of a run that is no longer in the account.
     public func uploadAgain(key: String, account: String) throws -> RunID {
-        guard var item = try items().first(where: { $0.key == key && $0.account == account }), item.isDeleted != true,
+        guard var item = try items().first(where: { $0.key == key && $0.account == account }), !item.isDeleting, item.isDeleted != true,
               item.prepared?.matches(file(item.id)) ?? (earlyRecording(item) != nil) else { throw RunSpaceError.damaged }
         guard item.isDone else { return item.id }
         item.isDone = false
@@ -92,14 +109,14 @@ public actor RunQueue {
     /// The runs that have been uploaded and that this phone has a copy of, newest first.
     /// Without an account, it returns every account's.
     public func savedCopies(account: String?) throws -> [RunSpace.Run] {
-        try items().filter { (account == nil || $0.account == account) && ($0.isDone || $0.isUploadingAgain) && $0.isDeleted != true }
+        try items().filter { (account == nil || $0.account == account) && ($0.isDone || $0.isUploadingAgain) && !$0.isDeleting && $0.isDeleted != true }
             .compactMap { item in (item.prepared?.activity ?? item.upload?.activity).map { .init(key: item.key, activity: $0) } }
     }
 
     /// The track from this phone's copy, or nil if there is none or it is damaged.
     public func file(for key: String, account: String?) throws -> RunFile? {
         guard let item = try items().first(where: { $0.key == key && (account == nil || $0.account == account) }),
-              item.isDeleted != true else { return nil }
+              !item.isDeleting, item.isDeleted != true else { return nil }
         if let prepared = item.prepared {
             return prepared.matches(file(item.id)) ? try RunFile(Data(contentsOf: file(item.id))) : nil
         }
@@ -116,7 +133,7 @@ public actor RunQueue {
     /// Frees the recorder's original of a finished item, and this phone's copy too if the runner
     /// deleted the run. Returns false if the recorder is still using it.
     public func reclaim(_ id: RunID) async throws -> Bool {
-        guard let item = try load(id), item.isDone else { return false }
+        guard let item = try load(id), item.isDone, !item.isDeleting else { return false }
         // The clock changed during this run, so the uploaded file may lack parts that only the recorder has.
         if item.prepared?.keepsRecording == true, item.isDeleted != true { return true }
         if let saved = try await recorder.savedRuns().first(where: { $0.id == id }) {
@@ -128,12 +145,21 @@ public actor RunQueue {
         return true
     }
 
-    /// Stops a run that was deleted from the ring from uploading again, and lets `reclaim` remove its copy.
-    public func markDeleted(key: String, account: String) throws {
-        guard var item = try items().first(where: { $0.key == key && $0.account == account }) else { return }
-        item.isDone = true
-        item.isDeleted = true
-        try write(item)
+    /// Deletes a run from the account, and lets `reclaim` remove this phone's copy. The request is saved
+    /// before it is sent: if the reply is lost, the run must not upload again, and the delete can be
+    /// repeated later. Safe to repeat until it succeeds.
+    public func delete(key: String, account: String, from space: RunSpace) async throws {
+        let id = try items().first { $0.key == key && $0.account == account }?.id
+        if let id, var item = try load(id) {
+            item.deleteRequested = true
+            try write(item)
+        }
+        try await space.delete(key)
+        if let id, var item = try load(id) {
+            item.isDone = true
+            item.isDeleted = true
+            try write(item)
+        }
     }
 
     /// Forgets a run that was discarded instead of saved.
@@ -157,7 +183,7 @@ public actor RunQueue {
             try PreparedRun(inspection: inspection, key: key, clientID: clientID, device: device, file: file,
                             replacing: item.upload?.recordingSHA256)
         }.value
-        guard var current = try load(item.id), !current.isDone else { return nil }
+        guard var current = try load(item.id), !current.isDone, !current.isDeleting else { return nil }
         current.key = key
         current.prepared = prepared
         current.generation = inspection.run.generation
