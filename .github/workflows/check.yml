@@ -13,8 +13,10 @@ concurrency:
 
 jobs:
   swift:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
+    # The version the app is built with. Older ones have a Swift that can't compile it.
+    env: { DEVELOPER_DIR: /Applications/Xcode_27.3.app }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
