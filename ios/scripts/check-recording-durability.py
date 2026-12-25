@@ -139,7 +139,7 @@ class Checks:
             path = source / RECORDER
             contents = path.read_text()
             if mutation == "omit-drain":
-                old = "        do { try await driver.drain(generation: generation) }\n        catch { self.error = error.localizedDescription; throw error }\n"
+                old = "        do { try await driver.drain(generation: generation) }\n        catch { issue = .notCollected(error); throw error }\n"
                 if contents.count(old) != 1:
                     raise CheckError("The omit-drain mutation no longer matches Recorder.finish")
                 contents = contents.replace(old, "")
