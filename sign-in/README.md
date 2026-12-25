@@ -33,3 +33,7 @@ swift run --package-path ios/Recorder run-space-probe https://better-run.app HAN
 swift run --package-path ios/Recorder run-space-probe import https://better-run.app HANDLE recording.json...
 swift run --package-path ios/Recorder run-space-probe convert https://better-run.app HANDLE FOLDER
 ```
+
+## The old backend
+
+An earlier Worker, `better-run-backend`, is still deployed. It had Apple sign-in, run storage and coaching, and its code was last in this repository at commit `b1246a1`. Before you remove it, export the recordings in its R2 bucket and add them with `run-space-probe import`.

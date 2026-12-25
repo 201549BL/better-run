@@ -44,7 +44,7 @@ xcrun simctl install "$SIM_UDID" ios/.build/rune/Build/Products/Debug-iphonesimu
 xcrun simctl launch "$SIM_UDID" no.eirikbjorndal.BetterRun
 ```
 
-For a signed iPhone build, add `aarch64-apple-ios` to the same Rust toolchain and use the existing signing configuration. See [iPhone development](../docs/DEVELOPMENT.md) and [sign-in setup](../sign-in/README.md).
+For a signed iPhone build, add `aarch64-apple-ios` to the same Rust toolchain and use the existing signing configuration. See [the iPhone app](../ios/README.md) and [sign-in setup](../sign-in/README.md).
 
 ## Android
 
@@ -79,4 +79,4 @@ The Android app provides local recording, recovery, a local history, and raw JSO
 
 When a write fails, the app holds new readings in memory and tries again by itself. After 1,000 readings or 1 MiB it stops listening until a write works, and says so on the recording screen. If SQLite can't read the recordings database, the app moves it to a `recordings-damaged-<UTC time>` folder in its private storage and starts a new one. It never deletes the damaged one.
 
-Mobile development uses build, install, and launch. The [migration research](../docs/rune-migration-research.md) records the desktop hot-patch measurements.
+On a phone or emulator, every change needs a new build and install. Only the desktop preview can patch live.

@@ -34,7 +34,7 @@ Tests may force a value, because a wrong one fails the test.
 
 - Keep calculations as plain functions. Keep I/O at the edges.
 - Subtract before adding. Delete the old path in the same change that replaces it.
-- Name things with the words in [SPEC](../SPEC.md).
+- One thing has one name. Use the word the code already has for it.
 - Comment what the code can't show: a reason, a limit, an invariant, a surprising side effect. Don't restate the signature.
 
 ## Effect
