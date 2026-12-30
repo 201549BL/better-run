@@ -25,7 +25,7 @@ Where code goes, and what may import what.
 
 ## Inside an app
 
-Use one folder per feature, named after what it does. `ios/App` has `Main`, `Recording`, `History`, `RunPage`, `Account`, `Rune` and `Shared`.
+Use one folder per feature, named after what it does. `ios/App` has `Main`, `Recording`, `History`, `RunPage`, `Account` and `Shared`.
 
 - **`Main` puts the program together.** One file creates the clock, store, recorder, session and sync, and hands them out. Nothing else creates them.
 - **Screens and their models show state and start actions.** Decisions that can cost a runner their data belong in `ios/Recorder`, where they can be tested.

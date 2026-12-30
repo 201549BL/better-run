@@ -58,39 +58,35 @@ struct RunSplitRow {
 }
 
 /// One line for each split: how long it was, its pace as a number and a bar, and its elevation and heart rate if measured.
-struct RunSplitsSection: View {
+struct RunSplits: View {
     let rows: [RunSplitRow]
+    /// The colours of the pace diagram. Nil if the run has none.
+    let pace: RunScale?
     var stage = RunLoadStage.done
     /// The record knows only the climb. The descent comes with the track, which can arrive after everything else.
     var elevationStage: RunLoadStage?
     var note: String?
 
     var body: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 12) {
-                // Numbers are never cut off. The bars give way first, then the columns.
-                ViewThatFits(in: .horizontal) {
-                    table(showsBars: true)
-                    table(showsBars: false)
-                    list
-                }
-                if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
-            }
-            .runCard()
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("detail.splits")
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-        } header: {
-            HStack {
-                Text("Splits")
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Splits").font(.title3.bold())
                 Spacer()
-                if stage == .slow { Text("Still downloading…").font(.caption) }
+                if stage == .slow { Text("Still downloading…").font(.caption).foregroundStyle(.secondary) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(stage == .done ? "Splits" : "Splits, loading")
             .accessibilityAddTraits(.isHeader)
+            // Numbers are never cut off. The bars give way first, then the columns.
+            ViewThatFits(in: .horizontal) {
+                table(showsBars: true)
+                table(showsBars: false)
+                list
+            }
+            if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("detail.splits")
     }
 
     private struct Column {
@@ -150,7 +146,8 @@ struct RunSplitsSection: View {
                         .accessibilityLabel(spoken(index))
                     cells(paceColumns, row)
                     if showsBars, let pace = row.pace {
-                        PaceBar(share: Self.share(pace, fastest: fastest, slowest: slowest), stage: stage)
+                        PaceBar(share: Self.share(pace, fastest: fastest, slowest: slowest),
+                                colour: self.pace?.colour(pace) ?? RunStyle.accent, stage: stage)
                             .frame(minWidth: 40, idealWidth: 40, maxWidth: .infinity)
                             .gridCellUnsizedAxes(.vertical)
                     } else {
@@ -218,12 +215,13 @@ struct RunSplitsSection: View {
 /// Longer is faster.
 private struct PaceBar: View {
     let share: Double
+    let colour: Color
     let stage: RunLoadStage
 
     var body: some View {
         GeometryReader { space in
             if stage == .done {
-                RoundedRectangle(cornerRadius: 4).fill(RunStyle.accent).frame(width: space.size.width * share)
+                Capsule().fill(colour).frame(width: space.size.width * share, height: 8).frame(maxHeight: .infinity)
             } else {
                 LoadingChart().opacity(stage == .opening ? 0 : 1)
             }

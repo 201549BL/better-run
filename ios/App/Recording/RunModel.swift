@@ -32,12 +32,38 @@ struct RunDetail: Sendable {
     let track: RunTrack
 }
 
+/// What is happening to the current run. Unlike the snapshot it doesn't change every second.
+enum RunPhase {
+    /// The recordings from earlier launches haven't been read yet.
+    case opening
+    case none, starting, inProgress, reviewing, interrupted, saved, discarded
+
+    init(_ state: RunState?) {
+        self = switch state {
+        case nil: .none
+        case .starting: .starting
+        case .recording, .paused, .finishing: .inProgress
+        case .reviewing: .reviewing
+        // `saving` never gets here. The app reviews a run before it saves it, and a relaunch turns `saving` into `interrupted`.
+        case .saving, .interrupted: .interrupted
+        case .saved: .saved
+        case .discarded: .discarded
+        }
+    }
+}
+
 @MainActor @Observable
 final class RunModel {
     let capture: AppleCapture
     let account: AccountModel
     let recorder: Recorder?
-    var snapshot: RecorderSnapshot?
+    private(set) var snapshot: RecorderSnapshot? {
+        didSet {
+            let new = RunPhase(snapshot?.run?.state)
+            if phase != new { phase = new }
+        }
+    }
+    private(set) var phase: RunPhase
     var currentMetrics: RunMetrics?
     /// Why distance and pace are missing for the current run.
     private(set) var resultsIssue: String?
@@ -65,6 +91,8 @@ final class RunModel {
         self.account = account
         self.recorder = recorder
         self.protection = protection
+        // Without a recorder there is nothing to wait for.
+        phase = recorder == nil ? .none : .opening
         issue = storageError.map(RecordingMessage.open)
         UIDevice.current.isBatteryMonitoringEnabled = true
     }

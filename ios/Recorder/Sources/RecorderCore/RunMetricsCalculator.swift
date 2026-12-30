@@ -36,7 +36,11 @@ public enum RunMetricsCalculator {
             movement: complete && timeline.valid ? RunPerformance.movement(path.edges) : nil,
             bestEfforts: complete && timeline.valid ? RunPerformance.bestEfforts(path.edges) : [],
             heartRate: heartRate, track: complete && timeline.valid ? track(inspection, fixes: path.fixes, heartRate: heartRate.spans) : nil,
-            elevation: RunElevation.calculate(edges: path.elevationEdges, splits: splits), issues: issues)
+            elevation: RunElevation.calculate(edges: path.elevationEdges, splits: splits),
+            paceChart: timeline.valid ? .pace(path.edges) : nil,
+            distanceMeasuredAt: path.edges.map(\.observedEnd).max().map(Date.init(timeIntervalSinceReferenceDate:)),
+            paceWhenMeasured: timeline.valid ? RunPerformance.pace(distance: distance, seconds: path.edges.last?.end) : nil,
+            issues: issues)
     }
 
     /// The recording as any app would share it: positions the distance came from, and heart rate where it is known.
@@ -249,7 +253,7 @@ public enum RunMetricsCalculator {
             let groups = Dictionary(grouping: dated, by: { $0.observedAt.timeIntervalSinceReferenceDate })
             let errors = inspection.events.filter { $0.kind == .gpsError }
             var previous: (fix: GPSObservation, piece: ActivePiece, elevation: ElevationFix?)?
-            var points: [RoutePoint] = []
+            var route = RouteSegment()
             var segments: [RouteSegment] = []
             var edges: [RunDistanceEdge] = []
             var elevationEdges: [ElevationEdge] = []
@@ -268,8 +272,8 @@ public enum RunMetricsCalculator {
                 let piece = timeline.piece(at: time)
                 guard usable, let piece else {
                     if !usable { issues.insert(.rejectedGPS) }
-                    if points.count > 1 { segments.append(RouteSegment(points: points)) }
-                    points = []; previous = nil
+                    if route.points.count > 1 { segments.append(route) }
+                    route = RouteSegment(); previous = nil
                     continue
                 }
                 let elevation = includeElevation ? ElevationFix(fix, agreeingWith: group) : nil
@@ -289,8 +293,10 @@ public enum RunMetricsCalculator {
                         && (receipts.end(of: prior.fix.delivered) ?? -.infinity) > fix.delivered.utc.timeIntervalSinceReferenceDate
                         && (receipts.end(of: fix.delivered) ?? -.infinity) > prior.fix.delivered.utc.timeIntervalSinceReferenceDate
                     if continuous && metres <= Policy.maximumSpeed * gap + RunPerformance.roundingTolerance {
-                        if points.isEmpty { points.append(RoutePoint(latitude: prior.fix.latitude, longitude: prior.fix.longitude)) }
-                        points.append(RoutePoint(latitude: fix.latitude, longitude: fix.longitude))
+                        if route.points.isEmpty {
+                            route.append(RoutePoint(latitude: prior.fix.latitude, longitude: prior.fix.longitude), metresAlong: travelled)
+                        }
+                        route.append(RoutePoint(latitude: fix.latitude, longitude: fix.longitude), metresAlong: travelled + metres)
                         let observedStart = prior.fix.observedAt.timeIntervalSinceReferenceDate
                         let speed: Double? = if let left = prior.fix.speed, let right = fix.speed,
                                                 (0...Policy.maximumSpeed).contains(left), (0...Policy.maximumSpeed).contains(right) {
@@ -311,8 +317,8 @@ public enum RunMetricsCalculator {
                         }
                         travelled += metres
                     } else {
-                        if points.count > 1 { segments.append(RouteSegment(points: points)) }
-                        points = []
+                        if route.points.count > 1 { segments.append(route) }
+                        route = RouteSegment()
                         if continuous {
                             issues.insert(.rejectedGPS)
                             previous = nil
@@ -322,7 +328,7 @@ public enum RunMetricsCalculator {
                 }
                 previous = (fix, piece, elevation)
             }
-            if points.count > 1 { segments.append(RouteSegment(points: points)) }
+            if route.points.count > 1 { segments.append(route) }
             self.edges = edges.sorted { $0.start < $1.start }
             self.segments = segments
             self.elevationEdges = elevationEdges

@@ -1,4 +1,4 @@
-#![cfg(any(target_os = "android", target_os = "ios"))]
+#![cfg(target_os = "android")]
 
 mod app;
 

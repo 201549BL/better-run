@@ -4,7 +4,7 @@ Better Run is my personal replacement for Strava. I only need two things from a 
 
 The iPhone app records each run with the phone's GPS and a Bluetooth heart-rate belt. It saves every reading on the phone as it comes in, so a locked screen, lost signal, dropped belt, or crash doesn't lose what has been recorded. Finished runs back up to a private space in my own AT Protocol account, each as one record in a [shared format](https://www.for-my.space/docs/lexicon) with a `.fit` file attached. Any app I allow can read them, and I can export any run and give it to an agent.
 
-The iPhone app is SwiftUI, with two small parts drawn by Rune. The Android app uses Rune views with Android navigation and supports local recording, recovery, history, and JSON export. Both are moving to native screens, so new ones are built in Swift and Kotlin.
+The iPhone app is SwiftUI. The Android app uses Rune views with Android navigation and supports local recording, recovery, history, and JSON export. It is moving to native screens, so new ones are built in Kotlin.
 
 ## What it does on iPhone
 

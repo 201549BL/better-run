@@ -34,6 +34,8 @@ private enum RunTab: Hashable { case history, record, account }
 struct RunTabs: View {
     let model: RunModel
     @State private var selectedTab: RunTab = .record
+    /// Where Record's back key leads. The app opens on Record, and then it is History.
+    @State private var tabBeforeRecord: RunTab = .history
     @State private var signingIn = false
 
     var body: some View {
@@ -47,7 +49,8 @@ struct RunTabs: View {
                 .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
                 .tag(RunTab.history)
             NavigationStack {
-                RecordView(model: model, isSelected: selectedTab == .record, showHistory: { selectedTab = .history })
+                RecordView(model: model, isSelected: selectedTab == .record,
+                           goBack: { selectedTab = tabBeforeRecord }, showHistory: { selectedTab = .history })
             }
                 .tabItem { Label("Record", systemImage: "record.circle") }
                 .tag(RunTab.record)
@@ -55,8 +58,9 @@ struct RunTabs: View {
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
                 .tag(RunTab.account)
         }
-        .onChange(of: selectedTab) { _, tab in
-            if tab != .record { model.capture.stopPreviews() }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .onChange(of: selectedTab) { previous, tab in
+            if tab == .record { tabBeforeRecord = previous } else { model.capture.stopPreviews() }
         }
         // Signing in rebuilds History, so the sheet belongs to the tabs.
         .sheet(isPresented: $signingIn) { SignInView(model: model.account) }

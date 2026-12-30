@@ -97,45 +97,36 @@ private struct UnsyncedRunView: View {
     private var current: RunSync.UnsyncedRun? { model.unsynced.first { $0.id == item.id } }
 
     var body: some View {
-        List {
-            Section {
-                Text(current.map(model.syncStatus) ?? "Saved to your account.").foregroundStyle(.secondary)
-                if let current, current.account == nil, model.account != nil {
-                    Button("Add to your account") { Task { await model.addToAccount([current.run]) } }
-                        .accessibilityIdentifier("unsynced.add")
-                }
-            }
+        Group {
             if let detail {
-                RunPage(activity: detail.activity, track: detail.track.metrics)
+                RunPage(activity: detail.activity, track: detail.track) { status }
             } else if let issue {
-                Section {
-                    Text(issue).foregroundStyle(.secondary)
-                    Button("Retry details") { Task { await load() } }
+                ContentUnavailableView {
+                    Label("Couldn’t load this run", systemImage: "exclamationmark.circle")
+                } description: {
+                    Text(issue)
+                } actions: {
+                    Button("Retry details") { Task { await load() } }.buttonStyle(.bordered)
                 }
             } else {
                 ProgressView("Loading this run…")
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(RunStyle.background)
-        .listSectionSpacing(18)
-        .navigationTitle("Activity")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let detail {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        RunExportLink(track: detail.track)
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("Run actions")
-                    .accessibilityIdentifier("detail.actions")
-                }
+        .hidesTabBar()
+        .task { await load() }
+    }
+
+    private var status: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(current.map(model.syncStatus) ?? "Saved to your account", systemImage: current == nil ? "checkmark.circle" : "iphone")
+                .foregroundStyle(.secondary)
+            if let current, current.account == nil, model.account != nil {
+                Button("Add to your account") { Task { await model.addToAccount([current.run]) } }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("unsynced.add")
             }
         }
-        .task { await load() }
+        .padding(.top, 14)
     }
 
     private func load() async {

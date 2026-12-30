@@ -394,6 +394,15 @@ private func activity(_ fields: String) throws -> ActivityRecord {
     #expect(abs((profile.last?.metresAlong ?? 0) - 788_000) < 5_000)
 }
 
+@Test func aRecordsRouteHasItsOwnDistances() throws {
+    let route = try activity(#""polyline":"_p~iF~ps|U_ulLnnqC_mqNvxq`@""#).routeSegments
+    #expect(route.count == 1 && route[0].points.count == 3 && route[0].metresAlong[0] == 0)
+    #expect(abs((route[0].metresAlong.last ?? 0) - 788_000) < 5_000)
+    #expect(try activity(#""polyline":"_p~iF~ps|U""#).routeSegments.isEmpty)
+    // 97 degrees north doesn't exist.
+    #expect(try activity(#""polyline":"_kiqQ~ps|U_ulLnnqC""#).routeSegments.isEmpty)
+}
+
 @Test func altitudeThatDoesNotMatchTheRouteIsIgnored() throws {
     #expect(try activity(#""polyline":"_p~iF~ps|U_ulLnnqC","altitude":"qcBEB""#).elevationProfile.isEmpty)
     #expect(try activity(#""altitude":"qcBEB""#).elevationProfile.isEmpty)

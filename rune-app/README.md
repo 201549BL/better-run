@@ -1,10 +1,10 @@
 # Better Run in Rune
 
-Rune draws the Android app's pages, and two parts of the iPhone's recording screen. The desktop preview shows the Android pages with the samples in `contract/`.
+Rune draws the Android app's pages. The desktop preview shows them with the samples in `contract/`.
 
-Both apps are moving to native screens. Build new ones in Swift or Kotlin, not here.
+The Android app is moving to native screens. Build new ones in Kotlin, not here.
 
-A host sends one JSON message for the screen it wants, and Rune sends back what the runner pressed. [`src/model.rs`](src/model.rs) defines both. A missing or unknown field is an error. The samples in `contract/` are checked by the Rust, Swift and Kotlin tests, so a message can't change on one side only.
+The app sends one JSON message for the screen it wants, and Rune sends back what the runner pressed. [`src/model.rs`](src/model.rs) defines both. A missing or unknown field is an error. The samples in `contract/` are checked by the Rust and Kotlin tests, so a message can't change on one side only.
 
 ## Desktop development
 
@@ -30,23 +30,6 @@ cargo run --locked -- --size 402x800 --scene run --snap /tmp/better-run-run.png
 ```
 
 The other scenes are `ready`, `recovery`, `review` and `account`.
-
-## iOS
-
-Rune draws the compact recording metrics and the expanded splits. SwiftUI draws everything else, and handles taps and VoiceOver for those two as well.
-
-From the repository root on Apple Silicon, set `SIM_UDID` to a dedicated booted simulator from `xcrun simctl list devices booted`.
-
-```sh
-rustup target add --toolchain 1.99.1 aarch64-apple-ios-sim
-xcodebuild -project ios/BetterRun.xcodeproj -scheme BetterRun \
-  -destination "platform=iOS Simulator,id=$SIM_UDID" \
-  -derivedDataPath ios/.build/rune CODE_SIGNING_ALLOWED=NO build
-xcrun simctl install "$SIM_UDID" ios/.build/rune/Build/Products/Debug-iphonesimulator/BetterRun.app
-xcrun simctl launch "$SIM_UDID" no.eirikbjorndal.BetterRun
-```
-
-For a signed iPhone build, add `aarch64-apple-ios` to the same Rust toolchain and use the existing signing configuration. See [the iPhone app](../ios/README.md) and [sign-in setup](../sign-in/README.md).
 
 ## Android
 

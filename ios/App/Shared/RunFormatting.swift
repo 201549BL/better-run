@@ -12,7 +12,8 @@ nonisolated enum RunFormatting {
     static func duration(_ seconds: Double?) -> String {
         guard let seconds, seconds.isFinite, seconds >= 0, seconds < Double(Int.max) else { return "Unavailable" }
         let total = Int(seconds.rounded())
-        return String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+        let short = String(format: "%d:%02d", total / 60 % 60, total % 60)
+        return total < 3600 ? short : String(format: "%d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
     }
     static func distance(_ metres: Double?) -> String {
         guard let metres, metres.isFinite else { return "Unavailable" }

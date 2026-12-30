@@ -48,6 +48,15 @@ class JourneyTestCase: XCTestCase {
         XCTAssertTrue(distance.waitForExistence(timeout: 15), "No distance looks like \(pattern)")
     }
 
+    /// Saves the run in review and leaves it for History.
+    func saveReviewedRun() {
+        tap("record.save")
+        XCTAssertTrue(element("record.saved").waitForExistence(timeout: 15), "The saved run should stay on screen")
+        attach("Saved")
+        tap("record.done")
+        XCTAssertTrue(app.navigationBars["History"].waitForExistence(timeout: 15))
+    }
+
     func discardReviewedRun() {
         tap("record.discard")
         app.alerts["Discard this run?"].buttons["Discard run"].tap()
@@ -60,23 +69,24 @@ class JourneyTestCase: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// Finds text whether SwiftUI or Rune drew it.
+    /// Finds text in whatever kind of element holds it.
     func text(_ label: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
     func tapTab(_ title: String) {
-        let close = element("record.close")
-        if close.waitForExistence(timeout: 3) {
+        let back = element("record.back")
+        if back.waitForExistence(timeout: 3) {
             if title == "Record" { return }
-            close.tap()
+            back.tap()
         }
         let target = app.tabBars.buttons[title]
         XCTAssertTrue(target.waitForExistence(timeout: 15), title)
         if !target.isSelected { target.tap() }
     }
 
-    func dragDrawer(_ offset: CGFloat) { drag(reveal("record.drawer"), offset) }
+    /// Moves the card in front of a map by its numbers.
+    func pullCard(_ numbers: String, _ offset: CGFloat) { drag(reveal(numbers), offset) }
 
     func drag(_ target: XCUIElement, _ offset: CGFloat) {
         let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))

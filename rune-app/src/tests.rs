@@ -38,7 +38,7 @@ fn every_sample_is_a_screen_and_draws() {
         assert!(read(&screen, Layout::Map).len() > 100, "{path:?}");
         count += 1;
     }
-    assert_eq!(count, 9);
+    assert_eq!(count, 7);
 }
 
 #[test]
@@ -48,7 +48,6 @@ fn a_missing_or_unknown_field_is_an_error() {
         (RECORDING, vec!["distance", "pace", "splitPace", "alert"]),
         (HISTORY, vec!["issue", "note"]),
         (REVIEW, vec!["date", "issue"]),
-        (include_str!("../contract/ios-record-stats.json"), vec![]),
     ];
     for (text, optional) in samples {
         let whole = sample(text);

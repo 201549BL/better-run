@@ -139,6 +139,28 @@ enum RunPerformance {
         return covered > 0 ? RunMovement(movingSeconds: moving, stretches: stretches, coveredActiveSeconds: covered) : nil
     }
 
+    /// Distance and moving time at both ends of every edge. Time without GPS counts as moving,
+    /// because nothing shows that the runner stood still.
+    static func progress(_ edges: [RunDistanceEdge]) -> (metres: [Double], movingSeconds: [Double]) {
+        let stretches = movement(edges)?.stretches ?? []
+        var metres: [Double] = [], moving: [Double] = [], travelled = 0.0, stopped = 0.0, first = 0
+        for edge in edges {
+            metres.append(travelled)
+            moving.append(edge.start - stopped)
+            while first < stretches.count, stretches[first].upperBound <= edge.start { first += 1 }
+            var movingHere = 0.0, index = first
+            while index < stretches.count, stretches[index].lowerBound < edge.end {
+                movingHere += max(0, min(edge.end, stretches[index].upperBound) - max(edge.start, stretches[index].lowerBound))
+                index += 1
+            }
+            travelled += edge.distance
+            stopped += max(0, edge.end - edge.start - movingHere)
+            metres.append(travelled)
+            moving.append(edge.end - stopped)
+        }
+        return (metres, moving)
+    }
+
     private struct DistancePoint {
         let metres: Double
         let observedSeconds: Double
