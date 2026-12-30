@@ -4,7 +4,7 @@
 
 ## Build and test
 
-You need Xcode 27.3, XcodeGen, Node, and the [pinned Rune and Rust setup](../rune-app/README.md). Run the everyday checks from the repository root before every push:
+You need Xcode 27.3 and XcodeGen. The everyday checks also test the other parts, so they need Node and the [pinned Rune and Rust setup](../rune-app/README.md). Run them from the repository root before every push:
 
 ```sh
 ./scripts/check.sh
@@ -26,9 +26,9 @@ Before you change how a run is recorded or saved, read the [recording-durability
 
 A simulator can't show how recording behaves in a pocket.
 
-1. Put the belt in open mode and wear it. In **Record**, drag up the drawer, tap **Find heart-rate belts** and connect it.
+1. Put the belt in open mode and wear it. In **Record**, tap **Heart rate**, then **Find heart-rate belts**, and connect it.
 2. Wait for GPS and the belt, then tap **Start**. Lock the screen and run.
 3. Turn the belt off for a while, and pause once. GPS must continue, and the paused part must not count.
-4. Tap **Finish**, check the route, splits and heart rate, and tap **Save**. **Diagnostics**, on the recording screen, shows how late readings were saved.
+4. Tap **Finish**, check the route, splits and heart rate, and tap **Save**. **Recording diagnostics**, in the recording screen’s **…** menu, shows how late readings were saved.
 
-To take the raw data off the phone, export it as JSON from **Diagnostics**. A copy of `recordings.sqlite` misses everything still in the files beside it.
+To take the raw data off the phone, export it as JSON from **Recording diagnostics**. A copy of `recordings.sqlite` misses everything still in the files beside it.

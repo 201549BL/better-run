@@ -2,16 +2,12 @@
 mod android_pages;
 #[path = "android_record.rs"]
 mod android_record;
-#[cfg(any(target_os = "ios", target_os = "android"))]
+#[cfg(target_os = "android")]
 #[path = "bridge.rs"]
 mod bridge;
-#[path = "ios_expanded.rs"]
-mod ios_expanded;
-#[path = "ios_metrics.rs"]
-mod ios_metrics;
 #[path = "model.rs"]
 mod model;
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 #[path = "preview.rs"]
 mod preview;
 #[path = "route.rs"]
@@ -23,7 +19,7 @@ use std::sync::Arc;
 
 use android_record::Layout;
 use model::{Action, Command, RecordState, Screen, Tab};
-#[cfg(any(target_os = "ios", target_os = "android"))]
+#[cfg(target_os = "android")]
 use rune::App;
 use rune::{AppSpec, Key, KeyEvent, Tx};
 
@@ -94,12 +90,12 @@ fn spec(init: fn() -> State) -> AppSpec<State> {
     }
 }
 
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 pub(crate) fn start() {
     preview::app().run();
 }
 
-#[cfg(any(target_os = "ios", target_os = "android"))]
+#[cfg(target_os = "android")]
 fn native_app() -> App<State> {
     App::new(AppSpec {
         setup: Some(|_, wake| bridge::subscribe(wake)),
@@ -123,29 +119,6 @@ fn native_app() -> App<State> {
             send: |_, action| bridge::send(action),
         })
     })
-}
-
-#[cfg(target_os = "ios")]
-mod ios {
-    use std::ffi::c_void;
-
-    use super::{bridge, native_app};
-
-    #[unsafe(no_mangle)]
-    extern "C" fn better_run_rune_create_view() -> *mut c_void {
-        rune::ios::view_app(native_app().font_smoothing(rune::FontSmoothing::Off))
-    }
-
-    #[unsafe(no_mangle)]
-    unsafe extern "C" fn better_run_rune_set_snapshot(bytes: *const u8, len: usize) {
-        if bytes.is_null() {
-            return;
-        }
-        // The Swift caller owns the buffer for the duration of this synchronous call.
-        if let Err(error) = bridge::publish(unsafe { std::slice::from_raw_parts(bytes, len) }) {
-            eprintln!("Rune can't read the screen from the app: {error}");
-        }
-    }
 }
 
 #[cfg(target_os = "android")]

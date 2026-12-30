@@ -104,7 +104,7 @@ private struct HistoryActivity: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if route.count > 1 {
-                RunRouteMap(coordinates: [route], presentation: .preview)
+                RoutePreview(coordinates: route)
                     .frame(height: 190)
                     .accessibilityIdentifier("history.route")
             } else {

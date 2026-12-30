@@ -24,10 +24,6 @@ public struct RoutePoint: Equatable, Sendable {
     }
 }
 
-public struct RouteSegment: Sendable {
-    public let points: [RoutePoint]
-}
-
 public struct RunSplit: Sendable {
     public enum Kind: Sendable { case kilometre, partial, timeOnly }
     public let ordinal: Int
@@ -92,6 +88,11 @@ public struct RunMetrics: Sendable {
     /// The finished run as a track. Nil while it is recording, or if its timing can't be trusted.
     public let track: Track?
     public let elevation: RunElevation?
+    public let paceChart: RunChart?
+    /// The last moment that distance was measured. Nil if it never was.
+    public let distanceMeasuredAt: Date?
+    /// The average pace at that moment. Without GPS time runs on and distance doesn't, so the summary's pace gets slower by itself.
+    public let paceWhenMeasured: Double?
     public let issues: Set<RunMetricsIssue>
 
     public func liveSummary(matching snapshot: RecorderSnapshot) -> LiveRunSummary? {

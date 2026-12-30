@@ -61,6 +61,8 @@ public struct TrackMetrics: Sendable {
     public let elevationChart: RunChart?
     public let bestEfforts: [RunBestEffort]
     public let elevation: RunElevation?
+    /// Distance and moving time at the end of each measured step, for looking up one from the other.
+    private let progress: (metres: [Double], movingSeconds: [Double])
 
     private enum Policy {
         /// A longer gap means the signal was lost, unless the file kept measuring distance through it.
@@ -85,7 +87,7 @@ public struct TrackMetrics: Sendable {
         // The file's own distance is better than one measured from its positions, and treadmill runs have only that.
         let usesDistance = track.samples.lazy.filter { $0.distanceMetres != nil }.prefix(2).count == 2
         var edges: [RunDistanceEdge] = [], elevationEdges: [ElevationEdge] = [], heartRate: [HeartRateSpan] = []
-        var segments: [RouteSegment] = [], points: [RoutePoint] = []
+        var segments: [RouteSegment] = [], route = RouteSegment()
         var travelled = 0.0, segment = 0, piece = 0, heartSegment = 0
         var last: (sample: Track.Sample, piece: Int)?
         var lastPositioned: (sample: Track.Sample, piece: Int)?
@@ -95,8 +97,8 @@ public struct TrackMetrics: Sendable {
             pieces[index].offset + min(max(seconds, pieces[index].period.start), pieces[index].period.end) - pieces[index].period.start
         }
         func finishRoute() {
-            if points.count > 1 { segments.append(RouteSegment(points: points)) }
-            points = []
+            if route.points.count > 1 { segments.append(route) }
+            route = RouteSegment()
         }
         func finishHeart(at seconds: Double) {
             guard let held = lastHeart else { return }
@@ -156,7 +158,7 @@ public struct TrackMetrics: Sendable {
                     if previous.piece != piece || gap > (measured ? Policy.maximumMeasuredGap : Policy.maximumGap)
                         || Self.metres(previous.sample.position!, position) > Policy.maximumSpeed * max(1, gap) { finishRoute() }
                 }
-                points.append(position)
+                route.append(position, metresAlong: travelled)
                 lastPositioned = (sample, piece)
             }
         }
@@ -171,6 +173,16 @@ public struct TrackMetrics: Sendable {
         heartRateChart = .heartRate(heartRate, edges: edges, activeSeconds: active)
         paceChart = .pace(edges)
         elevationChart = .elevation(elevation, edges: edges)
+        progress = RunPerformance.progress(edges)
+    }
+
+    /// How long the runner had been moving after some distance, counted like a record's moving time.
+    public func movingSeconds(at metres: Double) -> Double? {
+        guard let total = progress.metres.last, total > 0, metres.isFinite else { return nil }
+        let metres = min(total, max(0, metres)), next = progress.metres.firstIndex(atLeast: metres)
+        guard next > 0, progress.metres[next] > progress.metres[next - 1] else { return progress.movingSeconds[next] }
+        let share = (metres - progress.metres[next - 1]) / (progress.metres[next] - progress.metres[next - 1])
+        return progress.movingSeconds[next - 1] + (progress.movingSeconds[next] - progress.movingSeconds[next - 1]) * share
     }
 
     private static func metres(_ start: RoutePoint, _ end: RoutePoint) -> Double {

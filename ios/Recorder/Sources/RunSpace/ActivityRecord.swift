@@ -194,6 +194,16 @@ public struct ActivityRecord: Codable, Equatable, Sendable {
         }
     }
 
+    /// The route preview with its own distances, measured along the line. Positions that don't exist are left out.
+    public var routeSegments: [RouteSegment] {
+        var segment = RouteSegment(), along = 0.0
+        for point in route where abs(point.latitude) <= 90 && abs(point.longitude) <= 180 {
+            if let last = segment.points.last { along += Self.metres(from: last, to: point) }
+            segment.append(point, metresAlong: along)
+        }
+        return segment.points.count > 1 ? [segment] : []
+    }
+
     public struct ElevationPoint: Equatable, Sendable {
         public let metresAlong: Double
         public let altitudeMetres: Double

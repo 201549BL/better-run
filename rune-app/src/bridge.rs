@@ -7,7 +7,7 @@ use super::model::{Action, Screen};
 struct Bridge {
     screen: Option<Arc<Screen>>,
     wake: Option<Waker>,
-    /// Waiting for the Android host to take them. The iPhone's screens have no buttons.
+    /// Waiting for the Android host to take them.
     actions: Vec<Action>,
 }
 
@@ -47,7 +47,6 @@ pub(super) fn send(action: Action) {
     bridge().actions.push(action);
 }
 
-#[cfg(target_os = "android")]
 pub(super) fn drain_actions() -> String {
     let actions = std::mem::take(&mut bridge().actions);
     serde_json::to_string(&actions).expect("actions are plain JSON")

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-/// What a host asks Rune to draw. The iPhone sends the first two, and Android sends the rest.
+/// What Android asks Rune to draw.
 ///
-/// A missing or unknown field is an error, so a host and this app can't quietly disagree. The samples in
+/// A missing or unknown field is an error, so Android and this app can't quietly disagree. The samples in
 /// `contract/` are checked on both sides.
 #[derive(Deserialize)]
 #[serde(
@@ -12,50 +12,12 @@ use serde::{Deserialize, Serialize};
     deny_unknown_fields
 )]
 pub(super) enum Screen {
-    RecordStats { stats: RecordStats },
-    RecordSplits { splits: Vec<Split> },
     Record(Box<Record>),
     Recovery(Recovery),
     History(History),
     Account(Account),
     Run(Box<Run>),
 }
-
-// ── iPhone ────────────────────────────────────────────────────────────────────
-
-/// Sizes are in points, measured with the fonts SwiftUI would use.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub(super) struct RecordStats {
-    pub active_time: Fitted,
-    pub pace: Fitted,
-    pub distance: Fitted,
-    pub label_size: f32,
-    pub label_line_height: f32,
-    pub value_size: f32,
-    pub value_line_height: f32,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Fitted {
-    pub text: String,
-    /// Smaller than `value_size` when the text is too wide for its column.
-    pub size: f32,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Split {
-    pub ordinal: i32,
-    pub pace: String,
-    /// How much of the kilometre is covered, from 0 to 1.
-    pub progress: f32,
-    /// The kilometre the runner is on.
-    pub partial: bool,
-}
-
-// ── Android ───────────────────────────────────────────────────────────────────
 
 /// Before and during a run. The map behind it belongs to Android.
 #[derive(Deserialize)]

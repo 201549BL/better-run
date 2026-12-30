@@ -396,6 +396,41 @@ import Testing
         #expect(recovered.summary.activeSeconds == 10 && recovered.summary.elapsedSeconds == 10)
     }
 
+    @Test func aRunInProgressHasItsPaceSoFar() throws {
+        var input = f.inspection(duration: 200, gps: (0...20).map { f.gps(Double($0 * 10), metres: Double($0 * 30)) })
+        input.run.intervals[0].end = nil
+        input.run.endedAt = nil
+        input.run.state = .recording
+        let metrics = RunMetricsCalculator.calculate(input)
+        let chart = try #require(metrics.paceChart)
+        #expect(chart.axis == .metres && abs(chart.length - 600) < 0.001)
+        #expect(chart.averages.allSatisfy { abs(($0 ?? 0) - 1_000.0 / 3) < 0.1 })
+        #expect(metrics.distanceMeasuredAt == f.date(200))
+        #expect(metrics.paceWhenMeasured == metrics.summary.secondsPerKilometre)
+    }
+
+    @Test func losingGPSKeepsThePaceFromWhenItWasLastMeasured() throws {
+        let gps = (0...10).map { f.gps(Double($0 * 10), metres: Double($0 * 30)) }
+        let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 400, gps: gps))
+        #expect(metrics.distanceMeasuredAt == f.date(100))
+        #expect(abs(try #require(metrics.paceWhenMeasured) - 1_000.0 / 3) < 0.001)
+        #expect(abs(try #require(metrics.summary.secondsPerKilometre) - 4_000.0 / 3) < 0.001)
+    }
+
+    @Test func withoutDistanceNothingWasMeasured() {
+        let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 60, gps: [f.gps(0, metres: 0)]))
+        #expect(metrics.paceChart == nil && metrics.distanceMeasuredAt == nil && metrics.paceWhenMeasured == nil)
+    }
+
+    @Test func everyPointOfTheRouteKnowsItsDistance() throws {
+        let gps = [0, 10, 20, 50, 60].map { f.gps(Double($0), metres: Double($0 * 3)) }
+        let metrics = RunMetricsCalculator.calculate(f.inspection(duration: 60, gps: gps))
+        // The 30 seconds without a fix add neither a line nor any distance.
+        let along = metrics.routeSegments.map { $0.metresAlong.map { $0.rounded() } }
+        #expect(along == [[0, 30, 60], [60, 90]])
+        #expect(try #require(TrackMetrics(#require(metrics.track)).routeSegments.map { $0.metresAlong.map { $0.rounded() } }) == along)
+    }
+
     @Test func savedEventDoesNotMoveFrozenElapsedBoundary() {
         var input = f.inspection(duration: 10, events: [f.event(100, .init(rawValue: "saved"))])
         #expect(RunMetricsCalculator.calculate(input).summary.elapsedSeconds == 10)

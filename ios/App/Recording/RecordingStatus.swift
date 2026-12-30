@@ -7,24 +7,32 @@ extension RunModel {
     var isUnavailable: Bool { busy || recorder == nil }
     /// Sensors stopped to protect readings that aren't saved yet.
     var hasBacklog: Bool { snapshot?.captureStop != nil && !ready }
+    /// The runner can go back from a review. Until they resume, the run is paused.
     var isPaused: Bool { state == .paused || state == .reviewing }
-    /// Whether there is a run to show on the map. An interrupted run has a page of its own.
-    var isInProgress: Bool { state == .recording || isPaused || state == .finishing }
-    /// `saving` never gets here. The app reviews a run before it saves it, and a relaunch turns `saving` into `interrupted`.
-    var showsRecordingCanvas: Bool { ready || state == .starting || isInProgress }
     var needsGPSToResume: Bool { state == .interrupted || state == .reviewing || (state == .paused && hasBacklog) }
 
-    var gpsReadiness: String {
-        if capture.usableFix { return "GPS ready" }
-        return capture.needsLocationSettings ? "Precise GPS needed" : "Waiting for GPS"
+    /// Whether time is running without any distance being measured, because GPS is missing or too inaccurate.
+    func hasLostGPS(at date: Date) -> Bool {
+        guard state == .recording, !hasBacklog, let resumed = snapshot?.run?.intervals.last?.start else { return false }
+        var latest = snapshot?.lastGPS?.observedAt ?? resumed
+        // The results say when a fix was last good enough, unless the results themselves are behind.
+        if snapshot?.issue == nil, resultsIssue == nil, let metrics = latestMetrics {
+            latest = min(latest, metrics.distanceMeasuredAt ?? resumed)
+        }
+        // A gap this long is one that the distance leaves out.
+        return date.timeIntervalSince(max(resumed, latest)) > 15
     }
 
-    var liveStats: LiveStats {
-        guard isInProgress else { return LiveStats(activeSeconds: 0, distanceMetres: 0, secondsPerKilometre: nil, splits: []) }
-        let metrics = latestMetrics
-        return LiveStats(activeSeconds: snapshot?.liveActiveSeconds ?? 0, distanceMetres: metrics?.summary.distanceMetres,
-                         secondsPerKilometre: liveSummary?.secondsPerKilometre ?? metrics?.summary.secondsPerKilometre,
-                         splits: metrics?.splits ?? [])
+    func liveStats(at date: Date) -> LiveStats {
+        let metrics = latestMetrics, isLost = hasLostGPS(at: date) || hasBacklog
+        let split = metrics?.splits.last.flatMap { $0.kind == .kilometre ? nil : $0.secondsPerKilometre }
+        let pace = liveSummary?.secondsPerKilometre ?? metrics?.summary.secondsPerKilometre
+        return LiveStats(activeSeconds: snapshot?.liveActiveSeconds, distanceMetres: metrics?.summary.distanceMetres,
+                         // Time that has no distance would make the pace slower than anything that was run.
+                         secondsPerKilometre: isLost ? metrics?.paceWhenMeasured : pace,
+                         kilometrePace: isLost ? nil : split,
+                         recent: Array((metrics?.splits ?? []).filter { $0.kind != .timeOnly }.suffix(3)),
+                         paceScale: metrics?.paceChart.map { RunScale($0, .pace) })
     }
 
     /// The current run's newest results. They can be a revision behind while the next ones are worked out.
@@ -40,23 +48,28 @@ extension RunModel {
         if !ready, snapshot?.run?.heartRate.source?.id != reading.source.id { return nil }
         return reading.bpm
     }
-    var liveHeartRate: String {
+    /// Nil if the run has no belt.
+    var liveHeartRate: String? {
         if let bpm = freshBPM { return RunFormatting.bpm(bpm) }
-        guard snapshot?.run?.heartRate.source != nil else { return "GPS only" }
+        guard snapshot?.run?.heartRate.source != nil else { return nil }
         return capture.heartRateSnapshot.phase == .listening ? "No reading" : "Signal lost"
     }
 
     var backlogExplanation: String {
         state == .recording
-            ? "GPS and heart-rate capture stopped to protect retained data. The timer continues until you press Pause. Pause, retry local save, then resume."
-            : "Capture stopped to protect retained data. Retry local save before resuming."
+            ? "GPS and heart rate stopped, to protect what isn’t saved yet. The clock runs until you pause. Tap Pause, then Retry saving, then Resume."
+            : "GPS and heart rate stopped, to protect what isn’t saved yet. Tap Retry saving before you resume."
     }
 }
 
-/// A run as it is right now. Before Start nothing has been run, so time and distance are zero. Nil is unknown.
+/// A run as it is right now. Nil is unknown.
 struct LiveStats {
-    let activeSeconds: Double
+    let activeSeconds: Double?
     let distanceMetres: Double?
     let secondsPerKilometre: Double?
-    let splits: [RunSplit]
+    /// The pace of the kilometre being run.
+    let kilometrePace: Double?
+    /// The last three kilometres, with the one being run.
+    let recent: [RunSplit]
+    let paceScale: RunScale?
 }

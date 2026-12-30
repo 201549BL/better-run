@@ -9,7 +9,16 @@ enum RunStyle {
     static let action = Color(red: 0.72, green: 0.13, blue: 0.37)
     /// Elevation, both in its own chart and behind the others.
     static let terrain = Color(.systemGray)
-    static let terrainReadout = Color(white: 0.35)
+    /// A part of a line that a finger hasn't reached, or that has no reading.
+    static let unreached = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemGray : .systemGray2 })
+    /// Keeps the route apart from the map's own colours.
+    static let routeEdge = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0, alpha: 0.7) : .white })
+    /// A shape that shows against a glass card without any words on it.
+    static let raised = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.2) : .systemGray4.withAlphaComponent(0.6) })
+    static let pause = Color(red: 1, green: 0.78, blue: 0.16)
+    /// System orange is too light to read on light glass.
+    static let warning = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? .systemOrange : UIColor(red: 0.68, green: 0.27, blue: 0, alpha: 1) })
+    static let failure = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1, green: 0.5, blue: 0.47, alpha: 1) : UIColor(red: 0.75, green: 0.09, blue: 0.09, alpha: 1) })
     static let background = Color(.systemBackground)
     static let surface = Color(.secondarySystemGroupedBackground)
     static let wash = Color(.secondarySystemBackground)

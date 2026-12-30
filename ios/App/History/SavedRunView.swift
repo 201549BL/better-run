@@ -27,60 +27,45 @@ struct SavedRunView: View {
     private var isOnlyOnPhone: Bool { signedIn && model.history.contains { $0.run.key == run.key && $0.isOnlyOnPhone } }
 
     var body: some View {
-        List {
+        Group {
             if isReadable {
-                if deleting || isWaitingToDelete || deleteIssue != nil {
-                    Section {
-                        if deleting {
-                            ProgressView("Deleting run…")
-                        } else if isWaitingToDelete {
-                            Text(model.deleteIssue(run) ?? "Your account hasn’t confirmed that this run is deleted. Better Run tries again by itself.")
-                                .foregroundStyle(.secondary)
-                            Button("Try again now") { Task { await model.syncNow() } }
-                        } else if let deleteIssue {
-                            Text(deleteIssue).foregroundStyle(.secondary)
-                            Button("Try deleting again", role: .destructive) { confirmingDelete = true }
-                        }
-                    }
-                }
-                if isOnlyOnPhone { onlyOnPhoneSection }
-                RunPage(activity: run.activity, track: loaded?.metrics,
-                        stage: expectsTrack && failure == nil ? stage : .done, failure: failure)
+                RunPage(activity: run.activity, track: loaded, stage: expectsTrack && failure == nil ? stage : .done, failure: failure,
+                        askToDelete: canDelete && !deleting ? { confirmingDelete = true } : nil) { messages }
             } else {
-                Text("Sign in to see this run.")
+                ContentUnavailableView("Sign in to see this run.", systemImage: "person.crop.circle")
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(RunStyle.background)
-        .listSectionSpacing(18)
-        .navigationTitle("Activity")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            // Better Run only reads public records, and signed out it only reads.
-            if loaded != nil || canDelete {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        if let loaded { RunExportLink(track: loaded) }
-                        if canDelete {
-                            Button("Delete run", systemImage: "trash", role: .destructive) { confirmingDelete = true }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                    }
-                    .accessibilityLabel("Run actions")
-                    .disabled(deleting)
+        .hidesTabBar()
+        .task(id: attempt) { await load() }
+        .task(id: attempt) { await trackLoading() }
+    }
+
+    private var messages: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if deleting {
+                ProgressView("Deleting run…").padding(.top, 18)
+            } else if isWaitingToDelete {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(model.deleteIssue(run) ?? "Your account hasn’t confirmed that this run is deleted. Better Run tries again by itself.")
+                    Button("Try again now") { Task { await model.syncNow() } }
                 }
+                .padding(.top, 18)
+            } else if let deleteIssue {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(deleteIssue)
+                    Button("Try deleting again", role: .destructive) { confirmingDelete = true }
+                }
+                .padding(.top, 18)
             }
+            if isOnlyOnPhone { onlyOnPhone.padding(.top, 18) }
         }
-        .confirmationDialog("Delete this run?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete run", role: .destructive) { Task { await delete() } }
+        .buttonStyle(.bordered)
+        .alert("Delete this run?", isPresented: $confirmingDelete) {
             Button("Cancel", role: .cancel) {}
+            Button("Delete run", role: .destructive) { Task { await delete() } }
         } message: {
             Text(deleteConsequence)
         }
-        .task(id: attempt) { await load() }
-        .task(id: attempt) { await trackLoading() }
     }
 
     private var deleteConsequence: String {
@@ -93,9 +78,9 @@ struct SavedRunView: View {
         return run.copies.contains(where: \.isPublic) ? removed + " Your public copy stays." : removed
     }
 
-    private var onlyOnPhoneSection: some View {
-        Section {
-            Label("Only on this iPhone", systemImage: "iphone").font(.headline)
+    private var onlyOnPhone: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Only on this iPhone", systemImage: "iphone").fontWeight(.semibold)
             if let item = model.uploads.first(where: { $0.key == run.key }) {
                 if let issue = model.issue(for: item.id) {
                     Text(issue).foregroundStyle(.secondary)
@@ -106,9 +91,11 @@ struct SavedRunView: View {
             } else {
                 Text(uploadIssue ?? "This run isn’t in your account any more. It may have been deleted from another device.")
                     .foregroundStyle(.secondary)
-                Button("Upload again") { Task { await uploadAgain() } }
-                    .accessibilityIdentifier("run.uploadAgain")
-                Button("Delete run", role: .destructive) { confirmingDelete = true }
+                HStack {
+                    Button("Upload again") { Task { await uploadAgain() } }
+                        .accessibilityIdentifier("run.uploadAgain")
+                    Button("Delete run", role: .destructive) { confirmingDelete = true }
+                }
             }
         }
         .disabled(deleting)

@@ -84,7 +84,7 @@ struct InterruptedRunView: View {
 
     private var heartRate: some View {
         RunMetricRow {
-            RunMetric(title: "Heart rate now", value: model.liveHeartRate)
+            RunMetric(title: "Heart rate now", value: model.liveHeartRate ?? "GPS only")
             VStack(alignment: .leading, spacing: 6) {
                 Text("Heart-rate source").font(.caption).foregroundStyle(.secondary)
                 Text(model.snapshot?.run?.heartRate.source?.name ?? "GPS only")
