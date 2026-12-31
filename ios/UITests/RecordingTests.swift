@@ -76,6 +76,11 @@ final class RecordingTests: JourneyTestCase {
         XCTAssertTrue(element("unsynced.run").waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons.matching(identifier: "unsynced.run").count, 1)
         attach("Local recording is not synced")
+        // Record opens on top of any page that shows the tabs, and leads back to it.
+        app.tabBars.buttons["Record"].tap()
+        XCTAssertTrue(element("record.start").waitForExistence(timeout: 5))
+        leaveRecord()
+        XCTAssertTrue(element("unsynced.run").waitForExistence(timeout: 5))
         tap("unsynced.run")
         XCTAssertTrue(app.staticTexts["Not added to an account"].waitForExistence(timeout: 10))
         XCTAssertTrue(element("detail.summary").waitForExistence(timeout: 15))
@@ -88,9 +93,19 @@ final class RecordingTests: JourneyTestCase {
         XCTAssertTrue(element("detail.splits").waitForExistence(timeout: 5))
         attach("Saved run with the card up")
         pullCard("detail.summary", 300)
+        // A swipe back that is let go too early keeps the page, and its card.
+        swipeBack(to: 0.25, velocity: 150, hold: 0.8)
+        XCTAssertTrue(element("detail.fitRoute").isHittable)
+        XCTAssertTrue(element("detail.summary").waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(element("detail.summary").waitForNonExistence(timeout: 10))
         XCTAssertTrue(app.tabBars.buttons["Record"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element("unsynced.run").isHittable)
+        // A quick swipe back has to work too, although the card is in front of the page.
+        tap("unsynced.run")
+        XCTAssertTrue(element("detail.summary").waitForExistence(timeout: 15))
+        swipeBack(to: 0.5, velocity: 2000)
+        XCTAssertTrue(element("detail.summary").waitForNonExistence(timeout: 5))
         XCTAssertTrue(element("unsynced.run").isHittable)
     }
 

@@ -5,14 +5,13 @@ import TrackFiles
 
 struct HistoryView: View {
     let model: AccountModel
-    let runs: RunModel
     let signIn: () -> Void
     let showRecording: () -> Void
 
     var body: some View {
         List {
             if !model.unsynced.isEmpty {
-                Section { UnsyncedRunsLink(model: model, runs: runs, signIn: signIn) }
+                Section { UnsyncedRunsLink(model: model) }
                     .listRowBackground(RunStyle.wash)
             }
             if let issue = model.pendingIssue { Text(issue).foregroundStyle(.secondary) }

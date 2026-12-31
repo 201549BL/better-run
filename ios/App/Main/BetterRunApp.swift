@@ -33,37 +33,55 @@ private enum RunTab: Hashable { case history, record, account }
 
 struct RunTabs: View {
     let model: RunModel
-    @State private var selectedTab: RunTab = .record
-    /// Where Record's back key leads. The app opens on Record, and then it is History.
-    @State private var tabBeforeRecord: RunTab = .history
+    @State private var selectedTab: RunTab = .history
+    /// Record opens on top of the page the runner is on, so going back leads there. The app opens on it.
+    @State private var pages: [RunTab: [TabPage]] = [.history: [.record]]
     @State private var signingIn = false
 
+    private var isRecordOpen: Bool { pages[selectedTab]?.last == .record }
+
     var body: some View {
-        TabView(selection: $selectedTab) {
-            NavigationStack {
-                HistoryView(model: model.account, runs: model,
-                            signIn: { signingIn = true },
-                            showRecording: { selectedTab = .record })
+        TabView(selection: Binding { selectedTab } set: { if $0 == .record { openRecord() } else { selectedTab = $0 } }) {
+            stack(.history) {
+                HistoryView(model: model.account, signIn: { signingIn = true }, showRecording: openRecord)
+                    .id(model.account.account)
             }
-                .id(model.account.account)
+                .tabActsAsButton(1, action: openRecord)
                 .tabItem { Label("History", systemImage: "list.bullet.rectangle") }
                 .tag(RunTab.history)
-            NavigationStack {
-                RecordView(model: model, isSelected: selectedTab == .record,
-                           goBack: { selectedTab = tabBeforeRecord }, showHistory: { selectedTab = .history })
-            }
+            Color.clear
                 .tabItem { Label("Record", systemImage: "record.circle") }
                 .tag(RunTab.record)
-            NavigationStack { AccountView(model: model.account, runs: model, signIn: { signingIn = true }) }
+            stack(.account) { AccountView(model: model.account, signIn: { signingIn = true }) }
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
                 .tag(RunTab.account)
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .onChange(of: selectedTab) { previous, tab in
-            if tab == .record { tabBeforeRecord = previous } else { model.capture.stopPreviews() }
+        .onChange(of: isRecordOpen) {
+            if !isRecordOpen { model.capture.stopPreviews() }
         }
         // Signing in rebuilds History, so the sheet belongs to the tabs.
         .sheet(isPresented: $signingIn) { SignInView(model: model.account) }
         .tint(RunStyle.accent)
+    }
+
+    private func stack(_ tab: RunTab, @ViewBuilder root: () -> some View) -> some View {
+        NavigationStack(path: Binding { pages[tab] ?? [] } set: { pages[tab] = $0 }) {
+            root().navigationDestination(for: TabPage.self) { page in
+                switch page {
+                case .unsynced: UnsyncedRunsView(model: model.account, runs: model, signIn: { signingIn = true })
+                case .record:
+                    RecordView(model: model, goBack: { pages[tab]?.removeAll { $0 == .record } }, showHistory: {
+                        pages[tab]?.removeAll { $0 == .record }
+                        pages[.history] = []
+                        selectedTab = .history
+                    })
+                }
+            }
+        }
+    }
+
+    private func openRecord() {
+        if !isRecordOpen { pages[selectedTab, default: []].append(.record) }
     }
 }

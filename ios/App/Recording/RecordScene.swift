@@ -9,10 +9,9 @@ struct RecordScene: View {
     enum Card { case ready, running, review, saved }
 
     let model: RunModel
-    let isSelected: Bool
     let goBack: () -> Void
     let showHistory: () -> Void
-    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var isOnScreen = false
     @State private var scene = MapScene()
     @State private var place = CardPlace.middle
     /// The height that the ready or the running card asks for.
@@ -36,10 +35,6 @@ struct RecordScene: View {
         }
     }
 
-    /// Before a run the way back is beside Start, where a thumb reaches it, unless large text leaves no room there.
-    /// During a run it stays out of the thumb's way.
-    private var hasBackInToolbar: Bool { card == .running || (card == .ready && textSize.isAccessibilitySize) }
-
     private var heights: CardHeights {
         let most = (screenHeight * 0.66).rounded()
         return switch card {
@@ -56,8 +51,10 @@ struct RecordScene: View {
             .safeAreaPadding(.top, 112)
             .ignoresSafeArea()
             .toolbar { toolbar(card) }
+            // Without iOS's own button a swipe doesn't go back either, so a finger on the map can't leave a run.
+            .navigationBarBackButtonHidden(card == .running || card == .review)
             .tint(.primary)
-            .mapCard(isPresented: isSelected && model.phase != .opening, heights: heights, place: $place) {
+            .mapCard(isPresented: isOnScreen && model.phase != .opening, heights: heights, place: $place) {
                 content(card)
                     .animation(.smooth(duration: 0.45), value: card)
                     .sheet(isPresented: $showsDiagnostics) { diagnostics }
@@ -65,12 +62,12 @@ struct RecordScene: View {
                     .tint(RunStyle.accent)
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom } action: { screenHeight = $0 }
-            // Coming back to Record with a finished run always shows its review.
-            .onChange(of: isSelected && model.phase == .reviewing) { isBackAtRun = false }
+            // The card is in front of the whole app, so it has to leave together with the page.
+            .onPagePresence { isOnScreen = $0 }
+            .onChange(of: model.phase == .reviewing) { isBackAtRun = false }
             .onChange(of: model.phase) { _, phase in
                 if phase == .inProgress || phase == .discarded { detail = nil }
             }
-            .onChange(of: isSelected) { if !isSelected, card == .saved { detail = nil } }
             .onChange(of: card) {
                 scene.touch = nil
                 // Starting with the card up isn't possible, and a review begins where its first diagram shows.
@@ -81,7 +78,7 @@ struct RecordScene: View {
 
     @ViewBuilder private func content(_ card: Card) -> some View {
         switch card {
-        case .ready: ReadyCard(model: model, height: $fittedHeight, goBack: hasBackInToolbar ? nil : goBack).transition(.opacity)
+        case .ready: ReadyCard(model: model, height: $fittedHeight).transition(.opacity)
         case .running: RunningCard(model: model, height: $fittedHeight, screenHeight: screenHeight) { isBackAtRun = false }.transition(.opacity)
         case .review, .saved:
             ReviewCard(model: model, scene: scene, place: place, isSaved: card == .saved, detail: $detail, heights: $overviewHeights, done: showHistory)
@@ -99,9 +96,9 @@ struct RecordScene: View {
     }
 
     @ToolbarContentBuilder private func toolbar(_ card: Card) -> some ToolbarContent {
-        if hasBackInToolbar || card == .review {
+        if card == .running || card == .review {
             ToolbarItem(placement: .topBarLeading) {
-                if hasBackInToolbar {
+                if card == .running {
                     Button("Back", systemImage: "chevron.left", action: goBack)
                         .accessibilityIdentifier("record.back")
                 } else {

@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// Before a run: whether GPS and the belt are ready, the way back, and Start.
+/// Before a run: whether GPS and the belt are ready, and Start.
 struct ReadyCard: View {
     let model: RunModel
     @Binding var height: CGFloat
-    /// Nil if the way back is elsewhere.
-    let goBack: (() -> Void)?
     @State private var choosesBelt = false
     @State private var asksToStartWithoutBelt = false
 
@@ -18,10 +16,6 @@ struct ReadyCard: View {
         } buttons: {
             TimelineView(.periodic(from: .now, by: 1)) { _ in
                 GlassButtonRow {
-                    if let goBack {
-                        RoundGlassButton(title: "Back", icon: "chevron.left", action: goBack)
-                            .accessibilityIdentifier("record.back")
-                    }
                     GlassButton(title: hasBelt ? "Start" : "Start without heart rate", isMain: true, action: start)
                         .accessibilityIdentifier("record.start")
                         .disabled(model.isUnavailable || model.state == .starting || !model.capture.usableFix)

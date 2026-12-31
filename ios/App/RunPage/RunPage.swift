@@ -53,8 +53,8 @@ struct RunPage<Messages: View>: View {
         .toolbar(removing: .title)
         .toolbar { toolbar }
         .tint(.primary)
-        .onAppear { isOnScreen = true }
-        .onDisappear { isOnScreen = false }
+        // The card is in front of the whole app, so it has to leave together with the page.
+        .onPagePresence { isOnScreen = $0 }
         // The record's own route is there at once. A track also knows the pace, and where GPS was lost.
         .onChange(of: track.map(ObjectIdentifier.init), initial: true) {
             let measured = track.map { DrawnRoute($0.metrics.routeSegments, pace: $0.metrics.paceChart) }

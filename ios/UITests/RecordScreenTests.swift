@@ -19,16 +19,44 @@ final class RecordScreenTests: JourneyTestCase {
     func testBackLeadsToTheTabBeforeRecord() {
         app.launch()
         XCTAssertTrue(element("record.start").waitForExistence(timeout: 15))
-        // The app opens on Record, so nothing is behind it yet.
-        tap("record.back")
-        let tabs = app.tabBars.buttons
-        XCTAssertTrue(tabs["History"].waitForExistence(timeout: 5))
-        XCTAssertTrue(tabs["History"].isSelected)
-        tabs["Account"].tap()
-        tabs["Record"].tap()
-        tap("record.back")
-        XCTAssertTrue(tabs["Account"].waitForExistence(timeout: 5))
-        XCTAssertTrue(tabs["Account"].isSelected)
+        // The app opens on Record, and History is behind it.
+        leaveRecord()
+        expectTab("History")
+        app.tabBars.buttons["Account"].tap()
+        app.tabBars.buttons["Record"].tap()
+        XCTAssertTrue(element("record.start").waitForExistence(timeout: 5))
+        leaveRecord()
+        expectTab("Account")
+    }
+
+    func testASwipeLeavesRecordButNotARun() {
+        app.launch()
+        XCTAssertTrue(element("record.start").waitForExistence(timeout: 15))
+        // Letting go too early keeps the page, and its card.
+        swipeBack(to: 0.25, velocity: 150, hold: 0.8)
+        XCTAssertTrue(element("record.start").waitForExistence(timeout: 5))
+        swipeBack(to: 0.5, velocity: 2000)
+        XCTAssertTrue(element("record.start").waitForNonExistence(timeout: 5))
+        expectTab("History")
+        app.tabBars.buttons["Account"].tap()
+        app.tabBars.buttons["Record"].tap()
+        XCTAssertTrue(element("record.start").waitForExistence(timeout: 5))
+        swipeBack(to: 0.7, velocity: 400)
+        XCTAssertTrue(element("record.start").waitForNonExistence(timeout: 5))
+        expectTab("Account")
+
+        startGPSRun()
+        swipeBack(to: 0.7, velocity: 2000)
+        XCTAssertFalse(element("record.pause").waitForNonExistence(timeout: 2), "A swipe on the map shouldn't leave a run")
+        leaveRecord()
+        expectTab("Account")
+    }
+
+    private func expectTab(_ title: String) {
+        let tab = app.tabBars.buttons[title]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), title)
+        XCTAssertTrue(tab.isSelected, title)
+        XCTAssertTrue(tab.isHittable, title)
     }
 
     func testTheCardGrowsAndKeepsItsControls() {

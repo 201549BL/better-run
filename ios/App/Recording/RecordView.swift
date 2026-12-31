@@ -1,38 +1,35 @@
 import SwiftUI
 
-/// The Record tab. It shows the map with its card, or the page for a run that was interrupted.
+/// The Record page. It shows the map with its card, or the page for a run that was interrupted.
 struct RecordView: View {
     let model: RunModel
-    let isSelected: Bool
-    /// Leaves Record for the tab the runner came from.
+    /// Leaves Record for the page the runner came from.
     let goBack: () -> Void
     let showHistory: () -> Void
 
     var body: some View {
-        let isInterrupted = model.phase == .interrupted
         Group {
-            if isInterrupted {
+            if model.phase == .interrupted {
                 InterruptedRunView(model: model)
             } else {
-                RecordScene(model: model, isSelected: isSelected, goBack: goBack, showHistory: showHistory)
+                RecordScene(model: model, goBack: goBack, showHistory: showHistory)
                     .toolbar(removing: .title)
             }
         }
         .background(RunStyle.background)
-        .background { SensorSearch(model: model, isSelected: isSelected) }
+        .background { SensorSearch(model: model) }
         .navigationTitle("Record")
         .navigationBarTitleDisplayMode(.inline)
-        .hidesTabBar(!isInterrupted)
+        .hidesTabBar()
     }
 }
 
 /// Looks for GPS and the belt while Record is on screen and a run can start or go on. It draws nothing.
 private struct SensorSearch: View {
     let model: RunModel
-    let isSelected: Bool
     @Environment(\.scenePhase) private var scenePhase
 
-    private var isOnScreen: Bool { isSelected && scenePhase == .active && model.snapshot != nil }
+    private var isOnScreen: Bool { scenePhase == .active && model.snapshot != nil }
     private var shouldFindGPS: Bool {
         isOnScreen && !model.capture.needsLocationSettings
             && (model.ready || (model.needsGPSToResume && !model.legacyHeartRate))

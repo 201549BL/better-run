@@ -5,37 +5,29 @@ extension View {
     ///
     /// SwiftUI's `toolbarVisibility` loses the change when a card comes or goes at the same moment. The bar then shines
     /// through the glass, or it never comes back.
-    func hidesTabBar(_ hides: Bool = true) -> some View {
-        background { TabBarHider(hides: hides).accessibilityHidden(true) }
+    func hidesTabBar() -> some View {
+        background { TabBarHider().accessibilityHidden(true) }
     }
 }
 
 private struct TabBarHider: UIViewControllerRepresentable {
-    let hides: Bool
-
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
-    func updateUIViewController(_ controller: Controller, context: Context) { controller.hides = hides }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
 
     final class Controller: UIViewController {
-        var hides = true { didSet { if hides != oldValue, isOnScreen { update() } } }
-        private var isOnScreen = false
         /// Kept, because a page that is leaving no longer knows its tabs.
         private weak var tabs: UITabBarController?
 
         override func viewIsAppearing(_ animated: Bool) {
             super.viewIsAppearing(animated)
-            isOnScreen = true
             tabs = tabBarController
-            update()
+            tabs?.setTabBarHidden(true, animated: false)
         }
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            isOnScreen = false
-            update()
+            tabs?.setTabBarHidden(false, animated: false)
         }
-
-        private func update() { tabs?.setTabBarHidden(hides && isOnScreen, animated: false) }
     }
 }

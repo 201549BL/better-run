@@ -28,22 +28,6 @@ struct GlassButton: View {
     static let height: CGFloat = 64
 }
 
-/// A button beside a big one that needs no words.
-struct RoundGlassButton: View {
-    let title: String
-    let icon: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(title, systemImage: icon, action: action)
-            .labelStyle(.iconOnly).font(.title2.weight(.semibold))
-            .frame(width: GlassButton.height, height: GlassButton.height)
-            .contentShape(Circle())
-            .buttonStyle(.plain)
-            .glassEffect(.regular.tint(RunStyle.raised).interactive(), in: .circle)
-    }
-}
-
 /// Big buttons side by side, or below each other at the largest text sizes.
 struct GlassButtonRow<Buttons: View>: View {
     @Environment(\.dynamicTypeSize) private var textSize

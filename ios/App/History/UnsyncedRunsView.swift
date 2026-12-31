@@ -5,13 +5,9 @@ import SwiftUI
 /// The one row that History and Account show for runs that are only on this iPhone.
 struct UnsyncedRunsLink: View {
     let model: AccountModel
-    let runs: RunModel
-    let signIn: () -> Void
 
     var body: some View {
-        NavigationLink {
-            UnsyncedRunsView(model: model, runs: runs, signIn: signIn)
-        } label: {
+        NavigationLink(value: TabPage.unsynced) {
             LabeledContent {
                 Text(model.unsynced.count, format: .number)
             } label: {

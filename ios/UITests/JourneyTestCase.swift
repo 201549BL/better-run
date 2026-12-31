@@ -75,14 +75,20 @@ class JourneyTestCase: XCTestCase {
     }
 
     func tapTab(_ title: String) {
-        let back = element("record.back")
-        if back.waitForExistence(timeout: 3) {
+        // Record covers the tabs.
+        if element("record.aim").waitForExistence(timeout: 3) {
             if title == "Record" { return }
-            back.tap()
+            leaveRecord()
         }
         let target = app.tabBars.buttons[title]
         XCTAssertTrue(target.waitForExistence(timeout: 15), title)
         if !target.isSelected { target.tap() }
+    }
+
+    /// Taps the back button at the top left. Before a run and after it is saved, it is iOS's own.
+    func leaveRecord() {
+        app.navigationBars.buttons.matching(NSPredicate(format: "identifier IN %@", ["BackButton", "record.back"])).firstMatch.tap()
+        XCTAssertTrue(element("record.aim").waitForNonExistence(timeout: 5), "Record should close")
     }
 
     /// Moves the card in front of a map by its numbers.
@@ -91,6 +97,13 @@ class JourneyTestCase: XCTestCase {
     func drag(_ target: XCUIElement, _ offset: CGFloat) {
         let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.08, thenDragTo: start.withOffset(CGVector(dx: 0, dy: offset)))
+    }
+
+    /// Swipes from the screen's left edge to `reach`, a share of its width.
+    func swipeBack(to reach: CGFloat, velocity: XCUIGestureVelocity, hold: TimeInterval = 0) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.35))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: reach, dy: 0.35)),
+                   withVelocity: velocity, thenHoldForDuration: hold)
     }
 
     func tap(_ identifier: String) { reveal(identifier).tap() }

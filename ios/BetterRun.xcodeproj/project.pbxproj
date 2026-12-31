@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01845E79D06169E9D4C547E1 /* TabPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 937315E154CAC1C4467F96E5 /* TabPage.swift */; };
 		0197514830318E046F941F7E /* RunStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD555AA2AAEDC688748BF37F /* RunStyle.swift */; };
 		06349BF9C7C1F02203F6EC96 /* MapScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = B576F5F766C73D393007C1FF /* MapScene.swift */; };
 		06EA6FD2D39895DE5EFCF0E3 /* HeartRateLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45F30C68270E980B7593D96F /* HeartRateLink.swift */; };
@@ -30,6 +31,8 @@
 		5BB367D0D390F4F49608DA28 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9832204E151170654DDEAC88 /* AppData.swift */; };
 		60C642D6557531AA133A6A74 /* ReviewCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD7CBCD48C68CEFF90176F4D /* ReviewCard.swift */; };
 		66679F44C52384BFD2D4B243 /* AppleCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEDADE4706FCD660C26B8A60 /* AppleCapture.swift */; };
+		68AE9225456D8BDCFF6C324A /* PagePresence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FF1D84F15BD6C9E12BAD0D1 /* PagePresence.swift */; };
+		69DC502B58532993D40BF32B /* TabButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC8B7872EBD875EB4E66264F /* TabButton.swift */; };
 		6C60A6B02B05B9FABFAE0D3A /* RecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CF2F7D50275A1F7BE9D82EC /* RecordingTests.swift */; };
 		6DE1654BA846249C914B84A8 /* CoreLocation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F943EC6A24ABDB870ED27C0 /* CoreLocation.framework */; };
 		744DE3771466B60C11CDC7C5 /* RunOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = E00203884F8330ECD7620779 /* RunOverview.swift */; };
@@ -131,12 +134,14 @@
 		597438FDF0F087E5F9283981 /* ReadyCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadyCard.swift; sourceTree = "<group>"; };
 		5CBF224C382266507DA96B9F /* RunActivityWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RunActivityWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EBD3608CB7F8A1DDB385FE3 /* SavedRunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SavedRunView.swift; sourceTree = "<group>"; };
+		5FF1D84F15BD6C9E12BAD0D1 /* PagePresence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PagePresence.swift; sourceTree = "<group>"; };
 		655B07D824BCDCCF74B5E5BC /* AccountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountTests.swift; sourceTree = "<group>"; };
 		667EBB9970C29E6218EF0439 /* RunModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunModel.swift; sourceTree = "<group>"; };
 		6F943EC6A24ABDB870ED27C0 /* CoreLocation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreLocation.framework; path = System/Library/Frameworks/CoreLocation.framework; sourceTree = SDKROOT; };
 		7C5F3A2B466DE03D67861C97 /* RunExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunExport.swift; sourceTree = "<group>"; };
 		85BB9BBBA2F0FEE3A0A406DE /* BetterRunUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = BetterRunUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8944342EC19C9FC3EAC082F0 /* RecordingNotices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingNotices.swift; sourceTree = "<group>"; };
+		937315E154CAC1C4467F96E5 /* TabPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabPage.swift; sourceTree = "<group>"; };
 		969F0FDDCF4B8245CB33D628 /* DistanceFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DistanceFormat.swift; sourceTree = "<group>"; };
 		981DD78DFC80466C4D1FD7C5 /* RunningCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunningCard.swift; sourceTree = "<group>"; };
 		9832204E151170654DDEAC88 /* AppData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
@@ -156,6 +161,7 @@
 		D27B8DDAB870E56385FCF839 /* RecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordView.swift; sourceTree = "<group>"; };
 		D687B20C0FC6F015DDD4372B /* JourneyTestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyTestCase.swift; sourceTree = "<group>"; };
 		D9E3D9E72CB70034250EA776 /* RecordingMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingMessage.swift; sourceTree = "<group>"; };
+		DC8B7872EBD875EB4E66264F /* TabButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabButton.swift; sourceTree = "<group>"; };
 		DE3AB4E3A776E5612BB39543 /* BetterRun.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BetterRun.entitlements; sourceTree = "<group>"; };
 		E00203884F8330ECD7620779 /* RunOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunOverview.swift; sourceTree = "<group>"; };
 		E144CBE320E7B875D35B47A7 /* RunLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunLiveActivity.swift; sourceTree = "<group>"; };
@@ -300,6 +306,7 @@
 				1EFDAB5C4DAB632A50D5EB79 /* BetterRunApp.swift */,
 				10B6A97E5821DF0B574CDC7C /* Composition.swift */,
 				AC30064916541A9720BE54BD /* Info.plist */,
+				DC8B7872EBD875EB4E66264F /* TabButton.swift */,
 			);
 			path = Main;
 			sourceTree = "<group>";
@@ -323,11 +330,13 @@
 				18608B5F01BC8921F94E431E /* HiddenTabBar.swift */,
 				492CDCC2B2D1D3B5BAD8A4E0 /* MapCard.swift */,
 				B576F5F766C73D393007C1FF /* MapScene.swift */,
+				5FF1D84F15BD6C9E12BAD0D1 /* PagePresence.swift */,
 				E8DE220B0D7C3BA89109DC78 /* RouteMap.swift */,
 				239AA06C4E949827B716168B /* RoutePreview.swift */,
 				31F7675D9912DC272B92D948 /* RunFormatting.swift */,
 				C484FF26898DFC680E20C117 /* RunScale.swift */,
 				FD555AA2AAEDC688748BF37F /* RunStyle.swift */,
+				937315E154CAC1C4467F96E5 /* TabPage.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -496,6 +505,7 @@
 				44BDFC646A4292A1518820E9 /* LoadingValue.swift in Sources */,
 				C7CE4E046894719334A2B2E8 /* MapCard.swift in Sources */,
 				06349BF9C7C1F02203F6EC96 /* MapScene.swift in Sources */,
+				68AE9225456D8BDCFF6C324A /* PagePresence.swift in Sources */,
 				5AFE6644FC7B1693AB905494 /* RawRecordingView.swift in Sources */,
 				4964E369BE30579CA69C4C0B /* ReadyCard.swift in Sources */,
 				1ED9DB450837006F18B1C5C6 /* RecordScene.swift in Sources */,
@@ -522,6 +532,8 @@
 				CAEC05560E6FED7EC4A2F3BB /* RunningCard.swift in Sources */,
 				CD9715FD5F6637310CB7D0C0 /* SavedRunView.swift in Sources */,
 				B2B2760A5B00D3C01A36E05F /* SignInView.swift in Sources */,
+				69DC502B58532993D40BF32B /* TabButton.swift in Sources */,
+				01845E79D06169E9D4C547E1 /* TabPage.swift in Sources */,
 				94C3A4F293F322C4F577DED6 /* UnsyncedRunsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

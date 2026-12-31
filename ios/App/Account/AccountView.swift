@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AccountView: View {
     let model: AccountModel
-    let runs: RunModel
     let signIn: () -> Void
     @State private var confirmingSignOut = false
 
@@ -16,7 +15,7 @@ struct AccountView: View {
                 signedOut
             }
             if !model.unsynced.isEmpty {
-                Section { UnsyncedRunsLink(model: model, runs: runs, signIn: signIn) }
+                Section { UnsyncedRunsLink(model: model) }
             }
             if model.account != nil {
                 Section {
