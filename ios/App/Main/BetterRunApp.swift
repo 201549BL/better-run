@@ -56,7 +56,6 @@ struct RunTabs: View {
                 .tabItem { Label("Account", systemImage: "person.crop.circle") }
                 .tag(RunTab.account)
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
         .onChange(of: isRecordOpen) {
             if !isRecordOpen { model.capture.stopPreviews() }
         }

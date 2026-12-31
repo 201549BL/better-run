@@ -1,10 +1,10 @@
 import SwiftUI
 
 extension View {
-    /// Tells when this page starts to come on screen, and when it starts to leave. A page that a finger swipes back
-    /// leaves once the finger lets go of it, if it doesn't return.
+    /// Tells when this page starts to come on screen, and when it has left. The card in front of it moves with it as it
+    /// leaves, also under a finger that swipes the page back.
     ///
-    /// SwiftUI's `onDisappear` waits until the page has gone.
+    /// The card has to stay until then. iOS drops a swipe if a sheet closes under it.
     func onPagePresence(_ change: @escaping (_ isOnScreen: Bool) -> Void) -> some View {
         background { PagePresence(change: change).accessibilityHidden(true) }
     }
@@ -27,13 +27,21 @@ private struct PagePresence: UIViewControllerRepresentable {
 
         override func viewWillDisappear(_ animated: Bool) {
             super.viewWillDisappear(animated)
-            guard let transitionCoordinator, transitionCoordinator.isInteractive else {
+            let change = change
+            // The card is in a layer of its own, in front of the whole app.
+            guard let transitionCoordinator, let card = view.window?.rootViewController?.presentedViewController?.presentationController?.containerView else {
                 change?(false)
                 return
             }
-            // A sheet that closes under a swipe holds the page still, and iOS then drops the swipe.
-            transitionCoordinator.notifyWhenInteractionChanges { [weak self] swipe in
-                if !swipe.isCancelled { self?.change?(false) }
+            transitionCoordinator.animateAlongsideTransition(in: card) { _ in
+                card.transform = CGAffineTransform(translationX: card.bounds.width, y: 0)
+            } completion: { transition in
+                if transition.isCancelled {
+                    card.transform = .identity
+                } else {
+                    // The card is out of sight, so nobody should have to wait for it to close.
+                    withTransaction(\.disablesAnimations, true) { change?(false) }
+                }
             }
         }
     }
