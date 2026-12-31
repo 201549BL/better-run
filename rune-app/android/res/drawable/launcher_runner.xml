@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1254"
+    android:viewportHeight="1254">
+    <!-- Keep the outstretched foot inside the adaptive icon's 66dp safe circle. -->
+    <group
+        android:pivotX="627"
+        android:pivotY="627"
+        android:scaleX="0.64"
+        android:scaleY="0.64">
+        <path
+            android:fillColor="@color/launcher_runner"
+            android:pathData="M 370 514
+                C 389 491 421 451 445 424
+                C 465 401 488 387 520 384
+                C 581 379 682 374 729 374
+                C 759 374 773 376 795 385
+                C 831 400 865 409 892 423
+                C 919 436 925 455 911 482
+                C 906 492 900 502 890 512
+                L 792 618 L 962 591
+                C 1001 585 1032 600 1050 629
+                C 1072 665 1061 710 1030 743
+                C 984 790 905 864 846 922
+                C 823 944 787 943 766 921
+                C 748 902 747 871 761 849
+                L 841 727
+                C 725 761 535 879 279 1051
+                C 254 1069 220 1065 201 1040
+                C 184 1018 187 986 206 964
+                C 231 935 273 896 317 852
+                L 670 507
+                C 630 507 584 509 552 510
+                C 534 511 525 514 513 524
+                L 437 586
+                C 416 604 385 602 367 581
+                C 351 562 352 535 370 514 Z
+                M 807 291.5
+                A 102 102 0 1 1 1011 291.5
+                A 102 102 0 1 1 807 291.5 Z" />
+    </group>
+</vector>

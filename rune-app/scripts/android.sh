@@ -59,8 +59,9 @@ kotlinc "$rune"/crates/rune/android/src/main/java/dev/rune/*.kt \
     "$app/android/src" \
     -cp "$android_jar" -jvm-target 11 -include-runtime -d "$stage/classes.jar"
 "$build_tools/d8" --lib "$android_jar" --min-api 26 --output "$stage/dex" "$stage/classes.jar"
+"$build_tools/aapt2" compile --dir "$app/android/res" -o "$stage/resources.zip"
 "$build_tools/aapt2" link -I "$android_jar" --manifest "$app/android/AndroidManifest.xml" \
-    -o "$stage/unaligned.apk"
+    -o "$stage/unaligned.apk" "$stage/resources.zip"
 "$ndk_bin/llvm-strip" --strip-debug "$library" -o "$stage/dex/lib/arm64-v8a/libbetter_run_rune.so"
 (cd "$stage/dex" && zip -q "$stage/unaligned.apk" classes*.dex lib/arm64-v8a/libbetter_run_rune.so)
 "$build_tools/zipalign" -f -P 16 4 "$stage/unaligned.apk" "$stage/aligned.apk"
