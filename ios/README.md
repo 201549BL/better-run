@@ -18,9 +18,24 @@ SIM_UDID=<simulator> ./scripts/check.sh ui
 
 The UI tests don't sign in, because sign-in needs a Worker on a public HTTPS address.
 
-After you change `project.yml` or add a file, run `xcodegen generate` here and commit the Xcode project. To install on a phone, select the BetterRun scheme and your development team in Xcode.
+After you change `project.yml` or add a file, run `xcodegen generate` here and commit the Xcode project.
 
 Before you change how a run is recorded or saved, read the [recording-durability skill](../.agents/skills/recording-durability/SKILL.md).
+
+## Install on a phone
+
+In Xcode, select the BetterRun scheme and your development team. From this folder in a terminal, `xcrun devicectl list devices` shows the phone's ID:
+
+```sh
+xcodebuild -scheme BetterRun -configuration Release -destination generic/platform=iOS -derivedDataPath .build/device DEVELOPMENT_TEAM=<team> CODE_SIGN_STYLE=Automatic build
+xcrun devicectl device install app --device <phone> .build/device/Build/Products/Release-iphoneos/BetterRun.app
+```
+
+Installing stops the app, so first make sure that no run is being recorded. During a run, `recordings.sqlite-wal` changes every few seconds:
+
+```sh
+xcrun devicectl device info files --device <phone> --domain-type appDataContainer --domain-identifier no.eirikbjorndal.BetterRun | grep recordings.sqlite-wal
+```
 
 ## Try it on a phone
 
